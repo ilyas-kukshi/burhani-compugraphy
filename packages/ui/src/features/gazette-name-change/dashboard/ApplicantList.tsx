@@ -20,6 +20,8 @@ interface Props {
   total: number;
   query: string;
   onQuery: (query: string) => void;
+  /** True while a search is entered: results come from every stage, not just the selected tab. */
+  searchingAllStages: boolean;
   source: Source | undefined;
   onSource: (source: Source | undefined) => void;
   onClearAll: () => void;
@@ -43,7 +45,7 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 }
 
 export function ApplicantList(props: Props) {
-  const { id, applicants, total, query, onQuery, source, onSource, onClearAll, desktop, onAction, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
+  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop, onAction, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
   const readyShown = applicants.filter(isSelectable);
   const canSelect = desktop && readyShown.length > 0;
   const selectedCount = selected.size;
@@ -53,6 +55,7 @@ export function ApplicantList(props: Props) {
       <div className={styles.toolbar}>
         <h2 id={`${id}-title`} className={styles.title}>
           Applicants <span className={styles.shown}>({applicants.length === total ? total : `${applicants.length} of ${total}`})</span>
+          {searchingAllStages && <span className={styles.scopeNote}>Searching all stages</span>}
         </h2>
         <input
           type="search"

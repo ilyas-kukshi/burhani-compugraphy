@@ -58,6 +58,14 @@
   background: var(--amber);
 }
 
+.tabs[data-inactive] .tab[aria-selected="true"] {
+  color: var(--ink-2);
+}
+
+.tabs[data-inactive] .tab[aria-selected="true"]::after {
+  background: var(--rule-strong);
+}
+
 @media (max-width: 600px) {
   .tabs {
     flex-wrap: nowrap;

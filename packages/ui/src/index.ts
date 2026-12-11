@@ -4,5 +4,5 @@
  */
 export { AppShell, type ShellNavItem } from "./components/AppShell";
 export { Button } from "./components/Button";
-export { Dashboard, localSeenStore, type DashboardProps, type Capabilities, type SeenStore } from "./features/gazette-name-change/dashboard/Dashboard";
+export { Dashboard, type DashboardProps, type Capabilities } from "./features/gazette-name-change/dashboard/Dashboard";
 export type { DesktopState } from "./features/gazette-name-change/dashboard/PortalSessionStrip";

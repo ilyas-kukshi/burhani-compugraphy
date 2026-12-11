@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countByStage, inBatch, needsAttention } from "./summary.js";
+import { countByStage, inBatch, openingStage } from "./summary.js";
 import { makeApplicant } from "./testing.js";
 
 const fix = (reason: string, updatedAt: string) =>
@@ -9,7 +9,7 @@ const fix = (reason: string, updatedAt: string) =>
     updatedAt,
   });
 
-// AC 1: stage counts equal the number of applicants in each stage, for the selected batch or all; All is the total.
+// AC 1: stage counts equal the number of applicants in each stage, for the selected batch or all.
 describe("countByStage", () => {
   it("counts every stage, including zeros", () => {
     const counts = countByStage([
@@ -44,17 +44,17 @@ describe("countByStage", () => {
   });
 });
 
-// AC 2: Needs attention lists exactly the applicants in Needs fix, each with its reason and action.
-describe("needsAttention", () => {
-  it("lists only needs_fix applicants with reason and action, longest-waiting first", () => {
-    const newer = fix("Signature missing", "2026-12-11T11:00:00.000Z");
-    const older = fix("Address too long", "2026-12-10T09:00:00.000Z");
-    const items = needsAttention([makeApplicant({ stage: "submitted" }), newer, older]);
-    expect(items.map((i) => i.applicant.id)).toEqual([older.id, newer.id]);
-    expect(items[0]).toMatchObject({ reason: "Address too long", action: { kind: "replace_scan", label: "Replace scan" } });
+// AC 2: open on Needs fix when it has applicants, otherwise the first stage that has any, otherwise Details entered.
+describe("openingStage", () => {
+  it("opens on Needs fix when something needs fixing", () => {
+    expect(openingStage(countByStage([makeApplicant({ stage: "submitted" }), fix("x", "2026-12-11T10:00:00.000Z")]))).toBe("needs_fix");
   });
 
-  it("is empty when nothing needs fixing", () => {
-    expect(needsAttention([makeApplicant({ stage: "paid" })])).toEqual([]);
+  it("otherwise opens on the first stage in order that has applicants", () => {
+    expect(openingStage(countByStage([makeApplicant({ stage: "paid" }), makeApplicant({ stage: "ready_to_submit" })]))).toBe("ready_to_submit");
+  });
+
+  it("opens on Details entered when there are no applicants", () => {
+    expect(openingStage(countByStage([]))).toBe("details_entered");
   });
 });

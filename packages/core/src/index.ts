@@ -11,7 +11,6 @@
 export * from "./features/gazette-name-change/dashboard/applicationId.js";
 export * from "./features/gazette-name-change/dashboard/batches.js";
 export * from "./features/gazette-name-change/dashboard/filter.js";
-export * from "./features/gazette-name-change/dashboard/seen.js";
 export * from "./features/gazette-name-change/dashboard/selection.js";
 export * from "./features/gazette-name-change/dashboard/stages.js";
 export * from "./features/gazette-name-change/dashboard/summary.js";

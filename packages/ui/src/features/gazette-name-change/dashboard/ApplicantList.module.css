@@ -23,6 +23,17 @@
   color: var(--ink-3);
 }
 
+.scopeNote {
+  margin-left: var(--s3);
+  padding: 0.1rem var(--s2);
+  border-radius: 999px;
+  background: var(--stamp-wash);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--stamp);
+  vertical-align: middle;
+}
+
 .search,
 .select {
   min-height: 2.25rem;

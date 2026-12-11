@@ -1,5 +1,4 @@
 import { PIPELINE_STAGES, type ApplicantSummary, type Stage } from "@bc/contracts";
-import { nextAction, type NextAction } from "./stages.js";
 
 /** "all" or a batch ID. */
 export type BatchScope = "all" | string;
@@ -11,27 +10,15 @@ export function inBatch(applicants: ApplicantSummary[], scope: BatchScope): Appl
 
 export type StageCounts = Record<Stage, number> & { all: number };
 
-/** How many applicants are in each stage, plus "all". Every stage is present, zero if empty. */
+/** How many applicants are in each stage (plus the total). Every stage is present, zero if empty. */
 export function countByStage(applicants: ApplicantSummary[]): StageCounts {
   const counts = Object.fromEntries([...PIPELINE_STAGES, "needs_fix"].map((s) => [s, 0])) as Record<Stage, number>;
   for (const a of applicants) counts[a.stage] += 1;
   return { all: applicants.length, ...counts };
 }
 
-export interface AttentionItem {
-  applicant: ApplicantSummary;
-  reason: string;
-  action: NextAction;
-}
-
-/** Applicants in "needs_fix", longest-waiting first. */
-export function needsAttention(applicants: ApplicantSummary[]): AttentionItem[] {
-  return applicants
-    .filter((a) => a.stage === "needs_fix")
-    .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
-    .map((applicant) => ({
-      applicant,
-      reason: applicant.needsFix?.reason ?? "Needs a review.",
-      action: nextAction(applicant),
-    }));
+/** The tab the dashboard opens on: Needs fix if anything is blocked, else the first stage with applicants. */
+export function openingStage(counts: StageCounts): Stage {
+  if (counts.needs_fix > 0) return "needs_fix";
+  return PIPELINE_STAGES.find((stage) => counts[stage] > 0) ?? "details_entered";
 }

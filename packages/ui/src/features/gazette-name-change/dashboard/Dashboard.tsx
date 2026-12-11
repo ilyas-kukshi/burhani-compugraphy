@@ -5,11 +5,9 @@ import {
   countByStage,
   filterApplicants,
   inBatch,
-  needsAttention,
-  needsFixIds,
+  openingStage,
   pruneSelection,
   selectAllShown,
-  shouldExpandNeedsAttention,
   toggleSelected,
   type BatchScope,
   type NextActionKind,
@@ -18,7 +16,6 @@ import { Button } from "../../../components/Button";
 import { ApplicantList } from "./ApplicantList";
 import { BatchSelector } from "./BatchSelector";
 import { ConfirmSubmitDialog } from "./ConfirmSubmitDialog";
-import { NeedsAttention } from "./NeedsAttention";
 import { PortalSessionStrip, type DesktopState } from "./PortalSessionStrip";
 import { StageTabs } from "./StageTabs";
 import { Connecting, NoApplicants, Unreachable } from "./states";
@@ -29,39 +26,11 @@ export interface Capabilities {
   desktop: boolean;
 }
 
-/** Remembers which Needs fix applicants this person has already been shown. */
-export interface SeenStore {
-  load(): string[];
-  save(ids: string[]): void;
-}
-
-const SEEN_KEY = "bc.gazette-name-change.needs-fix-seen";
-
-/** Default store: this browser or desktop app's local storage. Storage can be unavailable; then nothing is remembered. */
-export const localSeenStore: SeenStore = {
-  load() {
-    try {
-      const parsed: unknown = JSON.parse(globalThis.localStorage?.getItem(SEEN_KEY) ?? "[]");
-      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
-    } catch {
-      return [];
-    }
-  },
-  save(ids) {
-    try {
-      globalThis.localStorage?.setItem(SEEN_KEY, JSON.stringify(ids));
-    } catch {
-      /* storage full or blocked: fine, the panel just opens again next time */
-    }
-  },
-};
-
 export interface DashboardProps {
   api: ApiClient;
   capabilities: Capabilities;
   /** Desktop only: portal session and run progress. */
   desktop?: DesktopState;
-  seenStore?: SeenStore;
   onAction: (kind: NextActionKind, applicant: ApplicantSummary) => void;
   onNewApplicant: () => void;
   /** Called after the operator confirms, with the applicants to submit to the portal. */
@@ -72,30 +41,26 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready"; app
 
 const LIST_ID = "gazette-applicants";
 
-export function Dashboard({ api, capabilities, desktop, seenStore = localSeenStore, onAction, onNewApplicant, onSubmitToPortal }: DashboardProps) {
+export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant, onSubmitToPortal }: DashboardProps) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [scope, setScope] = useState<BatchScope>("all");
-  const [stage, setStage] = useState<Stage | undefined>();
+  const [stage, setStage] = useState<Stage>("needs_fix");
   const [source, setSource] = useState<Source | undefined>();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
-  const [attentionOpen, setAttentionOpen] = useState(false);
 
   const fetchAll = useCallback(async () => {
     setLoad({ status: "loading" });
     try {
       const [applicants, batches] = await Promise.all([api.listApplicants(), api.listBatches()]);
       setLoad({ status: "ready", applicants, batches });
-      // Open Needs attention by itself only for applicants this person hasn't been shown in Needs fix.
-      if (shouldExpandNeedsAttention(applicants, new Set(seenStore.load()))) {
-        setAttentionOpen(true);
-        seenStore.save([...needsFixIds(applicants)]);
-      }
+      setScope("all");
+      setStage(openingStage(countByStage(applicants)));
     } catch {
       setLoad({ status: "error" });
     }
-  }, [api, seenStore]);
+  }, [api]);
 
   useEffect(() => {
     void fetchAll();
@@ -104,7 +69,6 @@ export function Dashboard({ api, capabilities, desktop, seenStore = localSeenSto
   const all = load.status === "ready" ? load.applicants : [];
   const scoped = useMemo(() => inBatch(all, scope), [all, scope]);
   const counts = useMemo(() => countByStage(scoped), [scoped]);
-  const attention = useMemo(() => needsAttention(scoped), [scoped]);
   const visible = useMemo(() => filterApplicants(scoped, { query, stage, source }), [scoped, query, stage, source]);
   const batchSizes = useMemo(() => {
     const sizes: Record<string, number> = {};
@@ -115,13 +79,6 @@ export function Dashboard({ api, capabilities, desktop, seenStore = localSeenSto
   // Selections that are no longer shown, or no longer ready, don't count.
   const effectiveSelection = pruneSelection(selected, visible);
   const selectedApplicants = visible.filter((a) => effectiveSelection.has(a.id));
-
-  const toggleAttention = () => {
-    setAttentionOpen((open) => {
-      if (!open) seenStore.save([...needsFixIds(all)]);
-      return !open;
-    });
-  };
 
   const isEmpty = load.status === "ready" && load.applicants.length === 0;
   const header = (
@@ -175,24 +132,23 @@ export function Dashboard({ api, capabilities, desktop, seenStore = localSeenSto
             selected={scope}
             onSelect={(s) => {
               setScope(s);
-              setStage(undefined);
+              setStage(openingStage(countByStage(inBatch(all, s))));
             }}
           />
         )}
-        <StageTabs counts={counts} selected={stage} onSelect={setStage} controls={LIST_ID} />
+        <StageTabs counts={counts} selected={stage} onSelect={setStage} controls={LIST_ID} inactive={query.trim() !== ""} />
       </div>
-      <NeedsAttention items={attention} expanded={attentionOpen} onToggle={toggleAttention} desktop={capabilities.desktop} onAction={onAction} />
       <ApplicantList
         id={LIST_ID}
         applicants={visible}
         total={scoped.length}
         query={query}
         onQuery={setQuery}
+        searchingAllStages={query.trim() !== ""}
         source={source}
         onSource={setSource}
         onClearAll={() => {
           setQuery("");
-          setStage(undefined);
           setSource(undefined);
         }}
         desktop={capabilities.desktop}

@@ -7,7 +7,7 @@ const ready2 = makeApplicant({ id: "r2", stage: "ready_to_submit" });
 const submitted = makeApplicant({ id: "s1", stage: "submitted" });
 const sorted = (s: ReadonlySet<string>) => [...s].sort();
 
-// AC 7: only Ready to submit applicants can be selected; select all = shown Ready to submit;
+// AC 6: only Ready to submit applicants can be selected; select all = shown Ready to submit;
 // selections no longer shown or no longer ready are dropped.
 describe("selection for Submit to portal", () => {
   it("only Ready to submit applicants are selectable", () => {

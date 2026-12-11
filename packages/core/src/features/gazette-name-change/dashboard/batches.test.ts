@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { batchName } from "./batches.js";
 
-// AC 8: first run on a date is "Batch <d Mon>"; later runs that day append " (2)", " (3)".
+// AC 7: first run on a date is "Batch <d Mon>"; later runs that day append " (2)", " (3)".
 describe("batchName", () => {
   const dec11 = new Date(2026, 11, 11, 15, 30);
 

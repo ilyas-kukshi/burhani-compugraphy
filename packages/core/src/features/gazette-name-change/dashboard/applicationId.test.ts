@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { formatApplicationId, normalizeApplicationId } from "./applicationId.js";
 
-// AC 9: application IDs are grouped 5-5-5-rest for display and searchable with or without spaces.
+// AC 8: application IDs are grouped 5-5-5-rest for display and searchable with or without spaces.
 describe("formatApplicationId", () => {
   it("groups a 22-digit portal ID as 5-5-5-rest", () => {
     expect(formatApplicationId("2651741652239600444521")).toBe("26517 41652 23960 0444521");

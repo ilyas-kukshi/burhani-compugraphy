@@ -45,7 +45,7 @@ Every applicant is in exactly one stage. Stages 1–5 are a sequence; *Needs fix
   named by date (`Batch 11 Dec`; a second submission that day becomes `Batch 11 Dec (2)`).
 - Applicants that have not been submitted yet have no batch.
 - A selector at the top shows `All applicants`, then batches newest first with their applicant counts.
-  Choosing a batch scopes the stage tabs, Needs attention and the applicant list to that batch.
+  Choosing a batch scopes the stage tabs and the applicant list to that batch.
 
 ## Layout
 

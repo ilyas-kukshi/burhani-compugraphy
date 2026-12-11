@@ -3,25 +3,22 @@ import { PIPELINE_STAGES, type Stage } from "@bc/contracts";
 import { STAGE_LABELS, type StageCounts } from "@bc/core";
 import styles from "./StageTabs.module.css";
 
-type Tab = Stage | "all";
-const TABS: Tab[] = ["all", ...PIPELINE_STAGES, "needs_fix"];
-const label = (tab: Tab) => (tab === "all" ? "All" : STAGE_LABELS[tab]);
+/** Needs fix first: blocked applicants are what the operator should see first. */
+const TABS: Stage[] = ["needs_fix", ...PIPELINE_STAGES];
 
 interface Props {
   counts: StageCounts;
-  /** undefined = All. */
-  selected: Stage | undefined;
-  onSelect: (stage: Stage | undefined) => void;
+  selected: Stage;
+  onSelect: (stage: Stage) => void;
   /** id of the element the tabs filter (the applicant list). */
   controls: string;
+  /** While searching all stages, the selected tab is shown faded: it isn't filtering the results. */
+  inactive?: boolean;
 }
 
-/** "Stage name (count)" tabs. Exactly one is selected; arrow keys move between them. */
-export function StageTabs({ counts, selected, onSelect, controls }: Props) {
+/** "Stage name (count)" tabs, Needs fix first. Exactly one is selected; arrow keys move between them. */
+export function StageTabs({ counts, selected, onSelect, controls, inactive = false }: Props) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
-  const current: Tab = selected ?? "all";
-
-  const choose = (tab: Tab) => onSelect(tab === "all" ? undefined : tab);
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const moves: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, Home: -index, End: TABS.length - 1 - index };
@@ -30,26 +27,26 @@ export function StageTabs({ counts, selected, onSelect, controls }: Props) {
     e.preventDefault();
     const next = (index + step + TABS.length) % TABS.length;
     refs.current[next]?.focus();
-    choose(TABS[next]!);
+    onSelect(TABS[next]!);
   };
 
   return (
-    <div role="tablist" aria-label="Stage" className={styles.tabs}>
+    <div role="tablist" aria-label="Stage" className={styles.tabs} data-inactive={inactive || undefined}>
       {TABS.map((tab, i) => (
         <button
           key={tab}
           ref={(el) => void (refs.current[i] = el)}
           type="button"
           role="tab"
-          aria-selected={current === tab}
+          aria-selected={selected === tab}
           aria-controls={controls}
-          tabIndex={current === tab ? 0 : -1}
+          tabIndex={selected === tab ? 0 : -1}
           className={styles.tab}
           data-fix={(tab === "needs_fix" && counts.needs_fix > 0) || undefined}
-          onClick={() => choose(tab)}
+          onClick={() => onSelect(tab)}
           onKeyDown={(e) => onKeyDown(e, i)}
         >
-          {label(tab)} <span className={styles.count}>({counts[tab]})</span>
+          {STAGE_LABELS[tab]} <span className={styles.count}>({counts[tab]})</span>
         </button>
       ))}
     </div>

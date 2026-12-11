@@ -3,7 +3,7 @@ import type { FixAction, Stage } from "@bc/contracts";
 import { nextAction } from "./stages.js";
 import { makeApplicant } from "./testing.js";
 
-// AC 6: each stage maps to the correct next action.
+// AC 5: each stage maps to the correct next action.
 describe("nextAction", () => {
   const cases: Array<[Exclude<Stage, "needs_fix">, string, string]> = [
     ["details_entered", "generate_form", "Generate form"],

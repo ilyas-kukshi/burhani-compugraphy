@@ -16,3 +16,4 @@ export * from "./features/gazette-name-change/errors.js";
 export * from "./features/gazette-name-change/session.js";
 export * from "./features/gazette-name-change/submit.js";
 export * from "./features/gazette-name-change/run.js";
+export * from "./features/gazette-name-change/readLists.js";

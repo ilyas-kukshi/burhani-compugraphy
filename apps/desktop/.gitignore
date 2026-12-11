@@ -2,3 +2,4 @@ app/
 release/
 dist/
 dist-types-renderer/
+.e2e/

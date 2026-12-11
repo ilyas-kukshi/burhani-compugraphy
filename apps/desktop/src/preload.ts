@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { CHANNELS, type DesktopBridge } from "./bridge.js";
 
+/** Subscribes to a main-process event; returns a function that stops listening. */
+function on<A extends unknown[]>(channel: string, listener: (...args: A) => void) {
+  const handler = (_event: unknown, ...args: unknown[]) => listener(...(args as A));
+  ipcRenderer.on(channel, handler);
+  return () => void ipcRenderer.removeListener(channel, handler);
+}
+
 /** Exposes the small, fixed set of calls in DesktopBridge; the screens get nothing else from Node. */
 const bridge: DesktopBridge = {
   backendUrl: ipcRenderer.sendSync(CHANNELS.backendUrl) as string,
@@ -19,6 +26,27 @@ const bridge: DesktopBridge = {
       ipcRenderer.on(CHANNELS.changed, handler);
       return () => ipcRenderer.removeListener(CHANNELS.changed, handler);
     },
+  },
+  portal: {
+    status: () => ipcRenderer.invoke(CHANNELS.portalStatus),
+    onStatus: (listener) => on(CHANNELS.portalStatusChanged, listener),
+    login: () => ipcRenderer.invoke(CHANNELS.portalLogin),
+    logout: () => ipcRenderer.invoke(CHANNELS.portalLogout),
+    show: () => ipcRenderer.invoke(CHANNELS.portalShow),
+    hide: () => ipcRenderer.invoke(CHANNELS.portalHide),
+    submit: (batchId, ids) => ipcRenderer.invoke(CHANNELS.portalSubmit, batchId, ids),
+    stop: () => ipcRenderer.invoke(CHANNELS.portalStop),
+    run: () => ipcRenderer.invoke(CHANNELS.portalRun),
+    onRun: (listener) => on(CHANNELS.portalRunChanged, listener),
+    interrupted: () => ipcRenderer.invoke(CHANNELS.portalInterrupted),
+    continueInterrupted: () => ipcRenderer.invoke(CHANNELS.portalContinue),
+    dropInterrupted: () => ipcRenderer.invoke(CHANNELS.portalDrop),
+    journal: (id) => ipcRenderer.invoke(CHANNELS.portalJournal, id),
+    openSaved: (id) => ipcRenderer.invoke(CHANNELS.portalOpenSaved, id),
+    openHistory: () => ipcRenderer.invoke(CHANNELS.portalHistory),
+    refreshLists: () => ipcRenderer.invoke(CHANNELS.portalRefresh),
+    onRefreshProgress: (listener) => on(CHANNELS.portalRefreshProgress, listener),
+    liveLists: () => ipcRenderer.invoke(CHANNELS.portalLiveLists),
   },
 };
 

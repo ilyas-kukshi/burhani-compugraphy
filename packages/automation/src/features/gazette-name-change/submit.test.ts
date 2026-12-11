@@ -10,6 +10,7 @@ import { launchChrome, logInLikeTheOperator, playwrightPage } from "../../test/p
 import type { PortalPage } from "../../page.js";
 import { runBatch, type JournalEntry, type RunHooks } from "./run.js";
 import { openSaved } from "./submit.js";
+import { readAllLists } from "./readLists.js";
 import { portalStatus } from "./session.js";
 
 /**
@@ -380,5 +381,22 @@ describe("Open on portal (AC 12)", () => {
     await page.goto(`${portal.urls.aapleSarkar}/en`);
     expect(await openSaved(page, portal.urls, { username: OPERATOR.username, applicationId: applicationId!, districtId: saved!.districtId })).toBe(true);
     expect(await raw.inputValue("#ToFrtName")).toBe("ANITA");
+  }, 60_000);
+});
+
+describe("Refresh lists", () => {
+  it("reads every district, taluka and village from the portal", async () => {
+    await logInLikeTheOperator(raw, portal.urls.aapleSarkar, OPERATOR);
+    expect(await portalStatus(page, portal.urls)).toBe("ready");
+    const lists: string[] = [];
+    await readAllLists(page, portal.urls, (level, parent, options) => lists.push(`${level}:${parent ?? "-"}:${options.map((o) => o.name).join(",")}`));
+    expect(lists).toEqual([
+      "district:-:Thane,Pune",
+      "taluka:517:Thane,Kalyan",
+      "village:4201:Ghansoli,Airoli",
+      "village:4202:Titwala",
+      "taluka:518:Haveli",
+      "village:4301:Wagholi",
+    ]);
   }, 60_000);
 });

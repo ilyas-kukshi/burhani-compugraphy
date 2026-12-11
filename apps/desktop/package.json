@@ -8,7 +8,8 @@
     "build": "tsc -b && tsc -b tsconfig.renderer.json",
     "app": "node scripts/build.mjs",
     "dist": "node scripts/build.mjs && electron-builder --config electron-builder.yml",
-    "start": "node scripts/build.mjs && electron app"
+    "start": "node scripts/build.mjs && electron app",
+    "portal-e2e": "node scripts/portal-e2e.mjs"
   },
   "dependencies": {
     "@bc/api-client": "*",

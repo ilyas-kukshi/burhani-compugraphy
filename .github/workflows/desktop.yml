@@ -22,6 +22,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run app -w @bc/desktop
+      # Spec 0005: the submission flow through the app's own window adapter, against the fake portal.
+      - run: npm run portal-e2e -w @bc/desktop
       # One installer per processor; each gets sharp's native files for that processor.
       - name: Apple Silicon
         working-directory: apps/desktop
@@ -51,6 +53,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run app -w @bc/desktop
+      - run: npm run portal-e2e -w @bc/desktop
       - name: Installer
         working-directory: apps/desktop
         shell: bash

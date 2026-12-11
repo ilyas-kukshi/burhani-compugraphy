@@ -1,0 +1,171 @@
+import { BrowserWindow, session as electronSession } from "electron";
+import { openService, paths, portalStatus, REAL_PORTAL, sel, type PortalPage, type PortalUrls } from "@bc/automation";
+import type { PortalState } from "@bc/contracts";
+import { electronPage } from "./electronPage.js";
+
+
+const PARTITION = "persist:aaple-sarkar";
+const RECHECK_MS = 5 * 60 * 1000;
+
+/**
+ * The portal window: a browser window inside the app with its own saved login (cookies stay on this
+ * computer, never sent to our server). Hidden while submitting; shown to log in or when the operator
+ * wants to watch. Closing it only hides it.
+ */
+export class PortalWindow {
+  readonly urls: PortalUrls;
+  private win: BrowserWindow | undefined;
+  private pageCache: PortalPage | undefined;
+  private state: PortalState = "checking";
+  private listeners = new Set<(state: PortalState) => void>();
+  private loginWatch: ReturnType<typeof setInterval> | undefined;
+  private recheck: ReturnType<typeof setInterval> | undefined;
+  private checking: Promise<PortalState> | undefined;
+  /** True while a run (or Refresh lists) is driving the window: no status checks then. */
+  busy = false;
+  quitting = false;
+
+  constructor(urls?: PortalUrls) {
+    this.urls = urls ?? REAL_PORTAL;
+  }
+
+  get status() {
+    return this.state;
+  }
+
+  get visible() {
+    return Boolean(this.win?.isVisible());
+  }
+
+  onStatus(listener: (state: PortalState) => void) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private set(state: PortalState) {
+    if (state === this.state) return;
+    this.state = state;
+    this.listeners.forEach((l) => l(state));
+  }
+
+  window(): BrowserWindow {
+    if (this.win && !this.win.isDestroyed()) return this.win;
+    const win = new BrowserWindow({
+      width: 1200,
+      height: 860,
+      show: false,
+      title: "Aaple Sarkar",
+      webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+    });
+    // The portal opens the gazette site in a new tab; keep everything in this one window.
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      void win.loadURL(url);
+      return { action: "deny" };
+    });
+    win.on("close", (e) => {
+      if (this.quitting) return;
+      e.preventDefault();
+      win.hide();
+      this.stopLoginWatch();
+      void this.check();
+    });
+    this.win = win;
+    this.pageCache = electronPage(win.webContents);
+    return win;
+  }
+
+  page(): PortalPage {
+    this.window();
+    return this.pageCache!;
+  }
+
+  /** Asks the portal (not a guess). Skipped while the window is being used. */
+  check(): Promise<PortalState> {
+    if (this.busy || this.loginWatch) return Promise.resolve(this.state);
+    this.checking ??= (async () => {
+      this.set("checking");
+      const status = await portalStatus(this.page(), this.urls);
+      this.set(status);
+      return status;
+    })().finally(() => (this.checking = undefined));
+    return this.checking;
+  }
+
+  startRechecks() {
+    this.recheck ??= setInterval(() => void this.check(), RECHECK_MS);
+  }
+
+  /** Shows Aaple Sarkar for the operator to log in; notices the login, opens the service, and hides itself. */
+  async login(): Promise<void> {
+    const win = this.window();
+    win.show();
+    win.focus();
+    if (this.state !== "needs_service") await win.loadURL(this.urls.aapleSarkar + paths.aapleHome).catch(() => undefined);
+    this.stopLoginWatch();
+    this.loginWatch = setInterval(() => void this.watchLogin(), 2000);
+  }
+
+  private watching = false;
+  private async watchLogin() {
+    if (this.watching) return;
+    this.watching = true;
+    try {
+      const page = this.page();
+      const url = await page.url();
+      // The operator opened the service themselves: the gazette form is ready.
+      if (url.startsWith(this.urls.gazette) && (await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.form).catch(() => false))) return this.loggedIn();
+      if (!url.startsWith(this.urls.aapleSarkar)) return;
+      const inside = await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.aapleLoggedIn).catch(() => false);
+      if (!inside) return;
+      if (await openService(page, this.urls).catch(() => false)) return this.loggedIn();
+      this.set("needs_service");
+    } finally {
+      this.watching = false;
+    }
+  }
+
+  private loggedIn() {
+    this.stopLoginWatch();
+    this.set("ready");
+    this.win?.hide();
+  }
+
+  private stopLoginWatch() {
+    if (this.loginWatch) clearInterval(this.loginWatch);
+    this.loginWatch = undefined;
+  }
+
+  /** Ends the portal login on this computer (its cookies are cleared). */
+  async logout(): Promise<void> {
+    await electronSession.fromPartition(PARTITION).clearStorageData();
+    this.set("logged_out");
+  }
+
+  show() {
+    this.window().show();
+  }
+
+  hide() {
+    this.win?.hide();
+  }
+
+  /** Resolves once the portal is ready again (after the operator logs in). */
+  whenReady(): Promise<void> {
+    if (this.state === "ready") return Promise.resolve();
+    return new Promise((resolve) => {
+      const stop = this.onStatus((s) => {
+        if (s === "ready") {
+          stop();
+          resolve();
+        }
+      });
+    });
+  }
+
+  destroy() {
+    this.quitting = true;
+    this.stopLoginWatch();
+    if (this.recheck) clearInterval(this.recheck);
+    this.win?.destroy();
+  }
+}

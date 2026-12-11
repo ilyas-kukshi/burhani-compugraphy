@@ -151,7 +151,7 @@ Logic (`@bc/core`, pure):
    a name that can't fit returns a "too long" error for that field. A 100-character address (with
    pincode and mobile) and a 100-character reason always fit, at full size.
 7. Generated PDF: one page, same size as the template, the template content unchanged, file name as
-   specified; the configured mobile number is printed.
+   specified; the mobile number is printed only when one was typed.
 8. Location lists: talukas offered are exactly those of the chosen district, villages those of the chosen
    taluka; changing the district clears taluka and village; all three may be left empty.
 

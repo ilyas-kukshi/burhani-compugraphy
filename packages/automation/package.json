@@ -1,0 +1,22 @@
+{
+  "name": "@bc/automation",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Browser automation for government portals (Playwright). Knows nothing about Electron, the backend or the UI: takes inputs, reports progress and results through callbacks.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@bc/contracts": "*",
+    "@bc/core": "*"
+  }
+}

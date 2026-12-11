@@ -1,0 +1,15 @@
+{
+  "name": "@bc/desktop",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Desktop app (Electron) for Windows and macOS: everything the website does, plus local document folders and running portal automation.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@bc/automation": "*",
+    "@bc/contracts": "*",
+    "@bc/core": "*"
+  }
+}

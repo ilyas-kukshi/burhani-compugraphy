@@ -1,0 +1,15 @@
+{
+  "name": "@bc/backend",
+  "private": true,
+  "version": "0.0.0",
+  "description": "REST API (Express + MongoDB), deployed to Render. Stores applicant details and statuses only, never documents.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@bc/contracts": "*",
+    "@bc/core": "*"
+  }
+}

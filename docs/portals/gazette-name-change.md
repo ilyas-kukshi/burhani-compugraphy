@@ -1,0 +1,79 @@
+# Portal notes: Gazette "Change in Name" (Aaple Sarkar → DGPS gazette site)
+
+Findings from manual dry runs on 2026-12-11. The portal is a government site and can change
+without notice; treat every selector and URL here as something to re-verify.
+
+## Flow
+
+1. **Aaple Sarkar login**: `aaplesarkar.mahaonline.gov.in`. Username, password, CAPTCHA, district.
+   Done by the operator; automation never enters passwords or solves CAPTCHAs.
+2. **Service selection**: Industries, Energy and Labour Department → sub-department
+   `DGPS` (Directorate of Government Printing and Stationary) → service `2239`
+   "Gazzette Part 2 for Change in Name". (2238 = religion, 2240 = DOB, 2456 = Sankirna.)
+3. **Handoff to gazette site**: "Proceed" calls `POST /en/Department/CallService`, whose response is
+   a URL `gazette.mahaonline.gov.in/Home/DHome?str=…&ns=2239&…` and the page tries to open it in a
+   new tab. The token was identical across calls for the same account. Open it in the same tab (https).
+4. **Gate page** `/Name`: language (English), "Download Form" (only sets a client-side flag
+   `HdnIsDownloaded`), "I accept above conditions", Next → JS `confirm()` → `/Name/ChangeInName?LangID=1`.
+   After the handoff, `/Name/ChangeInName?LangID=1` can be opened directly.
+5. **Form** `/Name/ChangeInName` (see fields below). Proceed → `ValidateData()`; first click shows a
+   preview dialog, **second click submits** `#frmName` (multipart POST). The application is created here.
+6. **Upload page** `/Document?str=…`. Each page carries its own hidden `ApplicationID`, so several
+   tabs in one session do not interfere (verified with two concurrent applications).
+7. **Payment summary** `/MakePayment/Summary?str=…`. Shows ApplicationID, applicant, address,
+   district, ₹500 department fee. "Proceed To Payment" posts a self-contained form (ApplicationID,
+   DistrictID, ServiceID, amount…).
+8. **Gateway** `molpg.mahaonline.gov.in/PGREQ/PaymentMode.aspx`: Wallet/UPI tab is empty; use
+   **Net Banking → "Pay Gov India (All banks)"** → confirmation (`Request.aspx`, `#CPH_btnSubmit`) →
+   **BillDesk** (`pgi.billdesk.com`) → UPI → "Show QR" (expires in 5 min). Layout varies between
+   loads; locate buttons by text, not position. Each attempt creates a new BillDesk order; an
+   unpaid attempt does not block a retry.
+
+## Form fields (`/Name/ChangeInName`)
+
+| Field | id / name | Notes |
+|---|---|---|
+| Category | `OpenCategory`, `IsBackward`, `OBCCategory`, `isMinor` (checkboxes) | One of the first three required. Backward reveals `CasteId` (SBC/ST/VJ/SC/NT) |
+| Salutation | `ddSalutation` | `changeSalutation()` sets Gender automatically |
+| Full name, Full name (Marathi), Mobile | `FullName`, `FullName_LL`, `Mobile` | **Disabled, pre-filled from the logged-in account** |
+| Birth date | `DOB` (readonly, dd/mm/yyyy) | Call `DOBlur()` to compute age; must be 18+ unless Minor |
+| Gender | `Gender` | M / F / T |
+| Landline | `LandLine` | optional, max 11 |
+| Address | `Address` | **max 100 chars** |
+| Email | `EmailID` | required; regex requires a known TLD |
+| Aadhaar | `Uid` | optional |
+| District → Taluka → Village | `DistrictId` → `TalukaId` → `VillageId` | Cascading; each loads via `/Religion/FillDropDownList` (~1–3 s) |
+| Pincode | `PinCode` | must match `^4\d{5}$` |
+| Old name | `FrmFirstName`, `FrmMiddleName`, `FrmLastName` | first name required |
+| New name | `ToFrtName`, `ToMiddleName`, `ToLastName` | first name required |
+| Reason | `Reasion` | required, max 500 |
+| Declaration | `ChkAccept` | sworn declaration; enables `btnProceed` |
+
+## Upload page (`/Document`)
+
+Photo: `Photoupload`, JPEG, **width exactly 160 px, height 200–212 px**, 5 KB–1 MB on the portal
+(business rule: 5–20 KB). Documents: JPG/PDF ≤ 1 MB. Each slot = checkbox `chk_<grp>_<id>` +
+file input `file_<grp>_<id>`; submit `btnDocuments` (`validate_final()`).
+
+| Group | Slot ids |
+|---|---|
+| 1 Photo proof | 2606 Driving licence, 2608 PAN, 2610 Election card, 2612 Passport, 2756 Aadhaar |
+| 2 Address proof | 1586 Ration card, 1587 Electricity bill, 2614 Aadhaar |
+| 4 Age proof (minor) | 2616 Birth certificate, 2618 LC / Bonafide |
+| 9 Legal document | 1611 Affidavit, 2936 Leaving certificate, 2938 Birth certificate, 2762 Marriage certificate |
+| 10 Application form | 2622 Downloaded application form |
+
+Files can be attached programmatically (Playwright `setInputFiles`); no OS file picker needed.
+
+## History and recovering an unpaid application
+
+- Gazette site history (`/TransactionHist`, data from `/TransactionHist/GetData`) **returns a server
+  error** for this account (likely too many records). Aaple Sarkar's history lists "Payment Pending"
+  rows but has no pay action, and some applications didn't appear there at all.
+- **Recovery route that works** (after the Aaple Sarkar → gazette handoff in the same session):
+  `/Name/ChangeInName?LoginName=<username>&Appid=<applicationId>&Dist=<districtId>&Isold=False`
+  opens the saved application **pre-filled and editable**. Proceed → `/Aspx/PressAttach.aspx`
+  lists already-uploaded documents (View / Delete / Add) → Continue → payment summary with the
+  **same ApplicationID**.
+- Therefore store **applicationId + districtId + serviceId** for every application at creation time.
+  The payment-summary URL is a convenient shortcut (it reopened fine ~30 min later) but not essential.

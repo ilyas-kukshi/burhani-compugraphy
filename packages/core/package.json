@@ -1,0 +1,21 @@
+{
+  "name": "@bc/core",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Domain logic shared by web, desktop and backend: validation rules, application-form PDF generation, document naming rules. Runs in both browser and Node.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@bc/contracts": "*"
+  }
+}

@@ -1,0 +1,14 @@
+/**
+ * @bc/contracts: the only thing the backend and its clients share over the wire.
+ *
+ * Holds request/response types (and later, runtime schemas) for every HTTP
+ * endpoint. Clients (web, desktop) and the backend import these; nothing else
+ * about the backend is visible to clients. If the backend is ever split into
+ * its own repo, this package goes with it as a published package.
+ *
+ * Rules:
+ * - No imports from any other workspace package.
+ * - No Node-only or browser-only APIs.
+ * - One folder per feature: src/features/<feature-id>/ (e.g. gazette-name-change).
+ */
+export {};

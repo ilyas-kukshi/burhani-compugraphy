@@ -1,6 +1,6 @@
 # Spec 0005: Aaple Sarkar login, submitting to the portal, batches
 
-Status: **draft, questions answered** (2026-12-12)
+Status: **approved** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Depends on: specs 0001–0004. Portal facts: `docs/portals/gazette-name-change.md` (flow, field ids,
 upload slots, recovery route). Applicant/account split and location rules: spec 0002.

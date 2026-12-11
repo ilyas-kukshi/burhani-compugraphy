@@ -1,7 +1,6 @@
-import type { Applicant, ApplicantDetails, ApplicantSummary, GazetteSettings } from "@bc/contracts";
+import type { Applicant, ApplicantDetails, ApplicantSummary } from "@bc/contracts";
 import { formFingerprint } from "@bc/core";
 
-export const SAMPLE_SETTINGS: GazetteSettings = { formMobile: "9876543210" };
 
 const ADDRESSES = [
   "FLAT 12, SAI KRUPA CHS, SECTOR 8, AIROLI, NAVI MUMBAI",
@@ -22,7 +21,7 @@ export function sampleApplicant(summary: ApplicantSummary, index: number): Appli
     reason: summary.id === "ap-02" ? "" : "FOR PERSONAL REASONS",
     address: summary.id === "ap-21" ? TOO_LONG : ADDRESSES[index % ADDRESSES.length]!,
     pincode: summary.id === "ap-02" ? "" : "400708",
-    formMobile: SAMPLE_SETTINGS.formMobile,
+    formMobile: "",
     minor: false,
     location: {},
   };

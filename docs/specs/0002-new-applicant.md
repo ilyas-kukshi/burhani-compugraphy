@@ -22,7 +22,7 @@ Usable on the website and the desktop app. Saves through the `ApiClient` (mock u
 | Reason for change of name | Below "Reason for change of Name" | Required, one line, up to 100 characters (the portal allows 500, but a reason is never longer than a line). **Common reasons** sit under the field as one-click entries (change in name / first name / middle name / surname, due to marriage, spell correction in first name / second name / both / surname, change in religion); a click fills the field, which can still be edited. |
 | Address | Corresponding address, Address | Required, **up to 100 characters** (portal limit). English characters only. |
 | Pincode | Corresponding address, Pincode | Required, 6 digits starting with 4 (Maharashtra). |
-| Mobile No (printed on the form) | Corresponding address, Mobile No | Pre-filled from settings, editable per applicant. 10 digits. **Only printed on the form**: on the portal the mobile is always the logged-in account's locked number. |
+| Mobile No (printed on the form) | Corresponding address, Mobile No | **Optional**, empty by default. 10 digits when given. **Only printed on the form** (left out when empty): the portal fills in and locks the logged-in account's own mobile, so we never touch it there. |
 | Minor | Guardian signature line | Tick if the applicant is under 18. **Recorded only**: it changes nothing on the portal (see below); the document rules use it (spec 0004). |
 | District, Taluka, Village (optional) | n/a (portal only) | Chosen from the **same lists as Aaple Sarkar**, each list depending on the one before (district → taluka → village), with type-to-search. Optional here; the automation needs them, so if left empty they're asked for before submitting (spec 0005). |
 
@@ -38,7 +38,7 @@ for minors.
 
 **On the portal, the applicant details always belong to the account holder** (Burhani Compugraphy), never
 the person whose name is changing. Category is always Open, and the date of birth, salutation, gender,
-email and mobile are always the account holder's, from settings. This holds for every applicant,
+email are always the account holder's, and the portal fills in and locks the account's own mobile. This holds for every applicant,
 including minors and any caste. Only the **old and new names, reason, address, pincode and
 district/taluka/village** come from the applicant. The automation (spec 0005) uses exactly this split.
 
@@ -96,7 +96,7 @@ Entry conveniences:
   - **Corresponding address**: the new name stays on its own line after "New Name". Address, pincode
     and mobile are **one block** that starts on the Address row and flows across the rows below
     (Pincode, Tel. No, Mobile No) using the full width: `<ADDRESS>, PINCODE: <pincode>, MOBILE NO:
-    <mobile>`. The labels keep the pincode and mobile readable once they're off their own rows. A word
+    <mobile>` (the mobile only when one was typed). The labels keep the pincode and mobile readable once they're off their own rows. A word
     longer than a whole row is broken between letters rather than refused.
   - The scan is turned very slightly (lines rise about 0.4 pt per 100 pt to the right), so all text is
     drawn at the same small angle and stays on the printed rows.

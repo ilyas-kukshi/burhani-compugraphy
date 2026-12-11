@@ -59,10 +59,20 @@ describe("new applicant", () => {
     expect(field("Old name: Name")).toHaveValue("ANITA");
   });
 
-  it("pre-fills the mobile printed on the form from settings", async () => {
-    setup();
+  it("leaves the mobile printed on the form empty and optional", async () => {
+    const { user, onDone } = setup();
     await ready();
-    await waitFor(() => expect(field("Mobile number printed on the form")).toHaveValue("9876543210"));
+    const mobile = field("Mobile number printed on the form (optional)");
+    expect(mobile).toHaveValue("");
+    await user.type(field("Old name: Name"), "anita");
+    await user.type(field("New name: Name"), "anita");
+    await user.type(field("New name: Surname"), "patil");
+    await user.type(field("Reason for change of name"), "marriage");
+    await user.type(field("Address"), "12 shanti nagar, thane");
+    await user.type(field("Pincode"), "400601");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(onDone.mock.calls[0]![1]).toBe("Saved ANITA PATIL.");
   });
 
   it("shows a message beside a field once you leave it", async () => {

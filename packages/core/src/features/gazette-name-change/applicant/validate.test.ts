@@ -25,7 +25,7 @@ describe("validateDetails", () => {
   it("lists missing required fields without treating them as errors", () => {
     const result = validateDetails(makeDetails({ oldName: { first: "", last: "" }, newName: { first: "", last: "" }, reason: "", address: "", pincode: "", formMobile: "" }));
     expect(result.errors).toEqual({});
-    expect(result.missing).toEqual(["oldName.first", "newName.first", "reason", "address", "pincode", "formMobile"]);
+    expect(result.missing).toEqual(["oldName.first", "newName.first", "reason", "address", "pincode"]);
   });
 
   it("limits the address to the portal's 100 characters, showing the length", () => {

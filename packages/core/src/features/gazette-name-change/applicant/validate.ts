@@ -29,7 +29,7 @@ const ENGLISH = /^[\x20-\x7E]*$/; // printable ASCII: the form is filled in Engl
 const PINCODE = /^4\d{5}$/; // Maharashtra
 const MOBILE = /^\d{10}$/;
 
-const REQUIRED: DetailField[] = ["oldName.first", "newName.first", "reason", "address", "pincode", "formMobile"];
+const REQUIRED: DetailField[] = ["oldName.first", "newName.first", "reason", "address", "pincode"]; // the form mobile is optional
 
 function valueOf(d: ApplicantDetails, field: DetailField): string {
   switch (field) {

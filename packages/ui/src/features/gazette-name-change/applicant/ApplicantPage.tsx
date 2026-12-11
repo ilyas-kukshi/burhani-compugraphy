@@ -45,14 +45,14 @@ const NAME_PARTS: Array<{ part: keyof PersonName; label: string }> = [
   { part: "last", label: "Surname" },
 ];
 
-const blank = (formMobile: string): ApplicantDetails => ({
+const blank = (): ApplicantDetails => ({
   source: "generated_form",
   oldName: { first: "", middle: "", last: "" },
   newName: { first: "", middle: "", last: "" },
   reason: "",
   address: "",
   pincode: "",
-  formMobile,
+  formMobile: "",
   minor: false,
   location: {},
 });
@@ -64,7 +64,7 @@ const nameOf = (a: Applicant) => fullName(a.newName) || fullName(a.oldName) || "
 
 export function ApplicantPage({ api, applicantId, locations, loadTemplate, confirmDiscard = () => window.confirm("Discard your changes?"), onDone, onCancel }: ApplicantPageProps) {
   const [loaded, setLoaded] = useState<Loaded | "loading" | "error">("loading");
-  const [details, setDetails] = useState<ApplicantDetails>(blank(""));
+  const [details, setDetails] = useState<ApplicantDetails>(blank());
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -88,8 +88,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
             setSubmitted(true);
           }
         } else {
-          const settings = await api.getSettings();
-          const d = blank(settings.formMobile);
+          const d = blank();
           if (live) {
             setLoaded({ details: d, existing });
             setDetails(d);
@@ -276,10 +275,10 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
           <div className={styles.pair}>
             <TextField label="Pincode" inputMode="numeric" value={details.pincode} error={errorFor("pincode")} onChange={(v) => update({ pincode: v }, ["pincode"])} onBlur={() => touch("pincode")} />
             <TextField
-              label="Mobile number printed on the form"
+              label="Mobile number printed on the form (optional)"
               inputMode="numeric"
               value={details.formMobile}
-              hint="The portal always uses the account's own number."
+              hint="Leave empty to print none. The portal uses the account's own number."
               error={errorFor("formMobile")}
               onChange={(v) => update({ formMobile: v }, ["formMobile"])}
               onBlur={() => touch("formMobile")}

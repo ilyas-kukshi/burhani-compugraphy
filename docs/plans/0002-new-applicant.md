@@ -18,7 +18,7 @@ set is enough.
 packages/contracts/src/features/gazette-name-change/
   applicant.ts      Stage: "preparing" replaces details_entered + awaiting_documents.
                     ApplicantSummary gains a `checklist` (details missing count, form generated?,
-                    documents linked/checked). New: ApplicantDetails, Applicant, Location, Settings.
+                    documents linked/checked). New: ApplicantDetails, Applicant, Location.
   locations.ts      District / Taluka / Village list types + snapshot metadata.
 
 packages/core/src/features/gazette-name-change/
@@ -42,7 +42,7 @@ packages/core/assets/locations/aaple-sarkar/
   <districtId>.json talukas and their villages, one file per district (loaded on demand)
 
 packages/api-client/src/
-  ApiClient.ts      + getApplicant, createApplicant, updateApplicant, markFormGenerated, getSettings
+  ApiClient.ts      + getApplicant, createApplicant, updateApplicant, markFormGenerated
   mock/             in-memory implementations; sample data moved to the Preparing stage with checklists
 
 packages/ui/src/
@@ -65,7 +65,7 @@ Routing is done in the host app (a few lines of hash routing), not in `@bc/ui`. 
 
 ## Order of work (red → green → refactor)
 
-1. **Contracts**: Preparing stage, checklist, details, locations, settings types. Fix compile errors.
+1. **Contracts**: Preparing stage, checklist, details, locations types. Fix compile errors.
 2. **Dashboard revision 4, test-first**: core (counts, opening rule) and UI (tabs, PreparingChecklist)
    with mock data. Keeps the dashboard green before the new page exists.
 3. **Applicant logic, test-first**: normalize → validate → old ≠ new → stages/checklist → duplicates.

@@ -88,7 +88,10 @@ export interface ApplicantDetails {
   reason: string;
   address: string;
   pincode: string;
-  /** Printed on the form only; on the portal the account's locked mobile is always used. */
+  /**
+   * Optional, empty unless typed. Printed on the form only; the portal fills in and locks the
+   * account's own mobile, so nothing here reaches it.
+   */
   formMobile: string;
   /** Recorded only: changes nothing on the portal; used by document rules (spec 0004). */
   minor: boolean;
@@ -104,12 +107,6 @@ export interface Applicant extends ApplicantSummary {
    * a later edit means the printed form no longer matches. Undefined if never generated.
    */
   formFingerprint?: string;
-}
-
-/** Account-level settings used by this feature. */
-export interface GazetteSettings {
-  /** Default mobile number printed on generated forms. */
-  formMobile: string;
 }
 
 /** A group of applicants submitted to the portal together. */

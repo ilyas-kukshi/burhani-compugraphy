@@ -1,4 +1,4 @@
-import type { Applicant, ApplicantDetails, ApplicantSummary, Batch, GazetteSettings } from "@bc/contracts";
+import type { Applicant, ApplicantDetails, ApplicantSummary, Batch } from "@bc/contracts";
 
 /**
  * Everything the clients (website, desktop) ask of the backend.
@@ -17,7 +17,6 @@ export interface ApiClient {
   updateApplicant(id: string, details: ApplicantDetails): Promise<Applicant>;
   /** Records that the form was generated, with a fingerprint of what was printed. */
   markFormGenerated(id: string, fingerprint: string): Promise<Applicant>;
-  getSettings(): Promise<GazetteSettings>;
 }
 
 /** The details were rejected; `errors` holds a message per field. */

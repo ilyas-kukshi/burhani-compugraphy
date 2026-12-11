@@ -1,8 +1,8 @@
-import type { Applicant, ApplicantDetails, ApplicantSummary, Batch, GazetteSettings } from "@bc/contracts";
+import type { Applicant, ApplicantDetails, ApplicantSummary, Batch } from "@bc/contracts";
 import { checklistFor, formNoLongerMatches, isValid, normalizeDetails, stageAfterEdit, validateDetails } from "@bc/core";
 import { ApiUnavailableError, ApiValidationError, type ApiClient } from "../ApiClient.js";
 import { SAMPLE_APPLICANTS, SAMPLE_BATCHES } from "./sampleData.js";
-import { SAMPLE_SETTINGS, sampleApplicant } from "./sampleDetails.js";
+import { sampleApplicant } from "./sampleDetails.js";
 
 export interface MockApiClientOptions {
   /** "default" sample data, "empty" (no applicants), or "unreachable" (every call fails). */
@@ -101,10 +101,6 @@ export class MockApiClient implements ApiClient {
     return clone(updated);
   }
 
-  async getSettings(): Promise<GazetteSettings> {
-    await this.respond();
-    return clone(SAMPLE_SETTINGS);
-  }
 
   private find(id: string): Applicant {
     const found = this.applicants.find((a) => a.id === id);

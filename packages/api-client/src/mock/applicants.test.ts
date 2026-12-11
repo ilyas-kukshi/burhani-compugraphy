@@ -68,10 +68,6 @@ describe("MockApiClient: applicants", () => {
     expect(marked.formFingerprint).toBe(formFingerprint(created.details));
   });
 
-  it("provides the settings, including the default mobile printed on forms", async () => {
-    expect((await new MockApiClient().getSettings()).formMobile).toMatch(/^\d{10}$/);
-  });
-
   it("rejects unknown applicants", async () => {
     await expect(new MockApiClient().getApplicant("nope")).rejects.toThrow();
   });

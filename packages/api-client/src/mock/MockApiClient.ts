@@ -5,6 +5,9 @@ import {
   type ApplicantDetails,
   type ApplicantSummary,
   type Batch,
+  type ConfirmWarningRequest,
+  type DocumentReport,
+  type MarkSignatureRequest,
   type PermissionName,
   type Person,
   type PersonRef,
@@ -16,7 +19,16 @@ import {
 import {
   ROLES,
   addPersonProblem,
+  base64url,
   can,
+  confirmationProblem,
+  documentsReportedRecord,
+  isPkceValue,
+  pkceChallenge,
+  reportProblem,
+  signatureMarkProblem,
+  signatureMarkedRecord,
+  warningConfirmedRecord,
   editedApplicantRecord,
   formGeneratedRecord,
   newApplicantRecord,
@@ -73,6 +85,8 @@ export class MockBackend {
   readonly roles: Record<RoleId, RoleDefinition>;
   readonly now: () => string;
   private nextId = 1;
+  /** Desktop sign-in codes: code → who, the PKCE challenge, and when it expires (ms). */
+  readonly desktopCodes = new Map<string, { personId: string; challenge: string; expires: number }>();
 
   constructor(options: MockBackendOptions = {}) {
     const empty = options.data === "empty";
@@ -161,6 +175,26 @@ export class MockApiClient implements ApiClient {
     this.personId = undefined;
   }
 
+  async createDesktopCode(challenge: string): Promise<string> {
+    await this.respond();
+    const me = this.me();
+    if (!isPkceValue(challenge)) throw new ApiValidationError({ challenge: "Must be a PKCE challenge." });
+    const code = base64url((globalThis as unknown as { crypto: { getRandomValues<T extends Uint8Array>(a: T): T } }).crypto.getRandomValues(new Uint8Array(24)));
+    this.backend.desktopCodes.set(code, { personId: me.id, challenge, expires: Date.now() + 2 * 60 * 1000 });
+    return code;
+  }
+
+  async exchangeDesktopCode(code: string, verifier: string): Promise<Session> {
+    await this.respond();
+    const entry = this.backend.desktopCodes.get(code);
+    this.backend.desktopCodes.delete(code); // one use only
+    if (!entry || entry.expires < Date.now() || !isPkceValue(verifier) || (await pkceChallenge(verifier)) !== entry.challenge) {
+      throw new ApiSignInRequired("That sign-in link has expired or was already used. Sign in again from the app.");
+    }
+    this.personId = entry.personId;
+    return this.sessionOf(this.me());
+  }
+
   async listPeople(): Promise<Person[]> {
     await this.respond();
     this.allowed("users.manage");
@@ -226,6 +260,36 @@ export class MockApiClient implements ApiClient {
     await this.respond();
     const current = this.applicantFor(id, "applicants.generateForm");
     const updated = formGeneratedRecord(current, fingerprint, { by: refOf(this.me()), now: this.backend.now() });
+    this.replace(updated);
+    return clone(updated);
+  }
+
+  async reportDocuments(id: string, report: DocumentReport): Promise<Applicant> {
+    await this.respond();
+    const problem = reportProblem(report);
+    if (problem) throw new ApiValidationError({ report: problem }, problem);
+    const current = this.applicantFor(id, "applicants.edit");
+    const updated = documentsReportedRecord(current, report, { now: this.backend.now() });
+    this.replace(updated);
+    return clone(updated);
+  }
+
+  async confirmWarning(id: string, confirmation: ConfirmWarningRequest): Promise<Applicant> {
+    await this.respond();
+    const problem = confirmationProblem(confirmation);
+    if (problem) throw new ApiValidationError({ confirmation: problem }, problem);
+    const current = this.applicantFor(id, "applicants.edit");
+    const updated = warningConfirmedRecord(current, confirmation, { by: refOf(this.me()), now: this.backend.now() });
+    this.replace(updated);
+    return clone(updated);
+  }
+
+  async markSignature(id: string, mark: MarkSignatureRequest): Promise<Applicant> {
+    await this.respond();
+    const problem = signatureMarkProblem(mark);
+    if (problem) throw new ApiValidationError({ mark: problem }, problem);
+    const current = this.applicantFor(id, "applicants.edit");
+    const updated = signatureMarkedRecord(current, mark, { by: refOf(this.me()), now: this.backend.now() });
     this.replace(updated);
     return clone(updated);
   }

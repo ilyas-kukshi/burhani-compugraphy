@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import type { DocumentReport, SignatureMark, SlotId, WarningConfirmation } from "@bc/contracts";
+import { makeDetails } from "../applicant/testing.js";
+import { evaluateDocuments, type DocumentsInput } from "./checks.js";
+import { fingerprintOf } from "./fingerprints.js";
+
+const FULL: SlotId[] = ["photo", "photo_proof:aadhaar", "address_proof:electricity-bill", "application_form", "legal:affidavit"];
+const SIGNED = { scan: "scan1", boxes: { old_name: "signed", new_name: "signed" } } as const;
+const report = (over: Partial<DocumentReport> = {}): DocumentReport => ({ folderFound: true, slots: FULL, fileProblems: 0, signatures: SIGNED, ...over });
+const by = { id: "u1", name: "Ilyas" };
+
+const run = (over: Partial<DocumentsInput> = {}) =>
+  evaluateDocuments({ details: makeDetails(), report: report(), confirmations: [], marks: [], ...over });
+const check = (r: ReturnType<typeof run>, id: string) => r.checks.find((c) => c.id === id);
+
+// Spec 0004 AC 2
+describe("blocking checks", () => {
+  it("passes a complete set", () => {
+    const r = run();
+    expect(r.complete).toBe(true);
+    expect(r.checked).toBe(r.total);
+  });
+
+  it("needs exactly one photo, photo proof, address proof and application form", () => {
+    const missing = run({ report: report({ slots: ["photo_proof:aadhaar", "photo_proof:pan", "legal:affidavit"] }) });
+    expect(check(missing, "photo")).toMatchObject({ status: "problem", message: "No photo. Add photo.jpg." });
+    expect(check(missing, "photo_proof")).toMatchObject({ status: "problem", message: "2 photo proofs (aadhaar, pan). Keep one." });
+    expect(check(missing, "address_proof")?.status).toBe("problem");
+    expect(check(missing, "application_form")?.status).toBe("problem");
+    expect(missing.complete).toBe(false);
+  });
+
+  it("blocks while any file needs fixing", () => {
+    expect(check(run({ report: report({ fileProblems: 2 }) }), "files")).toMatchObject({ status: "problem", message: "2 files need fixing (listed below)." });
+  });
+});
+
+describe("signatures", () => {
+  it("needs the old- and new-name signatures, and the guardian's for a minor", () => {
+    expect(run().checks.filter((c) => c.box).map((c) => c.box)).toEqual(["old_name", "new_name"]);
+    const minor = run({ details: makeDetails({ minor: true }), report: report({ slots: [...FULL, "age_proof:birth-certificate"] }) });
+    expect(check(minor, "signature:guardian")).toMatchObject({ status: "problem", message: "Not checked yet." });
+  });
+
+  it("blocks an empty box", () => {
+    const r = run({ report: report({ signatures: { scan: "s", boxes: { old_name: "signed", new_name: "empty" } } }) });
+    expect(check(r, "signature:new_name")).toMatchObject({ status: "problem", message: "The new-name signature is missing." });
+  });
+
+  it("asks the operator about an unclear box, and follows their mark for that scan only", () => {
+    const unclear = report({ signatures: { scan: "s1", boxes: { old_name: "signed", new_name: "unclear" } } });
+    expect(check(run({ report: unclear }), "signature:new_name")?.status).toBe("decide");
+    const mark = (signed: boolean, scan = "s1"): SignatureMark => ({ box: "new_name", scan, signed, by, at: "2026-12-12T00:00:00Z" });
+    expect(check(run({ report: unclear, marks: [mark(true)] }), "signature:new_name")).toMatchObject({ status: "ok", by: "Ilyas" });
+    expect(check(run({ report: unclear, marks: [mark(false)] }), "signature:new_name")?.status).toBe("problem");
+    expect(check(run({ report: unclear, marks: [mark(true, "older-scan")] }), "signature:new_name")?.status).toBe("decide");
+  });
+
+  it("doesn't check signatures until there's an application form", () => {
+    expect(run({ report: report({ slots: ["photo"] }) }).checks.some((c) => c.box)).toBe(false);
+  });
+});
+
+describe("warnings to confirm", () => {
+  const warnings = (r: ReturnType<typeof run>) => r.checks.filter((c) => c.rule).map((c) => c.rule);
+
+  it("warns when there's no legal document", () => {
+    const r = run({ report: report({ slots: FULL.filter((s) => s !== "legal:affidavit") }) });
+    expect(warnings(r)).toContain("no_legal_document");
+    expect(r.complete).toBe(false);
+  });
+
+  it("warns for a minor without an age proof, and not once there is one", () => {
+    expect(warnings(run({ details: makeDetails({ minor: true }) }))).toContain("minor_without_age_proof");
+    expect(warnings(run({ details: makeDetails({ minor: true }), report: report({ slots: [...FULL, "age_proof:lc-bonafide"] }) }))).not.toContain("minor_without_age_proof");
+    expect(warnings(run())).not.toContain("minor_without_age_proof");
+  });
+
+  it("warns when the middle name changes without an affidavit", () => {
+    const noAffidavit = report({ slots: [...FULL.filter((s) => s !== "legal:affidavit"), "legal:marriage-certificate"] });
+    const changed = makeDetails({ oldName: { first: "ANITA", middle: "RAMESH", last: "DESAI" }, newName: { first: "ANITA", middle: "SURESH", last: "PATIL" } });
+    const r = run({ details: changed, report: noAffidavit });
+    expect(r.checks.find((c) => c.rule === "middle_name_without_affidavit")?.message).toBe("The middle name changes (RAMESH → SURESH), but there's no affidavit.");
+    const same = makeDetails({ oldName: { first: "ANITA", middle: "SURESH", last: "DESAI" }, newName: { first: "ANITA", middle: "suresh", last: "PATIL" } });
+    expect(warnings(run({ details: same, report: noAffidavit }))).not.toContain("middle_name_without_affidavit");
+    expect(warnings(run({ details: changed }))).not.toContain("middle_name_without_affidavit");
+  });
+
+  // Spec 0004 AC 3
+  it("counts a confirmed warning as done, until what it was about changes", () => {
+    const noLegal = report({ slots: FULL.filter((s) => s !== "legal:affidavit") });
+    const first = run({ details: makeDetails({ minor: true }), report: { ...noLegal, slots: [...noLegal.slots] } });
+    const w = first.checks.find((c) => c.rule === "minor_without_age_proof")!;
+    const confirm = (rule: WarningConfirmation["rule"], fingerprint: string): WarningConfirmation => ({ rule, fingerprint, by, at: "2026-12-12T00:00:00Z" });
+    const after = run({ details: makeDetails({ minor: true }), report: noLegal, confirmations: [confirm(w.rule!, w.fingerprint!)] });
+    expect(after.checks.find((c) => c.rule === "minor_without_age_proof")).toMatchObject({ status: "confirmed", by: "Ilyas" });
+    expect(run({ details: makeDetails({ minor: true }), report: noLegal, confirmations: [confirm("minor_without_age_proof", fingerprintOf("something else"))] }).checks.find((c) => c.rule === "minor_without_age_proof")?.status).toBe("warning");
+  });
+
+  it("gives the same fingerprint for the same thing, and a different one when it changes", () => {
+    expect(fingerprintOf({ a: 1, b: [2, 3] })).toBe(fingerprintOf({ b: [2, 3], a: 1 }));
+    expect(fingerprintOf({ a: 1 })).not.toBe(fingerprintOf({ a: 2 }));
+    expect(fingerprintOf({ a: 1 })).toMatch(/^[0-9a-f]{16}$/);
+  });
+});

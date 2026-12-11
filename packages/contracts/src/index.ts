@@ -14,4 +14,6 @@
 export * from "./access.js";
 export * from "./api.js";
 export * from "./features/gazette-name-change/applicant.js";
+export * from "./features/gazette-name-change/documents.js";
+export * from "./features/gazette-name-change/folder.js";
 export * from "./features/gazette-name-change/locations.js";

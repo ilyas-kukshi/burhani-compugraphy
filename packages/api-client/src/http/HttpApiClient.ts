@@ -5,6 +5,10 @@ import type {
   ApplicantDetails,
   ApplicantSummary,
   Batch,
+  ConfirmWarningRequest,
+  DesktopCodeResponse,
+  DocumentReport,
+  MarkSignatureRequest,
   Person,
   PublicConfig,
   Session,
@@ -84,6 +88,16 @@ export class HttpApiClient implements ApiClient {
     this.setToken(undefined);
   }
 
+  async createDesktopCode(challenge: string): Promise<string> {
+    return (await this.request<DesktopCodeResponse>("POST", "/api/auth/desktop-code", { challenge })).code;
+  }
+
+  async exchangeDesktopCode(code: string, verifier: string): Promise<Session> {
+    const response = await this.request<SignInResponse>("POST", "/api/auth/desktop-token", { code, verifier });
+    if (response.token) this.setToken(response.token);
+    return response.session;
+  }
+
   listPeople() {
     return this.request<Person[]>("GET", "/api/people");
   }
@@ -118,6 +132,23 @@ export class HttpApiClient implements ApiClient {
 
   markFormGenerated(id: string, fingerprint: string) {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/form-generated`, { fingerprint });
+  }
+
+  reportDocuments(id: string, report: DocumentReport) {
+    return this.request<Applicant>("PUT", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/documents`, report);
+  }
+
+  confirmWarning(id: string, confirmation: ConfirmWarningRequest) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/confirmations`, confirmation);
+  }
+
+  markSignature(id: string, mark: MarkSignatureRequest) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/signature-marks`, mark);
+  }
+
+  /** Token mode: use a sign-in obtained elsewhere (the desktop app's browser sign-in). */
+  useToken(token: string | undefined) {
+    this.setToken(token);
   }
 
   private setToken(token: string | undefined) {

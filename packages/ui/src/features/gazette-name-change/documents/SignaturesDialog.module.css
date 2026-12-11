@@ -1,0 +1,95 @@
+.dialog {
+  width: min(52rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: var(--s5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(29 37 53 / 0.45);
+}
+
+.title {
+  margin: 0 0 var(--s3);
+  font-size: var(--text-lg);
+  font-weight: 620;
+}
+
+.problem {
+  margin: 0 0 var(--s3);
+  padding: var(--s3);
+  border-left: 3px solid var(--amber);
+  background: var(--amber-wash);
+  color: var(--amber-text);
+  font-size: var(--text-sm);
+}
+
+.boxes {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.box {
+  display: grid;
+  gap: var(--s2);
+}
+
+.boxTitle {
+  display: flex;
+  gap: var(--s3);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 560;
+}
+
+.state {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--green);
+}
+
+.state[data-status="decide"] {
+  color: var(--amber-text);
+}
+
+.state[data-status="problem"] {
+  color: var(--ink-2);
+}
+
+.crop {
+  display: block;
+  width: 100%;
+  max-height: 11rem;
+  object-fit: contain;
+  object-position: left;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: #fff;
+}
+
+.noImage {
+  margin: 0;
+  padding: var(--s4);
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}
+
+.buttons {
+  display: flex;
+  gap: var(--s2);
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--s5);
+}

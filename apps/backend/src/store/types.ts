@@ -21,8 +21,23 @@ export interface ApplicantStore {
   replaceIfVersion(applicant: Applicant, expectedVersion: number): Promise<boolean>;
 }
 
+/** One-time desktop sign-in codes (spec 0004), kept two minutes. */
+export interface DesktopCode {
+  personId: string;
+  challenge: string;
+  /** ms since epoch. */
+  expiresAt: number;
+}
+
+export interface DesktopCodeStore {
+  put(code: string, entry: DesktopCode): Promise<void>;
+  /** Returns and deletes the code: each works once. */
+  take(code: string): Promise<DesktopCode | undefined>;
+}
+
 /** Everything the backend keeps. MongoDB in production; in memory for fast tests. */
 export interface Store {
   people: PeopleStore;
   applicants: ApplicantStore;
+  desktopCodes: DesktopCodeStore;
 }

@@ -77,3 +77,19 @@ export interface SignInResponse {
   /** Only with mode "token". */
   token?: string;
 }
+
+/**
+ * Desktop sign-in (spec 0004): the website, already signed in, asks for a one-time code bound to the
+ * app's PKCE challenge; the app trades the code and its verifier for a 30-day token.
+ */
+export interface DesktopCodeRequest {
+  /** base64url(SHA-256(verifier)). */
+  challenge: string;
+}
+export interface DesktopCodeResponse {
+  code: string;
+}
+export interface DesktopTokenRequest {
+  code: string;
+  verifier: string;
+}

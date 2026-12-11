@@ -1,6 +1,6 @@
 # Spec 0005: Aaple Sarkar login, submitting to the portal, batches
 
-Status: **draft** (2026-12-12)
+Status: **draft, questions answered** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Depends on: specs 0001–0004. Portal facts: `docs/portals/gazette-name-change.md` (flow, field ids,
 upload slots, recovery route). Applicant/account split and location rules: spec 0002.
@@ -43,12 +43,18 @@ mobile come from the portal login and aren't asked.) Submitting is blocked until
 Starting a submission (dashboard, desktop, needs `applicants.submit`):
 1. Tick applicants in Ready to submit → **Submit to portal (n)**.
 2. The confirmation lists them. It can't be confirmed while not logged in (offers **Log in** instead).
-   An applicant with no district/taluka/village gets them asked for here, before anything starts.
+   **Missing district / taluka / village:** they stay optional while preparing (spec 0002), but the
+   confirmation lists every selected applicant without them, each with the three pickers inline
+   (same lists and type-to-search as the details form). **Submit** stays disabled until they're all
+   chosen; the choices are saved to the applicant. Nothing is ever guessed or defaulted. The
+   applicant's row also shows "District, taluka, village needed before submitting" while preparing.
 3. Confirming creates a **batch** (named as in spec 0001: `Batch 12 Dec`, then `Batch 12 Dec (2)`) and
    starts. The strip shows **Submitting 3 of 8 · ANITA SURESH PATIL · Uploading documents** with **Stop**.
 
-For each applicant, **one at a time**, in the portal window (the operator can watch, and is asked not
-to click in it while it runs):
+For each applicant, **one at a time**, **in the background**: the portal pages load in a hidden window
+inside the app, so the operator keeps using the app (or anything else) meanwhile. The strip shows the
+progress; **Watch** shows the window live (and asks not to click in it while it runs), **Hide** puts it
+back. Only logging in needs the visible portal window (the CAPTCHA is typed by the operator):
 1. Re-check the applicant is still Ready to submit and its documents folder still matches what was
    checked (files unchanged since the check). If not, it goes back to Preparing and is skipped.
 2. Open the change-of-name form and fill it: account holder fields from Settings; category Open; the
@@ -127,9 +133,12 @@ Rules (`@bc/core`):
    continue through recovery; creating click recorded without ID → ask, never retry.
 
 Desktop and fake portal:
-4. Status strip: not logged in / logged in / expired / unreachable, detected from the portal.
+4. Submitting runs with the portal window hidden; Watch and Hide show and hide it without disturbing
+   the run. Status strip: not logged in / logged in / expired / unreachable, detected from the portal.
 5. Hand-off happens after login without the operator clicking through menus.
-6. A batch of 3 fills every field exactly (account holder from Settings, applicant from details),
+6. Missing district/taluka/village are asked for in the confirmation and saved; Submit stays disabled
+   until all are chosen.
+   A batch of 3 fills every field exactly (account holder from Settings, applicant from details),
    uploads every prepared file to the right slot, saves the IDs, ends on the summary, and moves all to
    Submitted in one batch.
 7. A village missing from the live list sends that applicant to Needs fix; the others are submitted.
@@ -155,10 +164,9 @@ With you (real portal):
 - Other gazette services (religion, date of birth).
 - Typing the password or solving the CAPTCHA for the operator.
 
-## Questions
+## Decided
 
-1. **Account holder details** in Settings (on the server, Owner edits): OK, or keep them only on the
-   computer?
-2. **One applicant at a time**, in a visible portal window you can watch: OK?
-3. **First real test**: is there a real applicant we can submit (it creates a real, unpaid application
-   on the portal)?
+- **Account holder details** are stored on the server and edited by an Owner in Settings → Portal
+  account (values given by the user; entered through Settings, not kept in the repo).
+- **One applicant at a time**, running in the background, with Watch / Hide.
+- **First real test** with the dummy applicant already in the app; a real applicant on Windows after.

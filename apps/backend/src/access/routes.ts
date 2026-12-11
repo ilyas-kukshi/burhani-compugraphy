@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { API_MESSAGES, type GoogleSignInRequest, type SignInResponse } from "@bc/contracts";
-import { normalizeEmail } from "@bc/core";
-import { HttpError, unauthenticated } from "../http.js";
+import { randomBytes } from "node:crypto";
+import { API_MESSAGES, type DesktopCodeRequest, type DesktopTokenRequest, type GoogleSignInRequest, type SignInResponse } from "@bc/contracts";
+import { isPkceValue, normalizeEmail, pkceChallenge } from "@bc/core";
+import { HttpError, invalid, unauthenticated } from "../http.js";
 import type { VerifyGoogle } from "./google.js";
 import { asPerson, clearSessionCookie, requireSignIn, sessionOf, setSessionCookie, signToken, type AccessDeps } from "./session.js";
 
@@ -37,6 +38,29 @@ export function accessRoutes(deps: AccessDeps & { verifyGoogle: VerifyGoogle; no
     const response: SignInResponse = { session: sessionOf(person, roles) };
     if (mode === "token") response.token = token;
     else setSessionCookie(res, token, config);
+    res.json(response);
+  });
+
+  // Desktop sign-in (spec 0004): the signed-in website asks for a one-time code for the app…
+  router.post("/auth/desktop-code", requireSignIn(deps), async (req, res) => {
+    const { challenge } = (req.body ?? {}) as Partial<DesktopCodeRequest>;
+    if (!isPkceValue(challenge)) throw invalid({ challenge: "Must be a PKCE challenge." });
+    const code = randomBytes(24).toString("base64url");
+    await store.desktopCodes.put(code, { personId: req.person!.id, challenge, expiresAt: Date.now() + 2 * 60 * 1000 });
+    res.json({ code });
+  });
+
+  // …and the app trades it, with its verifier, for a 30-day token.
+  router.post("/auth/desktop-token", async (req, res) => {
+    const { code, verifier } = (req.body ?? {}) as Partial<DesktopTokenRequest>;
+    const expired = unauthenticated("That sign-in link has expired or was already used. Sign in again from the app.");
+    if (typeof code !== "string" || !isPkceValue(verifier)) throw expired;
+    const entry = await store.desktopCodes.take(code);
+    if (!entry || entry.expiresAt < Date.now() || (await pkceChallenge(verifier)) !== entry.challenge) throw expired;
+    const stored = await store.people.byId(entry.personId);
+    const person = stored && asPerson(stored, config.ownerEmail);
+    if (!person || !person.active) throw expired;
+    const response: SignInResponse = { session: sessionOf(person, roles), token: signToken(person.id, config.jwtSecret) };
     res.json(response);
   });
 

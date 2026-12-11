@@ -5,6 +5,9 @@ import {
   type ApplicantDetails,
   type ApplicantSummary,
   type Batch,
+  type ConfirmWarningRequest,
+  type DocumentReport,
+  type MarkSignatureRequest,
   type Person,
   type PublicConfig,
   type Session,
@@ -24,6 +27,10 @@ export interface ApiClient {
   /** Signs in with the ID token from Google's button. Throws ApiNoAccessError if the account isn't added. */
   signInWithGoogle(credential: string): Promise<Session>;
   signOut(): Promise<void>;
+  /** Desktop sign-in, step 1 (on the signed-in website): a one-time code bound to the app's PKCE challenge. */
+  createDesktopCode(challenge: string): Promise<string>;
+  /** Desktop sign-in, step 2 (in the app): trades the code and verifier for a sign-in. */
+  exchangeDesktopCode(code: string, verifier: string): Promise<Session>;
 
   /** Everyone added, for the People page (needs users.manage). */
   listPeople(): Promise<Person[]>;
@@ -45,6 +52,12 @@ export interface ApiClient {
   updateApplicant(id: string, details: ApplicantDetails, version: number): Promise<Applicant>;
   /** Records that the form was generated, with a fingerprint of what was printed. */
   markFormGenerated(id: string, fingerprint: string): Promise<Applicant>;
+  /** What the desktop app found in the linked folder (spec 0004). Counts and slot ids only. */
+  reportDocuments(id: string, report: DocumentReport): Promise<Applicant>;
+  /** The operator confirms a document warning. */
+  confirmWarning(id: string, confirmation: ConfirmWarningRequest): Promise<Applicant>;
+  /** The operator decides an unclear signature box. */
+  markSignature(id: string, mark: MarkSignatureRequest): Promise<Applicant>;
 }
 
 /** The details were rejected; `errors` holds a message per field. */

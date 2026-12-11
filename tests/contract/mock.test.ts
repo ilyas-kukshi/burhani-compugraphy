@@ -1,5 +1,6 @@
 import { MockApiClient, MockBackend } from "@bc/api-client";
 import { applicantsContract } from "./applicants.contract.js";
+import { documentsContract } from "./documents.contract.js";
 import { peopleContract } from "./people.contract.js";
 import { sessionContract } from "./session.contract.js";
 import { OWNER_EMAIL, type MakeWorld } from "./world.js";
@@ -24,3 +25,4 @@ const mockWorld: MakeWorld = async (options = {}) => {
 sessionContract("sample data", mockWorld);
 peopleContract("sample data", mockWorld);
 applicantsContract("sample data", mockWorld);
+documentsContract("sample data", mockWorld);

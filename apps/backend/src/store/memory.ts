@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Applicant } from "@bc/contracts";
-import type { Store, StoredPerson } from "./types.js";
+import type { DesktopCode, Store, StoredPerson } from "./types.js";
 
 const objectIdLike = () => randomBytes(12).toString("hex");
 const copy = <T>(v: T): T => structuredClone(v);
@@ -9,7 +9,18 @@ const copy = <T>(v: T): T => structuredClone(v);
 export function memoryStore(): Store {
   const people: StoredPerson[] = [];
   const applicants: Applicant[] = [];
+  const codes = new Map<string, DesktopCode>();
   return {
+    desktopCodes: {
+      async put(code, entry) {
+        codes.set(code, { ...entry });
+      },
+      async take(code) {
+        const entry = codes.get(code);
+        codes.delete(code);
+        return entry;
+      },
+    },
     people: {
       async list() {
         return copy(people);

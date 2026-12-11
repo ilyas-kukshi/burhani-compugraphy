@@ -1,6 +1,20 @@
 import { Router, type Request } from "express";
 import type { Applicant, ApplicantDetails, FormGeneratedRequest, PermissionName, UpdateApplicantRequest } from "@bc/contracts";
-import { can, editedApplicantRecord, formGeneratedRecord, newApplicantRecord, summaryOf, type RecordResult } from "@bc/core";
+import {
+  can,
+  confirmationProblem,
+  documentsReportedRecord,
+  editedApplicantRecord,
+  formGeneratedRecord,
+  newApplicantRecord,
+  reportProblem,
+  signatureMarkProblem,
+  signatureMarkedRecord,
+  summaryOf,
+  warningConfirmedRecord,
+  type RecordResult,
+} from "@bc/core";
+import type { ConfirmWarningRequest, DocumentReport, MarkSignatureRequest } from "@bc/contracts";
 import { conflict, forbidden, invalid, notFound } from "../../http.js";
 import { requirePermission, requireSignIn, type AccessDeps } from "../../access/session.js";
 import { refOf } from "../../people/routes.js";
@@ -58,6 +72,37 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
     const updated = formGeneratedRecord(current, fingerprint, context(req));
     if (!(await store.applicants.replaceIfVersion(updated, current.version))) throw conflict();
     res.json(updated);
+  });
+
+  /**
+   * Document changes (spec 0004) don't bump `version`, so a background report never makes someone's open
+   * edit look out of date; the write still only lands if no edit slipped in since it was read.
+   */
+  async function saveDocuments(req: Request, change: (current: Applicant) => Applicant) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await applicantFor(req, "applicants.edit");
+      const updated = change(current);
+      if (await store.applicants.replaceIfVersion(updated, current.version)) return updated;
+    }
+    throw conflict();
+  }
+
+  router.put("/applicants/:id/documents", requirePermission("applicants.edit", roles), async (req, res) => {
+    const problem = reportProblem(req.body);
+    if (problem) throw invalid({ report: problem }, problem);
+    res.json(await saveDocuments(req, (current) => documentsReportedRecord(current, req.body as DocumentReport, { now: now() })));
+  });
+
+  router.post("/applicants/:id/confirmations", requirePermission("applicants.edit", roles), async (req, res) => {
+    const problem = confirmationProblem(req.body);
+    if (problem) throw invalid({ confirmation: problem }, problem);
+    res.json(await saveDocuments(req, (current) => warningConfirmedRecord(current, req.body as ConfirmWarningRequest, context(req))));
+  });
+
+  router.post("/applicants/:id/signature-marks", requirePermission("applicants.edit", roles), async (req, res) => {
+    const problem = signatureMarkProblem(req.body);
+    if (problem) throw invalid({ mark: problem }, problem);
+    res.json(await saveDocuments(req, (current) => signatureMarkedRecord(current, req.body as MarkSignatureRequest, context(req))));
   });
 
   // Batches come with submitting (spec 0005).

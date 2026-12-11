@@ -1,6 +1,6 @@
 import mongoose, { Schema, Types } from "mongoose";
 import type { Applicant } from "@bc/contracts";
-import type { Store, StoredPerson } from "./types.js";
+import type { DesktopCode, Store, StoredPerson } from "./types.js";
 
 /**
  * MongoDB (Atlas) store. Documents keep the contract's shapes, so the records the rules in @bc/core
@@ -29,6 +29,17 @@ const ApplicantSchema = new Schema(
   { strict: false, versionKey: false, minimize: false },
 );
 
+/** One-time desktop sign-in codes; MongoDB removes them after they expire. */
+const DesktopCodeSchema = new Schema(
+  {
+    _id: { type: String },
+    personId: { type: String, required: true },
+    challenge: { type: String, required: true },
+    expiresAt: { type: Date, required: true, expires: 0 },
+  },
+  { versionKey: false },
+);
+
 type Doc = Record<string, unknown> & { _id: Types.ObjectId };
 
 const toPerson = (d: Doc | null): StoredPerson | undefined => {
@@ -48,7 +59,17 @@ const isObjectId = (id: string) => Types.ObjectId.isValid(id) && String(new Type
 export function mongoStore(connection: mongoose.Connection): Store {
   const People = connection.model("Person", PersonSchema, "people");
   const Applicants = connection.model("Applicant", ApplicantSchema, "gazette_name_change_applicants");
+  const Codes = connection.model("DesktopCode", DesktopCodeSchema, "desktop_sign_in_codes");
   return {
+    desktopCodes: {
+      async put(code, entry) {
+        await Codes.create({ _id: code, personId: entry.personId, challenge: entry.challenge, expiresAt: new Date(entry.expiresAt) });
+      },
+      async take(code) {
+        const found = await Codes.findOneAndDelete({ _id: code }).lean<{ personId: string; challenge: string; expiresAt: Date }>();
+        return found ? ({ personId: found.personId, challenge: found.challenge, expiresAt: found.expiresAt.getTime() } satisfies DesktopCode) : undefined;
+      },
+    },
     people: {
       async list() {
         return (await People.find().sort({ addedAt: 1 }).lean<Doc[]>()).map((d) => toPerson(d)!);

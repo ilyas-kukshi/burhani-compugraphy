@@ -1,6 +1,6 @@
 # Spec 0003: Backend, sign-in and going live
 
-Status: **draft** (2026-12-11)
+Status: **draft, revision 2** (2026-12-11)
 Workflow: spec → plan → build (tests first)
 Depends on: specs 0001 (dashboard) and 0002 (new applicant). Architecture: `docs/architecture.md`.
 
@@ -24,29 +24,65 @@ Documents, the desktop app and the portal automation come later (specs 0004–00
   12 minutes, so the free service doesn't go to sleep (it sleeps after 15 idle minutes; waking takes
   about a minute).
 - **Configuration comes from the environment**; the service refuses to start without
-  `MONGODB_URI`, `JWT_SECRET` and `PUBLIC_URL` (used by the keep-alive). No fallback values.
+  `MONGODB_URI`, `JWT_SECRET`, `PUBLIC_URL` (used by the keep-alive) and `GOOGLE_CLIENT_ID`.
+  No fallback values.
 - The **sample data stays** for development and tests: the website uses it when run locally with
   `npm run dev:sample`, and the live site never shows it.
 
-## Users and sign-in
+## Signing in with Google
 
-- **A few staff accounts**, all with the same access: everyone sees and edits every applicant. No
-  roles for now.
-- **No self sign-up.** Accounts are added by a command run on your computer against the live
-  database: `npm run users:add` asks for a name, an email and a password (at least 10 characters).
-  The same command can reset a password or turn an account off.
-- **Sign in with email and password.** Passwords are stored only as bcrypt hashes.
-- **Staying signed in:** a sign-in lasts 30 days on that browser, then asks again. **Sign out** ends
-  it at once. Turning an account off ends its sign-ins at their next request.
-- **Wrong password:** "Email or password is incorrect." (never saying which). After 5 wrong tries for
-  one email within 15 minutes: "Too many tries. Wait 15 minutes and try again."
-- The desktop app (spec 0004) signs in to the same backend with the same accounts, using a token
-  instead of a cookie. The backend accepts both from this spec on.
+- **Sign in with Google only.** There are no passwords to store, reset or leak; Google handles the
+  password and two-step verification.
+- **Only people who've been added can get in.** Signing in proves who someone is; access comes from
+  being on our list. A Google account that isn't on it sees: "This Google account (name@gmail.com)
+  doesn't have access. Ask the owner to add it." Any Google account works, Gmail or Workspace.
+- **Adding people:** for now, a command run on your computer against the live database:
+  `npm run users:add -- --email name@gmail.com --name "Name" --role staff`. The same command changes a
+  role or turns an account off. (A Users page for the owner can come later; see Out of scope.)
+- **Staying signed in:** after Google confirms who it is, our backend starts its own sign-in, which
+  lasts **30 days** on that browser, then asks again. **Sign out** ends it at once. Turning an account
+  off, or changing its role, takes effect at its next request.
+- The desktop app (spec 0004) signs in with the same Google accounts through the computer's browser,
+  and gets a token instead of a cookie. The backend accepts both from this spec on.
+
+## Roles and permissions (RBAC)
+
+Built in from the start, so giving an agent or a customer their own account later means adding a role,
+not changing every screen and endpoint.
+
+- **Permissions** are named actions, defined once in `@bc/core` and checked by the backend on every
+  request. The website hides or disables what a role can't do, using the same list.
+
+  | Permission | Means |
+  |---|---|
+  | `applicants.view` | See applicants and their details |
+  | `applicants.create` | Add applicants |
+  | `applicants.edit` | Change details |
+  | `applicants.generateForm` | Generate the application form |
+  | `applicants.submit` | Send to the portal (spec 0005) |
+  | `applicants.pay` | Pay and record receipts (spec 0006) |
+  | `users.manage` | Add people, change roles, turn accounts off |
+
+- **Scope:** each permission is granted for **all** applicants, or only for the applicants **the person
+  added themselves** (their own). An agent would get "own"; staff get "all".
+- **Roles** are named sets of permissions with their scope. This spec ships two:
+
+  | Role | Gets |
+  |---|---|
+  | **Owner** | Everything, on all applicants, including `users.manage` |
+  | **Staff** | Everything on all applicants, except `users.manage` |
+
+- **Adding a role later** (for example *Agent*: view, create, edit and generate form on their own
+  applicants only; or *Customer*: view their own) is a few lines in `@bc/core` plus tests. No endpoint
+  or screen changes, because they already ask "may this person do X to this applicant?".
+- **Refused actions:** the backend answers 403 with "You don't have access to do this."; an applicant
+  outside someone's scope answers 404, so its existence isn't revealed.
+- **Each person has exactly one role.** The first account (yours) is the Owner.
 
 ## What the backend stores and does
 
-- **Applicants**: everything in `Applicant` (contracts), plus who created it and who last changed it,
-  and when. The rules are the ones already in `@bc/core` and used by the sample data today:
+- **Applicants**: everything in `Applicant` (contracts), plus who created it (which decides "own" for
+  scoped roles) and who last changed it, and when. The rules are the ones already in `@bc/core` and used by the sample data today:
   validation and normalising, new applicants start in Preparing, the edit rules for stages, the form
   fingerprint, duplicate warnings. The backend checks them again; it never trusts the browser.
 - **Batches**: the list stays empty until submission exists (spec 0005).
@@ -65,15 +101,16 @@ Documents, the desktop app and the portal automation come later (specs 0004–00
 │  Burhani Compugraphy                     │
 │                                          │
 │  Sign in                                 │
-│  Email     [                         ]   │
-│  Password  [                         ]   │
-│            [ Sign in ]                   │
+│  [ G  Sign in with Google ]              │
 │                                          │
-│  Accounts are added by the owner.        │
+│  Only people added by the owner can      │
+│  sign in.                                │
 └──────────────────────────────────────────┘
 ```
 
-**Signed in:** the side bar (or the top bar on a phone) shows the person's name and **Sign out**.
+**Signed in:** the side bar (or the top bar on a phone) shows the person's name, their role and
+**Sign out**. Buttons for actions their role doesn't allow are not shown (for example, no
+*New applicant* for a view-only role).
 
 **While the server is waking** (first visit after it slept, about a minute): "Starting up, this takes
 about a minute…" instead of an error. If it still can't be reached: "Can't reach the server. Check
@@ -95,51 +132,64 @@ website.
 
 1. You create the free MongoDB Atlas cluster and the free Render web service, and connect Render to
    this GitHub repo. I give you the exact settings (a `render.yaml` in the repo does most of it).
-2. You paste `MONGODB_URI`, `JWT_SECRET` (I give you a command that generates one) and `PUBLIC_URL`
-   into Render's environment settings. They never go in the repo.
-3. You run `npm run users:add` for each person.
-4. Render then redeploys on every merge to `main` that touches the website, backend or shared
+2. You create a Google sign-in client in Google Cloud Console (free; step-by-step given), allowing
+   `https://burhani-compugraphy.onrender.com` and `http://localhost:5173`.
+3. You paste `MONGODB_URI`, `JWT_SECRET` (I give you a command that generates one), `PUBLIC_URL` and
+   `GOOGLE_CLIENT_ID` into Render's environment settings. They never go in the repo.
+4. You run `npm run users:add` for yourself as Owner, then for each person.
+5. Render then redeploys on every merge to `main` that touches the website, backend or shared
    packages.
 
 ## Acceptance criteria (each becomes a test first)
 
+Permissions (`@bc/core`, pure):
+1. Owner may do everything on every applicant; Staff everything except `users.manage`.
+2. A role with "own" scope may act only on applicants it created, and may not see others'.
+3. Every permission used by an endpoint or a screen exists in the list (no free-typed names).
+
 Backend (API tests against a real MongoDB):
-1. Starts only with `MONGODB_URI`, `JWT_SECRET` and `PUBLIC_URL` set; `/api/health` answers without
-   sign-in.
-2. Every other `/api` call without a valid sign-in (cookie or token) answers 401; a turned-off
-   account's sign-in stops working.
-3. Sign-in: correct details succeed; wrong ones give the same message for unknown email and wrong
-   password; the sixth wrong try within 15 minutes is refused.
-4. The applicant endpoints behave exactly like the sample-data client: **one shared test suite runs
+4. Starts only with `MONGODB_URI`, `JWT_SECRET`, `PUBLIC_URL` and `GOOGLE_CLIENT_ID` set;
+   `/api/health` answers without sign-in.
+5. Google sign-in: a valid Google token for an added, active account starts a 30-day sign-in; an
+   invalid token, one for another app, an unverified email, or an account that isn't added or is turned
+   off, is refused with the right message. (Google's check is replaced by a test double in tests.)
+6. Every other `/api` call without a valid sign-in (cookie or token) answers 401; a turned-off account,
+   or a changed role, takes effect on its next request.
+7. Each endpoint checks its permission: 403 when the role lacks it, 404 for an applicant outside the
+   person's scope, and lists contain only applicants in scope.
+8. The applicant endpoints behave exactly like the sample-data client: **one shared test suite runs
    against both** (create, list, get, update, form generated, validation errors, stage rules).
-5. Saving over a newer version is refused with the conflict message; saving the latest version works.
-6. Created/changed by and when are recorded and returned.
-7. No endpoint accepts a file.
-8. `users:add` creates, resets and turns off accounts; passwords are stored only as hashes.
+9. Saving over a newer version is refused with the conflict message; saving the latest version works.
+10. Created/changed by and when are recorded and returned.
+11. No endpoint accepts a file.
+12. `users:add` adds people with a role, changes roles and turns accounts off.
 
 Website:
-9. Not signed in → sign-in screen; after signing in, the page you asked for opens.
-10. Sign out returns to the sign-in screen and the previous pages no longer load.
-11. Waking and unreachable server show the messages above, and Try again works.
-12. A save conflict shows the conflict message and keeps what was typed.
-13. The applicant page shows who last changed it and when.
+13. Not signed in → sign-in screen; after signing in with Google, the page you asked for opens. A
+    Google account that isn't added sees the no-access message with its email.
+14. Sign out returns to the sign-in screen and the previous pages no longer load.
+15. Actions the role doesn't allow are not shown.
+16. Waking and unreachable server show the messages above, and Try again works.
+17. A save conflict shows the conflict message and keeps what was typed.
+18. The applicant page shows who last changed it and when.
 
 Deployment:
-14. The production build serves the website and the API from one service; unknown `/api` paths give
+19. The production build serves the website and the API from one service; unknown `/api` paths give
     404 as JSON, and other unknown paths open the website.
-15. The keep-alive job calls `PUBLIC_URL/api/health` every 12 minutes.
+20. The keep-alive job calls `PUBLIC_URL/api/health` every 12 minutes.
 
 ## Out of scope
 
-- Roles and permissions, inviting users by email, "forgot password" emails: later, if needed.
+- More roles (Agent, Customer): added when needed, as described above.
+- A Users page for the owner (add people, change roles in the website): later; the command does it now.
+- Email invitations and other sign-in methods (password, phone OTP): later, if needed.
 - A custom domain: Render's own address for now; a domain can be added any time.
 - Backups beyond Atlas's own: later.
 - The desktop app, documents and folder links (spec 0004), automation and batches (spec 0005),
   payment and receipts (spec 0006).
 
-## Questions
+## Decided
 
-1. **Address**: is `burhani-compugraphy.onrender.com` fine for now (if that name is free on Render)?
-2. **Sign-in length**: 30 days on a browser, then sign in again. Shorter, e.g. 7 days?
-3. **Who's first**: whose accounts should I prepare the command for (names and emails)? You can also
-   add them yourself later with the same command.
+- Address: `burhani-compugraphy.onrender.com` (if the name is free on Render).
+- Sign-in lasts 30 days on a browser.
+- Google sign-in only; RBAC with Owner and Staff from the start.

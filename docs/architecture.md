@@ -22,8 +22,10 @@
 - **Keep-alive**: like FootieVerse, a job every 12 minutes calls the backend's public `/api/health`,
   so the free Render service doesn't spin down (it sleeps after 15 minutes idle; cold start ≈1 min).
 - **Single repo, loosely coupled.** See [decoupling.md](decoupling.md).
-- **Users**: a few staff accounts, JWT auth. `JWT_SECRET` and `MONGODB_URI` are required; the
-  backend refuses to start without them.
+- **Users**: a few staff accounts, signed in with Google (only accounts we've added get in), then a
+  30-day sign-in of our own (cookie on the website, token in the desktop app). Roles and permissions
+  (RBAC) are defined in `@bc/core` and checked on every request (spec 0003). `MONGODB_URI`,
+  `JWT_SECRET`, `PUBLIC_URL` and `GOOGLE_CLIENT_ID` are required; the backend refuses to start without them.
 
 ## Releases
 

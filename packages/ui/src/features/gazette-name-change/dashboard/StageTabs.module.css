@@ -1,0 +1,79 @@
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s1);
+  border-bottom: 1px solid var(--rule);
+}
+
+.tab {
+  position: relative;
+  padding: var(--s2) var(--s3) var(--s3);
+  border: 0;
+  background: none;
+  font-size: var(--text-md);
+  font-weight: 520; /* same weight when selected, so tabs don't shift sideways */
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.count {
+  color: var(--ink-3);
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab::after {
+  content: "";
+  position: absolute;
+  left: var(--s3);
+  right: var(--s3);
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: transparent;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--ink);
+}
+
+.tab[aria-selected="true"] .count {
+  color: var(--ink-2);
+}
+
+.tab[aria-selected="true"]::after {
+  background: var(--stamp);
+}
+
+/* Needs fix only draws attention when something is actually blocked. */
+.tab[data-fix],
+.tab[data-fix] .count {
+  color: var(--amber-text);
+}
+
+.tab[data-fix][aria-selected="true"]::after {
+  background: var(--amber);
+}
+
+.tabs[data-inactive] .tab[aria-selected="true"] {
+  color: var(--ink-2);
+}
+
+.tabs[data-inactive] .tab[aria-selected="true"]::after {
+  background: var(--rule-strong);
+}
+
+@media (max-width: 600px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    font-size: var(--text-sm);
+  }
+}

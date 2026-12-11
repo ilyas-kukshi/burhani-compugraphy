@@ -1,0 +1,21 @@
+{
+  "name": "@bc/api-client",
+  "private": true,
+  "version": "0.0.0",
+  "description": "How clients talk to the backend: the ApiClient interface, its HTTP implementation (later) and a mock with sample data.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@bc/contracts": "*"
+  }
+}

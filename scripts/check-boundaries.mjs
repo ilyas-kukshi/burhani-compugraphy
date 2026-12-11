@@ -4,7 +4,8 @@
  *
  * Fails (exit 1) if any workspace:
  *  1. imports a @bc/* package it is not allowed to depend on,
- *  2. deep-imports another package's internals (@bc/core/src/... instead of @bc/core),
+ *  2. deep-imports another package's internals (@bc/core/src/... instead of @bc/core);
+ *     subpaths the target package lists in its package.json "exports" are public and allowed,
  *  3. reaches outside its own folder with a relative import (../../other-app/...),
  *  4. has a feature folder importing another feature's folder,
  *  5. declares a @bc/* dependency in package.json that the rules don't allow.
@@ -21,10 +22,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWED = {
   "@bc/contracts": [],
   "@bc/core": ["@bc/contracts"],
+  "@bc/api-client": ["@bc/contracts"],
   "@bc/automation": ["@bc/contracts", "@bc/core"],
+  "@bc/ui": ["@bc/contracts", "@bc/core", "@bc/api-client"],
   "@bc/backend": ["@bc/contracts", "@bc/core"],
-  "@bc/web": ["@bc/contracts", "@bc/core"],
-  "@bc/desktop": ["@bc/contracts", "@bc/core", "@bc/automation"],
+  "@bc/web": ["@bc/contracts", "@bc/core", "@bc/api-client", "@bc/ui"],
+  "@bc/desktop": ["@bc/contracts", "@bc/core", "@bc/api-client", "@bc/ui", "@bc/automation"],
 };
 
 const SOURCE_EXT = /\.(c|m)?(t|j)sx?$/;
@@ -66,6 +69,13 @@ function featureOf(file, srcDir) {
 }
 
 const all = workspaces();
+/** Public subpaths per package, from package.json "exports" (e.g. "@bc/ui/tokens.css"). */
+const publicSubpaths = new Map(
+  all.map(({ pkg }) => [
+    pkg.name,
+    new Set(Object.keys(typeof pkg.exports === "object" && pkg.exports ? pkg.exports : {}).filter((k) => k !== ".").map((k) => k.replace(/^\.\//, ""))),
+  ]),
+);
 for (const { dir, pkg } of all) {
   const name = pkg.name;
   const allowed = ALLOWED[name];
@@ -95,7 +105,9 @@ for (const { dir, pkg } of all) {
         const target = `${scope}/${pkgName}`;
         if (target === name) errors.push(`${fileRel}: imports its own package by name ("${spec}"); use a relative import`);
         else if (!allowed.includes(target)) errors.push(`${fileRel}: "${name}" may not import "${target}"`);
-        if (rest.length) errors.push(`${fileRel}: deep import "${spec}"; import from "${target}" only`);
+        if (rest.length && !publicSubpaths.get(target)?.has(rest.join("/"))) {
+          errors.push(`${fileRel}: deep import "${spec}"; import from "${target}" or one of its declared exports`);
+        }
         continue;
       }
 

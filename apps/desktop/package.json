@@ -8,8 +8,10 @@
     "build": "tsc -b"
   },
   "dependencies": {
+    "@bc/api-client": "*",
     "@bc/automation": "*",
     "@bc/contracts": "*",
-    "@bc/core": "*"
+    "@bc/core": "*",
+    "@bc/ui": "*"
   }
 }

@@ -1,0 +1,176 @@
+import { useEffect, useRef } from "react";
+import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
+import { formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
+import { Button } from "../../../components/Button";
+import { NamePair } from "./NamePair";
+import { isAvailable } from "./actions";
+import styles from "./ApplicantList.module.css";
+
+export const SOURCE_LABELS: Record<Source, string> = {
+  generated_form: "Generated form",
+  handwritten_form: "Handwritten form",
+  agent_typed_form: "Agent typed form",
+};
+
+const updated = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+interface Props {
+  id: string;
+  applicants: ApplicantSummary[];
+  total: number;
+  query: string;
+  onQuery: (query: string) => void;
+  /** True while a search is entered: results come from every stage, not just the selected tab. */
+  searchingAllStages: boolean;
+  source: Source | undefined;
+  onSource: (source: Source | undefined) => void;
+  onClearAll: () => void;
+  desktop: boolean;
+  onAction: (kind: NextActionKind, applicant: ApplicantSummary) => void;
+  selected: ReadonlySet<string>;
+  onToggleSelected: (applicant: ApplicantSummary) => void;
+  onSelectAll: (all: boolean) => void;
+  onSubmit: () => void;
+  onClearSelection: () => void;
+}
+
+function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: boolean; onChange: (all: boolean) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = partial;
+  }, [partial]);
+  return (
+    <input ref={ref} type="checkbox" className={styles.check} checked={checked} aria-label="Select all ready to submit" onChange={(e) => onChange(e.target.checked)} />
+  );
+}
+
+export function ApplicantList(props: Props) {
+  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop, onAction, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
+  const readyShown = applicants.filter(isSelectable);
+  const canSelect = desktop && readyShown.length > 0;
+  const selectedCount = selected.size;
+
+  return (
+    <section aria-labelledby={`${id}-title`} className={styles.section}>
+      <div className={styles.toolbar}>
+        <h2 id={`${id}-title`} className={styles.title}>
+          Applicants <span className={styles.shown}>({applicants.length === total ? total : `${applicants.length} of ${total}`})</span>
+          {searchingAllStages && <span className={styles.scopeNote}>Searching all stages</span>}
+        </h2>
+        <input
+          type="search"
+          className={styles.search}
+          placeholder="Search name or application ID"
+          aria-label="Search name or application ID"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+        />
+        <select className={styles.select} aria-label="Source" value={source ?? ""} onChange={(e) => onSource((e.target.value || undefined) as Source | undefined)}>
+          <option value="">All sources</option>
+          {SOURCES.map((s) => (
+            <option key={s} value={s}>
+              {SOURCE_LABELS[s]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {applicants.length === 0 ? (
+        <div className={styles.none}>
+          <p>No applicants match.</p>
+          <Button onClick={onClearAll}>Clear search and filters</Button>
+        </div>
+      ) : (
+        <div className={styles.scroller}>
+          <table id={id} className={styles.table} aria-label="Applicants">
+            <thead>
+              <tr>
+                {desktop && (
+                  <th scope="col" className={styles.checkCell}>
+                    {canSelect && (
+                      <SelectAll
+                        checked={selectedCount > 0 && selectedCount === readyShown.length}
+                        partial={selectedCount > 0 && selectedCount < readyShown.length}
+                        onChange={onSelectAll}
+                      />
+                    )}
+                  </th>
+                )}
+                <th scope="col">Old name / New name</th>
+                <th scope="col">Stage</th>
+                <th scope="col">Application ID</th>
+                <th scope="col">Source</th>
+                <th scope="col">Updated</th>
+                <th scope="col">
+                  <span className="visually-hidden">Next step</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {applicants.map((a) => {
+                const action = nextAction(a);
+                const selectable = isSelectable(a);
+                return (
+                  <tr key={a.id} data-selected={selected.has(a.id) || undefined}>
+                    {desktop && (
+                      <td className={styles.checkCell}>
+                        {selectable && (
+                          <input
+                            type="checkbox"
+                            className={styles.check}
+                            checked={selected.has(a.id)}
+                            aria-label={`Select ${fullName(a.oldName)} for submission`}
+                            onChange={() => onToggleSelected(a)}
+                          />
+                        )}
+                      </td>
+                    )}
+                    <td className={styles.nameCell}>
+                      <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
+                      {a.needsFix && <p className={styles.reason}>{a.needsFix.reason}</p>}
+                    </td>
+                    <td data-label="Stage">
+                      <span className={styles.stage} data-stage={a.stage}>
+                        {STAGE_LABELS[a.stage]}
+                      </span>
+                    </td>
+                    <td data-label="Application ID" className={styles.id}>
+                      {a.applicationId ? formatApplicationId(a.applicationId) : <span className={styles.muted}>Not yet</span>}
+                    </td>
+                    <td data-label="Source" className={styles.meta}>
+                      {SOURCE_LABELS[a.source]}
+                    </td>
+                    <td data-label="Updated" className={styles.meta}>
+                      {updated.format(new Date(a.updatedAt))}
+                    </td>
+                    <td className={styles.actions}>
+                      {selectable && desktop ? null : isAvailable(action.kind, desktop) ? (
+                        <Button variant={a.stage === "needs_fix" ? "secondary" : "quiet"} onClick={() => onAction(action.kind, a)}>
+                          {action.label}
+                        </Button>
+                      ) : (
+                        <span className={styles.elsewhere}>In the desktop app</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {desktop && selectedCount > 0 && (
+        <div className={styles.submitBar} role="region" aria-label="Selected for submission">
+          <span className={styles.selectedCount}>{selectedCount} selected</span>
+          <Button variant="quiet" onClick={onClearSelection}>
+            Clear
+          </Button>
+          <Button variant="primary" onClick={onSubmit}>
+            Submit to portal ({selectedCount})
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}

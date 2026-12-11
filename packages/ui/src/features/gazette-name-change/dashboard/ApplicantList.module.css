@@ -1,0 +1,287 @@
+.section {
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+}
+
+.title {
+  margin: 0 auto 0 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.shown {
+  margin-left: var(--s2);
+  font-size: var(--text-sm);
+  font-weight: 420;
+  color: var(--ink-3);
+}
+
+.scopeNote {
+  margin-left: var(--s3);
+  padding: 0.1rem var(--s2);
+  border-radius: 999px;
+  background: var(--stamp-wash);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--stamp);
+  vertical-align: middle;
+}
+
+.search,
+.select {
+  min-height: 2.25rem;
+  padding: 0 var(--s3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.search {
+  width: min(20rem, 100%);
+}
+
+.scroller {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+}
+
+.table {
+  width: 100%;
+  min-width: 56rem;
+  border-collapse: collapse;
+}
+
+.table th {
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.table td {
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.checkCell {
+  width: 2.75rem;
+  padding-right: 0 !important;
+}
+
+.check {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--stamp);
+  cursor: pointer;
+}
+
+.table tbody tr[data-selected] {
+  background: var(--stamp-wash);
+}
+
+.reason {
+  margin: var(--s1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--amber-text);
+}
+
+/* Appears while applicants are ticked; stays in view at the bottom of the screen. */
+.submitBar {
+  position: sticky;
+  bottom: var(--s4);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(29 37 53 / 0.12);
+}
+
+.selectedCount {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.nameCell {
+  width: 34%;
+  min-width: 16rem;
+  max-width: 22rem;
+}
+
+.stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.stage::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rule-strong);
+}
+
+.stage[data-stage="submitted"]::before {
+  background: var(--stamp);
+}
+
+.stage[data-stage="paid"]::before {
+  background: var(--green);
+}
+
+.stage[data-stage="needs_fix"] {
+  color: var(--amber-text);
+  font-weight: 560;
+}
+
+.stage[data-stage="needs_fix"]::before {
+  background: var(--amber);
+}
+
+.id {
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.meta {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.muted,
+.elsewhere {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.none {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s5);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+}
+
+.none p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+/* Narrow screens: each applicant becomes a stacked card instead of a wide table row. */
+@media (max-width: 720px) {
+  .scroller {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .table {
+    min-width: 0;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .table tr {
+    margin-bottom: var(--s3);
+    padding: var(--s3) var(--s4);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-panel);
+  }
+
+  .table td {
+    padding: var(--s1) 0;
+    border: 0;
+  }
+
+  .nameCell {
+    min-width: 0;
+    max-width: none;
+    padding-bottom: var(--s2) !important;
+  }
+
+  .table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s3);
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label);
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+  }
+
+  .checkCell {
+    width: auto;
+  }
+
+  .checkCell:empty {
+    display: none !important;
+  }
+
+  .actions:empty {
+    display: none !important;
+  }
+
+  .actions {
+    display: flex !important;
+    justify-content: flex-end;
+    align-items: center;
+    padding-top: var(--s2) !important;
+  }
+
+  .search {
+    width: 100%;
+  }
+}

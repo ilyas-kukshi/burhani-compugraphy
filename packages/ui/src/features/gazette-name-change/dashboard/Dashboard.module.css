@@ -1,0 +1,40 @@
+.page {
+  display: grid;
+  gap: var(--s5);
+  width: 100%;
+  max-width: 80rem;
+  padding: var(--s6) var(--s6) var(--s7);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+.heading {
+  display: grid;
+  gap: var(--s2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 620;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+}
+
+.filters {
+  display: grid;
+  gap: var(--s4);
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: var(--s4) var(--s4) var(--s6);
+    gap: var(--s5);
+  }
+}

@@ -16,6 +16,7 @@
     "build": "tsc -b"
   },
   "dependencies": {
-    "@bc/contracts": "*"
+    "@bc/contracts": "*",
+    "@bc/core": "*"
   }
 }

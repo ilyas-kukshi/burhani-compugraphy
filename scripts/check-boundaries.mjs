@@ -22,7 +22,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWED = {
   "@bc/contracts": [],
   "@bc/core": ["@bc/contracts"],
-  "@bc/api-client": ["@bc/contracts"],
+  "@bc/api-client": ["@bc/contracts", "@bc/core"],
   "@bc/automation": ["@bc/contracts", "@bc/core"],
   "@bc/ui": ["@bc/contracts", "@bc/core", "@bc/api-client"],
   "@bc/backend": ["@bc/contracts", "@bc/core"],

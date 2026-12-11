@@ -6,18 +6,21 @@ import {
   filterApplicants,
   inBatch,
   needsAttention,
-  readyToPay,
-  toggleStage,
+  needsFixIds,
+  pruneSelection,
+  selectAllShown,
+  shouldExpandNeedsAttention,
+  toggleSelected,
   type BatchScope,
   type NextActionKind,
 } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { ApplicantList } from "./ApplicantList";
 import { BatchSelector } from "./BatchSelector";
+import { ConfirmSubmitDialog } from "./ConfirmSubmitDialog";
 import { NeedsAttention } from "./NeedsAttention";
-import { PipelineRail } from "./PipelineRail";
 import { PortalSessionStrip, type DesktopState } from "./PortalSessionStrip";
-import { ReadyToPay } from "./ReadyToPay";
+import { StageTabs } from "./StageTabs";
 import { Connecting, NoApplicants, Unreachable } from "./states";
 import styles from "./Dashboard.module.css";
 
@@ -26,37 +29,73 @@ export interface Capabilities {
   desktop: boolean;
 }
 
+/** Remembers which Needs fix applicants this person has already been shown. */
+export interface SeenStore {
+  load(): string[];
+  save(ids: string[]): void;
+}
+
+const SEEN_KEY = "bc.gazette-name-change.needs-fix-seen";
+
+/** Default store: this browser or desktop app's local storage. Storage can be unavailable; then nothing is remembered. */
+export const localSeenStore: SeenStore = {
+  load() {
+    try {
+      const parsed: unknown = JSON.parse(globalThis.localStorage?.getItem(SEEN_KEY) ?? "[]");
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  },
+  save(ids) {
+    try {
+      globalThis.localStorage?.setItem(SEEN_KEY, JSON.stringify(ids));
+    } catch {
+      /* storage full or blocked: fine, the panel just opens again next time */
+    }
+  },
+};
+
 export interface DashboardProps {
   api: ApiClient;
   capabilities: Capabilities;
   /** Desktop only: portal session and run progress. */
   desktop?: DesktopState;
+  seenStore?: SeenStore;
   onAction: (kind: NextActionKind, applicant: ApplicantSummary) => void;
   onNewApplicant: () => void;
-  /** Receives the approved applicants in the current batch scope. */
-  onPayAll: (approved: ApplicantSummary[]) => void;
+  /** Called after the operator confirms, with the applicants to submit to the portal. */
+  onSubmitToPortal: (applicants: ApplicantSummary[]) => void;
 }
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; applicants: ApplicantSummary[]; batches: Batch[] };
 
-export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant, onPayAll }: DashboardProps) {
+const LIST_ID = "gazette-applicants";
+
+export function Dashboard({ api, capabilities, desktop, seenStore = localSeenStore, onAction, onNewApplicant, onSubmitToPortal }: DashboardProps) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [scope, setScope] = useState<BatchScope>("all");
   const [stage, setStage] = useState<Stage | undefined>();
   const [source, setSource] = useState<Source | undefined>();
   const [query, setQuery] = useState("");
-  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
-  const [notice, setNotice] = useState<string | undefined>();
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [confirming, setConfirming] = useState(false);
+  const [attentionOpen, setAttentionOpen] = useState(false);
 
   const fetchAll = useCallback(async () => {
     setLoad({ status: "loading" });
     try {
       const [applicants, batches] = await Promise.all([api.listApplicants(), api.listBatches()]);
       setLoad({ status: "ready", applicants, batches });
+      // Open Needs attention by itself only for applicants this person hasn't been shown in Needs fix.
+      if (shouldExpandNeedsAttention(applicants, new Set(seenStore.load()))) {
+        setAttentionOpen(true);
+        seenStore.save([...needsFixIds(applicants)]);
+      }
     } catch {
       setLoad({ status: "error" });
     }
-  }, [api]);
+  }, [api, seenStore]);
 
   useEffect(() => {
     void fetchAll();
@@ -66,7 +105,6 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
   const scoped = useMemo(() => inBatch(all, scope), [all, scope]);
   const counts = useMemo(() => countByStage(scoped), [scoped]);
   const attention = useMemo(() => needsAttention(scoped), [scoped]);
-  const toPay = useMemo(() => readyToPay(scoped), [scoped]);
   const visible = useMemo(() => filterApplicants(scoped, { query, stage, source }), [scoped, query, stage, source]);
   const batchSizes = useMemo(() => {
     const sizes: Record<string, number> = {};
@@ -74,21 +112,15 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
     return sizes;
   }, [all]);
 
-  const toggleApproved = async (applicant: ApplicantSummary, approved: boolean) => {
-    setPending((p) => new Set(p).add(applicant.id));
-    setNotice(undefined);
-    try {
-      const updated = approved ? await api.approve(applicant.id) : await api.unapprove(applicant.id);
-      setLoad((l) => (l.status === "ready" ? { ...l, applicants: l.applicants.map((a) => (a.id === updated.id ? updated : a)) } : l));
-    } catch {
-      setNotice("Couldn't update the approval. Check the connection and try again.");
-    } finally {
-      setPending((p) => {
-        const next = new Set(p);
-        next.delete(applicant.id);
-        return next;
-      });
-    }
+  // Selections that are no longer shown, or no longer ready, don't count.
+  const effectiveSelection = pruneSelection(selected, visible);
+  const selectedApplicants = visible.filter((a) => effectiveSelection.has(a.id));
+
+  const toggleAttention = () => {
+    setAttentionOpen((open) => {
+      if (!open) seenStore.save([...needsFixIds(all)]);
+      return !open;
+    });
   };
 
   const isEmpty = load.status === "ready" && load.applicants.length === 0;
@@ -123,7 +155,7 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
       </main>
     );
   }
-  if (all.length === 0) {
+  if (isEmpty) {
     return (
       <main className={styles.page}>
         {header}
@@ -135,39 +167,27 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
   return (
     <main className={styles.page}>
       {header}
-      {load.batches.length > 0 && (
-        <BatchSelector
-          batches={load.batches}
-          sizes={batchSizes}
-          selected={scope}
-          onSelect={(s) => {
-            setScope(s);
-            setStage(undefined);
-          }}
-        />
-      )}
-      <PipelineRail counts={counts} selected={stage} onSelect={(s) => setStage((cur) => toggleStage(cur, s))} />
-      {notice && (
-        <p role="alert" className={styles.notice}>
-          {notice}
-        </p>
-      )}
-      <div className={styles.split}>
-        <NeedsAttention items={attention} desktop={capabilities.desktop} onAction={onAction} />
-        <ReadyToPay
-          count={toPay.count}
-          totalInr={toPay.totalInr}
-          desktop={capabilities.desktop}
-          onPayAll={() => onPayAll(scoped.filter((a) => a.stage === "approved"))}
-        />
+      <div className={styles.filters}>
+        {load.batches.length > 0 && (
+          <BatchSelector
+            batches={load.batches}
+            sizes={batchSizes}
+            selected={scope}
+            onSelect={(s) => {
+              setScope(s);
+              setStage(undefined);
+            }}
+          />
+        )}
+        <StageTabs counts={counts} selected={stage} onSelect={setStage} controls={LIST_ID} />
       </div>
+      <NeedsAttention items={attention} expanded={attentionOpen} onToggle={toggleAttention} desktop={capabilities.desktop} onAction={onAction} />
       <ApplicantList
+        id={LIST_ID}
         applicants={visible}
         total={scoped.length}
         query={query}
         onQuery={setQuery}
-        stage={stage}
-        onClearStage={() => setStage(undefined)}
         source={source}
         onSource={setSource}
         onClearAll={() => {
@@ -177,9 +197,25 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
         }}
         desktop={capabilities.desktop}
         onAction={onAction}
-        onToggleApproved={(a, approved) => void toggleApproved(a, approved)}
-        pendingIds={pending}
+        selected={effectiveSelection}
+        onToggleSelected={(a) => setSelected(toggleSelected(effectiveSelection, a))}
+        onSelectAll={(on) => setSelected(on ? selectAllShown(visible) : new Set())}
+        onSubmit={() => setConfirming(true)}
+        onClearSelection={() => setSelected(new Set())}
       />
+      {confirming && (
+        <ConfirmSubmitDialog
+          applicants={selectedApplicants}
+          loggedIn={desktop?.session.loggedIn ?? false}
+          onLogin={desktop?.onLogin}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            setSelected(new Set());
+            onSubmitToPortal(selectedApplicants);
+          }}
+        />
+      )}
     </main>
   );
 }

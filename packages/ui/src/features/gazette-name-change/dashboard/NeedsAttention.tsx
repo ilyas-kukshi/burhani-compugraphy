@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { ApplicantSummary } from "@bc/contracts";
 import type { AttentionItem, NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
@@ -7,20 +8,31 @@ import styles from "./NeedsAttention.module.css";
 
 interface Props {
   items: AttentionItem[];
+  expanded: boolean;
+  onToggle: () => void;
   desktop: boolean;
   onAction: (kind: NextActionKind, applicant: ApplicantSummary) => void;
 }
 
-export function NeedsAttention({ items, desktop, onAction }: Props) {
+/** Collapsible list of blocked applicants. Not rendered when nothing needs fixing. */
+export function NeedsAttention({ items, expanded, onToggle, desktop, onAction }: Props) {
+  const titleId = useId();
+  const listId = useId();
+  if (items.length === 0) return null;
+  const title = items.length === 1 ? "1 applicant needs fixing" : `${items.length} applicants need fixing`;
+
   return (
-    <section aria-labelledby="needs-attention-title" className={styles.section}>
-      <h2 id="needs-attention-title" className={styles.title}>
-        Needs attention
-      </h2>
-      {items.length === 0 ? (
-        <p className={styles.empty}>Nothing needs fixing.</p>
-      ) : (
-        <ul className={styles.list}>
+    <section aria-labelledby={titleId} className={styles.section} data-expanded={expanded || undefined}>
+      <div className={styles.bar}>
+        <h2 id={titleId} className={styles.title}>
+          {title}
+        </h2>
+        <Button variant="quiet" aria-expanded={expanded} aria-controls={listId} onClick={onToggle}>
+          {expanded ? "Hide" : "Show"}
+        </Button>
+      </div>
+      {expanded && (
+        <ul id={listId} className={styles.list}>
           {items.map(({ applicant, reason, action }) => (
             <li key={applicant.id} className={styles.item}>
               <NamePair oldName={applicant.oldName} newName={applicant.newName} />

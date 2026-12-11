@@ -84,15 +84,14 @@ export const SAMPLE_APPLICANTS: ApplicantSummary[] = [
     oldName: { first: "NEHA", last: "AGARWAL" },
     newName: { first: "NEHA", middle: "VIKRAM", last: "MALHOTRA" },
   },
-  // Approved
   {
-    id: "ap-14", source: "generated_form", stage: "approved", batchId: B11, updatedAt: "2026-12-11T08:02:00.000Z",
+    id: "ap-14", source: "generated_form", stage: "submitted", batchId: B11, updatedAt: "2026-12-11T08:02:00.000Z",
     applicationId: "2651741652239600444524",
     oldName: { first: "AMOL", middle: "DILIP", last: "JADHAV" },
     newName: { first: "AMOL", middle: "DILIP", last: "JADHAO" },
   },
   {
-    id: "ap-15", source: "agent_typed_form", stage: "approved", batchId: B11, updatedAt: "2026-12-11T08:04:00.000Z",
+    id: "ap-15", source: "agent_typed_form", stage: "submitted", batchId: B11, updatedAt: "2026-12-11T08:04:00.000Z",
     applicationId: "2651741652239600444527",
     oldName: { first: "ZAINAB", middle: "HUSSAIN", last: "MERCHANT" },
     newName: { first: "ZAINAB", middle: "MURTAZA", last: "BOOKWALA" },

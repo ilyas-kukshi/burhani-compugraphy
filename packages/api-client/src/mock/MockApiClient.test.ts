@@ -23,7 +23,7 @@ describe("MockApiClient sample data", () => {
     const batchIds = new Set((await client.listBatches()).map((b) => b.id));
     for (const a of await client.listApplicants()) {
       expect(a.stage === "needs_fix").toBe(Boolean(a.needsFix));
-      const submittedOrLater = ["submitted", "approved", "paid"].includes(a.stage);
+      const submittedOrLater = ["submitted", "paid"].includes(a.stage);
       if (submittedOrLater) expect(a.applicationId).toMatch(/^\d{22}$/);
       if (submittedOrLater) expect(a.batchId).toBeDefined();
       if (a.batchId) expect(batchIds).toContain(a.batchId);
@@ -38,20 +38,6 @@ describe("MockApiClient sample data", () => {
 });
 
 describe("MockApiClient behaviour", () => {
-  it("approves and unapproves, and later reads see the change", async () => {
-    const client = new MockApiClient();
-    const submitted = (await client.listApplicants()).find((a) => a.stage === "submitted")!;
-    expect((await client.approve(submitted.id)).stage).toBe("approved");
-    expect((await client.listApplicants()).find((a) => a.id === submitted.id)?.stage).toBe("approved");
-    expect((await client.unapprove(submitted.id)).stage).toBe("submitted");
-  });
-
-  it("rejects approving an applicant that isn't submitted", async () => {
-    const client = new MockApiClient();
-    const paid = (await client.listApplicants()).find((a) => a.stage === "paid")!;
-    await expect(client.approve(paid.id)).rejects.toThrow();
-  });
-
   it("can start empty, to show the empty state", async () => {
     expect(await new MockApiClient({ scenario: "empty" }).listApplicants()).toEqual([]);
   });

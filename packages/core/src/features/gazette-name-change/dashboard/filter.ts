@@ -4,6 +4,7 @@ import type { BatchScope } from "./summary.js";
 
 export interface ApplicantFilter {
   query?: string;
+  /** undefined = the All tab. */
   stage?: Stage | undefined;
   source?: Source | undefined;
   batchId?: BatchScope | undefined;
@@ -32,9 +33,4 @@ export function filterApplicants(applicants: ApplicantSummary[], filter: Applica
       (batchId === "all" || a.batchId === batchId) &&
       matchesQuery(a, query),
   );
-}
-
-/** Clicking a stage selects it; clicking the selected stage again clears the filter. */
-export function toggleStage(current: Stage | undefined, clicked: Stage): Stage | undefined {
-  return current === clicked ? undefined : clicked;
 }

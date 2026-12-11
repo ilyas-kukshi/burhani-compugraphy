@@ -1,5 +1,6 @@
-import { SOURCES, type ApplicantSummary, type Source, type Stage } from "@bc/contracts";
-import { formatApplicationId, fullName, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
+import { useEffect, useRef } from "react";
+import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
+import { formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { NamePair } from "./NamePair";
 import { isAvailable } from "./actions";
@@ -14,29 +15,44 @@ export const SOURCE_LABELS: Record<Source, string> = {
 const updated = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
 
 interface Props {
+  id: string;
   applicants: ApplicantSummary[];
   total: number;
   query: string;
   onQuery: (query: string) => void;
-  stage: Stage | undefined;
-  onClearStage: () => void;
   source: Source | undefined;
   onSource: (source: Source | undefined) => void;
   onClearAll: () => void;
   desktop: boolean;
   onAction: (kind: NextActionKind, applicant: ApplicantSummary) => void;
-  onToggleApproved: (applicant: ApplicantSummary, approved: boolean) => void;
-  pendingIds: ReadonlySet<string>;
+  selected: ReadonlySet<string>;
+  onToggleSelected: (applicant: ApplicantSummary) => void;
+  onSelectAll: (all: boolean) => void;
+  onSubmit: () => void;
+  onClearSelection: () => void;
+}
+
+function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: boolean; onChange: (all: boolean) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = partial;
+  }, [partial]);
+  return (
+    <input ref={ref} type="checkbox" className={styles.check} checked={checked} aria-label="Select all ready to submit" onChange={(e) => onChange(e.target.checked)} />
+  );
 }
 
 export function ApplicantList(props: Props) {
-  const { applicants, total, query, onQuery, stage, onClearStage, source, onSource, onClearAll, desktop, onAction, onToggleApproved, pendingIds } = props;
+  const { id, applicants, total, query, onQuery, source, onSource, onClearAll, desktop, onAction, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
+  const readyShown = applicants.filter(isSelectable);
+  const canSelect = desktop && readyShown.length > 0;
+  const selectedCount = selected.size;
 
   return (
-    <section aria-labelledby="applicants-title" className={styles.section}>
+    <section aria-labelledby={`${id}-title`} className={styles.section}>
       <div className={styles.toolbar}>
-        <h2 id="applicants-title" className={styles.title}>
-          Applicants <span className={styles.shown}>{applicants.length === total ? total : `${applicants.length} of ${total}`}</span>
+        <h2 id={`${id}-title`} className={styles.title}>
+          Applicants <span className={styles.shown}>({applicants.length === total ? total : `${applicants.length} of ${total}`})</span>
         </h2>
         <input
           type="search"
@@ -46,12 +62,7 @@ export function ApplicantList(props: Props) {
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
-        <select
-          className={styles.select}
-          aria-label="Source"
-          value={source ?? ""}
-          onChange={(e) => onSource((e.target.value || undefined) as Source | undefined)}
-        >
+        <select className={styles.select} aria-label="Source" value={source ?? ""} onChange={(e) => onSource((e.target.value || undefined) as Source | undefined)}>
           <option value="">All sources</option>
           {SOURCES.map((s) => (
             <option key={s} value={s}>
@@ -59,11 +70,6 @@ export function ApplicantList(props: Props) {
             </option>
           ))}
         </select>
-        {stage && (
-          <Button variant="quiet" onClick={onClearStage} aria-label={`Clear stage filter: ${STAGE_LABELS[stage]}`}>
-            {STAGE_LABELS[stage]} ✕
-          </Button>
-        )}
       </div>
 
       {applicants.length === 0 ? (
@@ -73,10 +79,21 @@ export function ApplicantList(props: Props) {
         </div>
       ) : (
         <div className={styles.scroller}>
-          <table className={styles.table} aria-label="Applicants">
+          <table id={id} className={styles.table} aria-label="Applicants">
             <thead>
               <tr>
-                <th scope="col">Old name / new name</th>
+                {desktop && (
+                  <th scope="col" className={styles.checkCell}>
+                    {canSelect && (
+                      <SelectAll
+                        checked={selectedCount > 0 && selectedCount === readyShown.length}
+                        partial={selectedCount > 0 && selectedCount < readyShown.length}
+                        onChange={onSelectAll}
+                      />
+                    )}
+                  </th>
+                )}
+                <th scope="col">Old name / New name</th>
                 <th scope="col">Stage</th>
                 <th scope="col">Application ID</th>
                 <th scope="col">Source</th>
@@ -89,34 +106,42 @@ export function ApplicantList(props: Props) {
             <tbody>
               {applicants.map((a) => {
                 const action = nextAction(a);
-                const approvable = a.stage === "submitted" || a.stage === "approved";
+                const selectable = isSelectable(a);
                 return (
-                  <tr key={a.id}>
+                  <tr key={a.id} data-selected={selected.has(a.id) || undefined}>
+                    {desktop && (
+                      <td className={styles.checkCell}>
+                        {selectable && (
+                          <input
+                            type="checkbox"
+                            className={styles.check}
+                            checked={selected.has(a.id)}
+                            aria-label={`Select ${fullName(a.oldName)} for submission`}
+                            onChange={() => onToggleSelected(a)}
+                          />
+                        )}
+                      </td>
+                    )}
                     <td className={styles.nameCell}>
                       <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
+                      {a.needsFix && <p className={styles.reason}>{a.needsFix.reason}</p>}
                     </td>
                     <td data-label="Stage">
                       <span className={styles.stage} data-stage={a.stage}>
                         {STAGE_LABELS[a.stage]}
                       </span>
                     </td>
-                    <td data-label="Application ID" className={styles.id}>{a.applicationId ? formatApplicationId(a.applicationId) : <span className={styles.muted}>Not yet</span>}</td>
-                    <td data-label="Source" className={styles.meta}>{SOURCE_LABELS[a.source]}</td>
-                    <td data-label="Updated" className={styles.meta}>{updated.format(new Date(a.updatedAt))}</td>
+                    <td data-label="Application ID" className={styles.id}>
+                      {a.applicationId ? formatApplicationId(a.applicationId) : <span className={styles.muted}>Not yet</span>}
+                    </td>
+                    <td data-label="Source" className={styles.meta}>
+                      {SOURCE_LABELS[a.source]}
+                    </td>
+                    <td data-label="Updated" className={styles.meta}>
+                      {updated.format(new Date(a.updatedAt))}
+                    </td>
                     <td className={styles.actions}>
-                      {approvable && (
-                        <label className={styles.approve}>
-                          <input
-                            type="checkbox"
-                            checked={a.stage === "approved"}
-                            disabled={pendingIds.has(a.id)}
-                            aria-label={`Approve ${fullName(a.oldName)}`}
-                            onChange={(e) => onToggleApproved(a, e.target.checked)}
-                          />
-                          <span aria-hidden="true">{a.stage === "approved" ? "Approved" : "Approve"}</span>
-                        </label>
-                      )}
-                      {isAvailable(action.kind, desktop) ? (
+                      {selectable && desktop ? null : isAvailable(action.kind, desktop) ? (
                         <Button variant={a.stage === "needs_fix" ? "secondary" : "quiet"} onClick={() => onAction(action.kind, a)}>
                           {action.label}
                         </Button>
@@ -129,6 +154,18 @@ export function ApplicantList(props: Props) {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {desktop && selectedCount > 0 && (
+        <div className={styles.submitBar} role="region" aria-label="Selected for submission">
+          <span className={styles.selectedCount}>{selectedCount} selected</span>
+          <Button variant="quiet" onClick={onClearSelection}>
+            Clear
+          </Button>
+          <Button variant="primary" onClick={onSubmit}>
+            Submit to portal ({selectedCount})
+          </Button>
         </div>
       )}
     </section>

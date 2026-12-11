@@ -3,16 +3,16 @@ import { render, screen } from "@testing-library/react";
 import { NamePair } from "./NamePair";
 
 describe("NamePair", () => {
-  it("shows the old name as hitherto and the new name as hereafter", () => {
+  it("labels the names as old and new", () => {
     render(
       <NamePair
         oldName={{ first: "RAVI", middle: "KUMAR", last: "SHARMA" }}
         newName={{ first: "RAVI", middle: "KUMAR", last: "VERMA" }}
       />,
     );
-    expect(screen.getByText("hitherto")).toBeInTheDocument();
+    expect(screen.getByText("Old name")).toBeInTheDocument();
     expect(screen.getByText("RAVI KUMAR SHARMA")).toBeInTheDocument();
-    expect(screen.getByText("hereafter")).toBeInTheDocument();
+    expect(screen.getByText("New name")).toBeInTheDocument();
     expect(screen.getByText("RAVI KUMAR VERMA")).toBeInTheDocument();
   });
 

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { isSelectable, pruneSelection, selectAllShown, toggleSelected } from "./selection.js";
+import { makeApplicant } from "./testing.js";
+
+const ready1 = makeApplicant({ id: "r1", stage: "ready_to_submit" });
+const ready2 = makeApplicant({ id: "r2", stage: "ready_to_submit" });
+const submitted = makeApplicant({ id: "s1", stage: "submitted" });
+const sorted = (s: ReadonlySet<string>) => [...s].sort();
+
+// AC 7: only Ready to submit applicants can be selected; select all = shown Ready to submit;
+// selections no longer shown or no longer ready are dropped.
+describe("selection for Submit to portal", () => {
+  it("only Ready to submit applicants are selectable", () => {
+    expect(isSelectable(ready1)).toBe(true);
+    expect(isSelectable(submitted)).toBe(false);
+    expect(isSelectable(makeApplicant({ stage: "needs_fix", needsFix: { reason: "x", action: "retry_automation", fromStage: "ready_to_submit" } }))).toBe(false);
+  });
+
+  it("toggles a selectable applicant on and off", () => {
+    const on = toggleSelected(new Set(), ready1);
+    expect(sorted(on)).toEqual(["r1"]);
+    expect(sorted(toggleSelected(on, ready1))).toEqual([]);
+  });
+
+  it("ignores toggling an applicant that isn't selectable", () => {
+    expect(sorted(toggleSelected(new Set(), submitted))).toEqual([]);
+  });
+
+  it("select all picks exactly the shown Ready to submit applicants", () => {
+    expect(sorted(selectAllShown([ready1, submitted, ready2]))).toEqual(["r1", "r2"]);
+  });
+
+  it("drops selections that are no longer shown", () => {
+    expect(sorted(pruneSelection(new Set(["r1", "r2"]), [ready2, submitted]))).toEqual(["r2"]);
+  });
+
+  it("drops selections that are no longer ready", () => {
+    const moved = { ...ready1, stage: "submitted" as const };
+    expect(sorted(pruneSelection(new Set(["r1"]), [moved]))).toEqual([]);
+  });
+
+  it("returns the same set when nothing changes, so callers can skip re-rendering", () => {
+    const selected = new Set(["r1"]);
+    expect(pruneSelection(selected, [ready1])).toBe(selected);
+  });
+});

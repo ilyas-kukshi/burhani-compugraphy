@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterApplicants, toggleStage } from "./filter.js";
+import { filterApplicants } from "./filter.js";
 import { makeApplicant } from "./testing.js";
 
 const ravi = makeApplicant({
@@ -56,8 +56,12 @@ describe("filterApplicants: search", () => {
   });
 });
 
-// AC 5: stage, source and batch filters combine (AND); clicking a selected stage clears it.
+// AC 5: stage, source and batch filters combine (AND); the All tab means no stage filter.
 describe("filterApplicants: filters", () => {
+  it("applies no stage filter for All (stage undefined)", () => {
+    expect(ids(filterApplicants(all, { stage: undefined }))).toEqual(ids(all));
+  });
+
   it("filters by stage", () => {
     expect(ids(filterApplicants(all, { stage: "submitted" }))).toEqual([ravi.id, salim.id]);
   });
@@ -75,16 +79,5 @@ describe("filterApplicants: filters", () => {
     expect(ids(filterApplicants(all, { stage: "submitted", source: "agent_typed_form" }))).toEqual([salim.id]);
     expect(filterApplicants(all, { stage: "submitted", batchId: "b2" })).toEqual([]);
     expect(ids(filterApplicants(all, { stage: "submitted", query: "ravi" }))).toEqual([ravi.id]);
-  });
-});
-
-describe("toggleStage", () => {
-  it("selects a stage when none or another is selected", () => {
-    expect(toggleStage(undefined, "paid")).toBe("paid");
-    expect(toggleStage("submitted", "paid")).toBe("paid");
-  });
-
-  it("clears the stage when the selected one is clicked again", () => {
-    expect(toggleStage("paid", "paid")).toBeUndefined();
   });
 });

@@ -9,10 +9,6 @@ export interface ApiClient {
   listApplicants(): Promise<ApplicantSummary[]>;
   /** Batches, newest first. */
   listBatches(): Promise<Batch[]>;
-  /** Submitted → Approved. Rejects if the applicant isn't submitted. */
-  approve(applicantId: string): Promise<ApplicantSummary>;
-  /** Approved → Submitted. Rejects if the applicant isn't approved. */
-  unapprove(applicantId: string): Promise<ApplicantSummary>;
 }
 
 /** The server could not be reached or returned an error. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countByStage, inBatch, needsAttention, readyToPay, GAZETTE_NAME_CHANGE_FEE_INR } from "./summary.js";
+import { countByStage, inBatch, needsAttention } from "./summary.js";
 import { makeApplicant } from "./testing.js";
 
 const fix = (reason: string, updatedAt: string) =>
@@ -9,7 +9,7 @@ const fix = (reason: string, updatedAt: string) =>
     updatedAt,
   });
 
-// AC 1: stage counts equal the number of applicants in each stage, for the selected batch or all.
+// AC 1: stage counts equal the number of applicants in each stage, for the selected batch or all; All is the total.
 describe("countByStage", () => {
   it("counts every stage, including zeros", () => {
     const counts = countByStage([
@@ -19,11 +19,11 @@ describe("countByStage", () => {
       fix("x", "2026-12-11T10:00:00.000Z"),
     ]);
     expect(counts).toEqual({
+      all: 4,
       details_entered: 0,
       awaiting_documents: 0,
       ready_to_submit: 0,
       submitted: 2,
-      approved: 0,
       paid: 1,
       needs_fix: 1,
     });
@@ -56,23 +56,5 @@ describe("needsAttention", () => {
 
   it("is empty when nothing needs fixing", () => {
     expect(needsAttention([makeApplicant({ stage: "paid" })])).toEqual([]);
-  });
-});
-
-// AC 3: Ready to pay count and total cover exactly the Approved applicants (₹500 each) in scope.
-describe("readyToPay", () => {
-  it("counts approved applicants at ₹500 each", () => {
-    expect(GAZETTE_NAME_CHANGE_FEE_INR).toBe(500);
-    const result = readyToPay([
-      makeApplicant({ stage: "approved" }),
-      makeApplicant({ stage: "approved" }),
-      makeApplicant({ stage: "submitted" }),
-      makeApplicant({ stage: "paid" }),
-    ]);
-    expect(result).toEqual({ count: 2, totalInr: 1000 });
-  });
-
-  it("is zero when nothing is approved", () => {
-    expect(readyToPay([])).toEqual({ count: 0, totalInr: 0 });
   });
 });

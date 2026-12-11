@@ -69,6 +69,51 @@
   border-bottom: 0;
 }
 
+.checkCell {
+  width: 2.75rem;
+  padding-right: 0 !important;
+}
+
+.check {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--stamp);
+  cursor: pointer;
+}
+
+.table tbody tr[data-selected] {
+  background: var(--stamp-wash);
+}
+
+.reason {
+  margin: var(--s1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--amber-text);
+}
+
+/* Appears while applicants are ticked; stays in view at the bottom of the screen. */
+.submitBar {
+  position: sticky;
+  bottom: var(--s4);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s3);
+  margin-top: var(--s3);
+  padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: 0 6px 24px rgb(29 37 53 / 0.12);
+}
+
+.selectedCount {
+  margin-right: auto;
+  font-weight: 600;
+}
+
 .nameCell {
   width: 34%;
   min-width: 16rem;
@@ -92,8 +137,7 @@
   background: var(--rule-strong);
 }
 
-.stage[data-stage="submitted"]::before,
-.stage[data-stage="approved"]::before {
+.stage[data-stage="submitted"]::before {
   background: var(--stamp);
 }
 
@@ -131,23 +175,6 @@
 .actions {
   text-align: right;
   white-space: nowrap;
-}
-
-.approve {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-  margin-right: var(--s3);
-  font-size: var(--text-sm);
-  color: var(--ink-2);
-  cursor: pointer;
-}
-
-.approve input {
-  width: 1rem;
-  height: 1rem;
-  accent-color: var(--stamp);
-  cursor: pointer;
 }
 
 .none {
@@ -222,6 +249,18 @@
     content: attr(data-label);
     font-size: var(--text-xs);
     color: var(--ink-3);
+  }
+
+  .checkCell {
+    width: auto;
+  }
+
+  .checkCell:empty {
+    display: none !important;
+  }
+
+  .actions:empty {
+    display: none !important;
   }
 
   .actions {

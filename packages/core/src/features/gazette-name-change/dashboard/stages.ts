@@ -3,8 +3,7 @@ import type { ApplicantSummary, FixAction, PipelineStage, Stage } from "@bc/cont
 export type NextActionKind =
   | "generate_form"
   | "link_folder"
-  | "run_automation"
-  | "review"
+  | "submit_to_portal"
   | "pay"
   | "view_receipt"
   | FixAction;
@@ -18,9 +17,8 @@ export interface NextAction {
 const STAGE_ACTIONS: Record<PipelineStage, NextAction> = {
   details_entered: { kind: "generate_form", label: "Generate form" },
   awaiting_documents: { kind: "link_folder", label: "Link folder" },
-  ready_to_submit: { kind: "run_automation", label: "Select for run" },
-  submitted: { kind: "review", label: "Review" },
-  approved: { kind: "pay", label: "Pay" },
+  ready_to_submit: { kind: "submit_to_portal", label: "Submit to portal" },
+  submitted: { kind: "pay", label: "Pay" },
   paid: { kind: "view_receipt", label: "Receipt" },
 };
 
@@ -39,7 +37,6 @@ export const STAGE_LABELS: Record<Stage, string> = {
   awaiting_documents: "Awaiting documents",
   ready_to_submit: "Ready to submit",
   submitted: "Submitted",
-  approved: "Approved",
   paid: "Paid",
   needs_fix: "Needs fix",
 };
@@ -52,26 +49,4 @@ export function nextAction(applicant: ApplicantSummary): NextAction {
     return { kind: action, label: FIX_LABELS[action] };
   }
   return STAGE_ACTIONS[applicant.stage];
-}
-
-export class InvalidTransitionError extends Error {
-  constructor(from: Stage, to: Stage) {
-    super(`Can't move an applicant from "${from}" to "${to}".`);
-    this.name = "InvalidTransitionError";
-  }
-}
-
-function move(applicant: ApplicantSummary, from: Stage, to: Stage, now: string): ApplicantSummary {
-  if (applicant.stage !== from) throw new InvalidTransitionError(applicant.stage, to);
-  return { ...applicant, stage: to, updatedAt: now };
-}
-
-/** Submitted → Approved. Throws InvalidTransitionError from any other stage. */
-export function approve(applicant: ApplicantSummary, now: string): ApplicantSummary {
-  return move(applicant, "submitted", "approved", now);
-}
-
-/** Approved → Submitted. Throws InvalidTransitionError from any other stage. */
-export function unapprove(applicant: ApplicantSummary, now: string): ApplicantSummary {
-  return move(applicant, "approved", "submitted", now);
 }

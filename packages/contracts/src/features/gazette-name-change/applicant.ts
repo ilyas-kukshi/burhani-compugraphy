@@ -3,13 +3,12 @@
  * the backend and its clients. See docs/specs/0001-dashboard.md.
  */
 
-/** The six pipeline stages, in order. */
+/** The five pipeline stages, in order. */
 export const PIPELINE_STAGES = [
   "details_entered",
   "awaiting_documents",
   "ready_to_submit",
   "submitted",
-  "approved",
   "paid",
 ] as const;
 
@@ -68,7 +67,7 @@ export interface ApplicantSummary {
   updatedAt: string;
 }
 
-/** A group of applicants run through the automation together. */
+/** A group of applicants submitted to the portal together. */
 export interface Batch {
   id: string;
   /** e.g. "Batch 11 Dec" or "Batch 11 Dec (2)". */

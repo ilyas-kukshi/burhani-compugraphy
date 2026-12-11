@@ -8,7 +8,7 @@ const DESKTOP_ONLY: ReadonlySet<NextActionKind> = new Set<NextActionKind>([
   "link_folder",
   "relink_folder",
   "replace_scan",
-  "run_automation",
+  "submit_to_portal",
   "retry_automation",
   "pay",
   "view_receipt",

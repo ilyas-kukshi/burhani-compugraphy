@@ -25,7 +25,7 @@ createRoot(document.getElementById("root")!).render(
         {...(previewDesktop ? { desktop: { session: { loggedIn: true }, run: { done: 7, total: 12 } } } : {})}
         onAction={(kind) => notYet(`"${kind}"`)()}
         onNewApplicant={notYet("Adding an applicant")}
-        onPayAll={notYet("Payment")}
+        onSubmitToPortal={notYet("Submitting to the portal")}
       />
     </AppShell>
   </StrictMode>,

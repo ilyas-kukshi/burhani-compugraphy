@@ -186,6 +186,12 @@ describe("editing", () => {
     expect(screen.getByText("The printed form no longer matches. Generate it again and get it signed again.")).toBeInTheDocument();
   });
 
+  it("shows a saved applicant's problems as soon as it opens", async () => {
+    setup({ applicantId: "ap-21" });
+    await ready();
+    expect(screen.getByText("The portal allows 100 characters (this is 103).")).toBeInTheDocument();
+  });
+
   it("returns a Needs fix 'Edit details' applicant once fixed", async () => {
     const { user, onDone } = setup({ applicantId: "ap-21" });
     await ready();

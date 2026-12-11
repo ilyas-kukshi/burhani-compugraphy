@@ -83,6 +83,8 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
           if (live) {
             setLoaded({ details: d, applicant, existing });
             setDetails(d);
+            // A saved applicant's problems should show straight away, not wait for a click.
+            setSubmitted(true);
           }
         } else {
           const settings = await api.getSettings();

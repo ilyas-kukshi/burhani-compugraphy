@@ -1,8 +1,8 @@
 # Spec 0002: New applicant and application-form generation
 
-Status: **draft, awaiting approval**
+Status: **approved** (2026-12-11)
 Workflow: spec → plan → build (tests first)
-Depends on: spec 0001 (dashboard). Template: `packages/core/assets/forms/gazette-name-change/NameChangeAppFormEng.pdf`.
+Depends on: spec 0001 revision 4 (dashboard, Preparing stage). Template: `packages/core/assets/forms/gazette-name-change/NameChangeAppFormEng.pdf`.
 
 ## Purpose
 
@@ -50,20 +50,32 @@ logged-in session, with the date it was taken), loaded one district at a time. A
 desktop-app action later (it needs the portal login). If a saved value is later missing from the portal,
 the automation stops and asks for it rather than guessing.
 
+**When the portal's lists change** (agreed rule, implemented with the automation, spec 0005):
+- The automation reads the live lists while filling. If an applicant's saved district, taluka or village is
+  not in the live list, **that applicant is not submitted**: it moves to *Needs fix* ("Village 'Airoli' is no
+  longer in the portal's list for Thane") with **Choose village** offering the current options. The rest of
+  the batch continues. **No default value is ever filled in.**
+- Differences only in letter case or spacing are matched automatically; anything else is never guessed.
+- Every live read refreshes the saved copy; when a saved value disappears, affected applicants are moved
+  to *Needs fix* straight away.
+
 Entry conveniences:
 - Typing is converted to **BLOCK LETTERS** as you type, as the form requires. Extra spaces are removed.
-- Every check runs as you type, with the message next to its field. Save is blocked until all pass.
+- Every check runs as you type, with the message next to its field.
+- **Incomplete details can be saved**: missing fields are listed in the dashboard's Preparing checklist.
+  A value that is filled in but **invalid** (e.g. a digit in a name, a 120-character address) blocks saving
+  until corrected.
 - If an applicant with the same old and new name already exists, a warning asks you to confirm it's a
   different person. It doesn't block.
 
 ## Stages after saving
 
-- **Generated form**: saved in *Details entered*. Generating the form (download or print) moves it to
-  *Awaiting documents*, because the signed scan comes next.
-- **Handwritten form / Agent typed form**: the signed form already exists, so saving puts the applicant
-  straight into *Awaiting documents*.
-- **Editing** keeps the stage. Exception: an applicant in *Needs fix* for "Edit details" returns to the
-  stage it left once its details pass.
+- Every new applicant goes into **Preparing**, whatever the source and whether or not the details are
+  complete. It moves to *Ready to submit* when the details are complete and the documents pass their
+  checks (documents: spec 0004). Generating the form is never a condition.
+- **Editing** keeps the stage, except: an applicant in *Needs fix* for "Edit details" returns to the stage it
+  left once its details pass; a *Ready to submit* applicant whose edit leaves the details incomplete goes
+  back to *Preparing*.
 - Editing names, the address or the pincode of a **Generated form** applicant whose form was already
   generated shows: "The printed form no longer matches. Generate it again and get it signed again."
 
@@ -122,7 +134,8 @@ Logic (`@bc/core`, pure):
 2. Validation returns a message per field for every rule in *What is entered* (names: letters and spaces
    only; mobile 10 digits), and none for valid input.
 3. Old and new name identical (after normalising) is an error on the new name.
-4. Stage after save follows *Stages after saving*, for each source and for edits.
+4. Stage after save follows *Stages after saving*: always Preparing for new applicants; the edit
+   exceptions; and the list of missing fields for incomplete details.
 5. Duplicate check flags an existing applicant with the same old and new name (ignoring the one being edited).
 6. Form layout: each value is placed inside its box. Names shrink but never below the minimum size;
    a name that can't fit returns a "too long" error for that field. A 100-character address and a
@@ -133,7 +146,8 @@ Logic (`@bc/core`, pure):
    taluka; changing the district clears taluka and village; all three may be left empty.
 
 UI:
-9. New applicant page: fields, block-letter conversion, messages beside fields, Save blocked until valid.
+9. New applicant page: fields, block-letter conversion, messages beside fields; Save allowed with missing
+   fields but blocked by invalid ones.
 10. Save and generate form appears only for *Generate it here*, and produces Download and Print.
 11. Editing opens with the saved values and keeps or changes the stage per the rules; the "printed form
     no longer matches" notice appears when it should.

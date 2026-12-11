@@ -12,7 +12,7 @@ without notice; treat every selector and URL here as something to re-verify.
    "Gazzette Part 2 for Change in Name". (2238 = religion, 2240 = DOB, 2456 = Sankirna.)
 3. **Handoff to gazette site**: "Proceed" calls `POST /en/Department/CallService`, whose response is
    a URL `gazette.mahaonline.gov.in/Home/DHome?str=…&ns=2239&…` and the page tries to open it in a
-   new tab. The token was identical across calls for the same account. Open it in the same tab (https).
+   new tab. The token was identical across calls within one login, but **changes with each login** (seen 11 Dec 2026), so it can't be saved and reused. Open it in the same tab (https).
 4. **Gate page** `/Name`: language (English), "Download Form" (only sets a client-side flag
    `HdnIsDownloaded`), "I accept above conditions", Next → JS `confirm()` → `/Name/ChangeInName?LangID=1`.
    After the handoff, `/Name/ChangeInName?LangID=1` can be opened directly.
@@ -42,7 +42,7 @@ without notice; treat every selector and URL here as something to re-verify.
 | Address | `Address` | **max 100 chars** |
 | Email | `EmailID` | required; regex requires a known TLD |
 | Aadhaar | `Uid` | optional |
-| District → Taluka → Village | `DistrictId` → `TalukaId` → `VillageId` | Cascading; each loads via `/Religion/FillDropDownList` (~1–3 s) |
+| District → Taluka → Village | `DistrictId` → `TalukaId` → `VillageId` | Cascading; each loads via `GET /Religion/FillDropDownList?id=<parent id>&key=SubDistrict` (talukas of a district) or `key=Village` (villages of a taluka), returning `[{Text, Value}]` (~1–3 s). `DistrictId` has 36 districts plus a "Select One" placeholder. |
 | Pincode | `PinCode` | must match `^4\d{5}$` |
 | Old name | `FrmFirstName`, `FrmMiddleName`, `FrmLastName` | first name required |
 | New name | `ToFrtName`, `ToMiddleName`, `ToLastName` | first name required |

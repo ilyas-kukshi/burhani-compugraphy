@@ -1,0 +1,66 @@
+{
+  "district": {"id":"519","name":"Mumbai City"},
+  "talukas": [
+    {"id":"9004","name":"Mumbai City","villages":[
+        {"id":"900004","name":"Mumbai City"}
+    ]},
+    {"id":"5925","name":"Ward A","villages":[
+        {"id":"900705","name":"A-400001"},
+        {"id":"900678","name":"A-400005"},
+        {"id":"900682","name":"A-400020"},
+        {"id":"900683","name":"A-400021"},
+        {"id":"900684","name":"A-400023"},
+        {"id":"900686","name":"A-400032"},
+        {"id":"900709","name":"A-400039"}
+    ]},
+    {"id":"9005","name":"Ward ABCD","villages":[
+        {"id":"900708","name":"Abcd-400038"}
+    ]},
+    {"id":"5926","name":"Ward B","villages":[
+        {"id":"900711","name":"B-400003"},
+        {"id":"900681","name":"B-400009"}
+    ]},
+    {"id":"5927","name":"Ward C","villages":[
+        {"id":"900710","name":"C-400002"}
+    ]},
+    {"id":"5928","name":"Ward D","villages":[
+        {"id":"900677","name":"D-400004"},
+        {"id":"900679","name":"D-400006"},
+        {"id":"900680","name":"D-400007"},
+        {"id":"900685","name":"D-400026"},
+        {"id":"900706","name":"D-400034"},
+        {"id":"570394","name":"D-400035"},
+        {"id":"900707","name":"D-400036"}
+    ]},
+    {"id":"9006","name":"Ward E","villages":[
+        {"id":"900687","name":"E-400008"},
+        {"id":"900688","name":"E-400010"},
+        {"id":"900689","name":"E-400011"},
+        {"id":"900690","name":"E-400027"}
+    ]},
+    {"id":"9007","name":"Ward FNorth","villages":[
+        {"id":"900691","name":"Fnorth-400014"},
+        {"id":"900712","name":"Fnorth-400019"},
+        {"id":"900692","name":"Fnorth-400022"},
+        {"id":"900693","name":"Fnorth-400031"},
+        {"id":"900694","name":"Fnorth-400037"}
+    ]},
+    {"id":"9008","name":"Ward FSouth","villages":[
+        {"id":"900695","name":"Fsouth-400012"},
+        {"id":"900696","name":"Fsouth-400015"},
+        {"id":"900697","name":"Fsouth-400033"}
+    ]},
+    {"id":"9009","name":"Ward GNorth","villages":[
+        {"id":"900698","name":"Gnorth-400016"},
+        {"id":"900699","name":"Gnorth-400017"},
+        {"id":"900995","name":"Gnorth-400019"},
+        {"id":"900700","name":"Gnorth-400028"}
+    ]},
+    {"id":"9010","name":"Ward GSouth","villages":[
+        {"id":"900701","name":"Gsouth-400013"},
+        {"id":"900702","name":"Gsouth-400018"},
+        {"id":"900703","name":"Gsouth-400025"},
+        {"id":"900704","name":"Gsouth-400030"}
+    ]}
+  ]
+}

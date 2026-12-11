@@ -46,8 +46,11 @@ district/taluka/village** come from the applicant. The automation (spec 0005) us
 
 The portal only serves these lists to a logged-in session, so the app can't fetch them live from the
 website. Instead, the app ships with a **saved copy of the Aaple Sarkar lists** (taken once from a
-logged-in session, with the date it was taken), loaded one district at a time. A refresh is a
-desktop-app action later (it needs the portal login). If a saved value is later missing from the portal,
+logged-in session, with the date it was taken), loaded one district at a time. The first copy was
+taken on 11 Dec 2026: 36 districts, 386 talukas, 45,519 villages (`scripts/split-locations.mjs` turns a
+copy into the bundled files). A full refresh is a **manual "Refresh lists" button** in the desktop app
+later (it needs the portal login and takes about 3 minutes); it is never run automatically or per
+submission, because the automation keeps the copy current as described below. If a saved value is later missing from the portal,
 the automation stops and asks for it rather than guessing.
 
 **When the portal's lists change** (agreed rule, implemented with the automation, spec 0005):

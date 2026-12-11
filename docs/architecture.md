@@ -25,7 +25,7 @@
 - **Users**: a few staff accounts, signed in with Google (only accounts we've added get in), then a
   30-day sign-in of our own (cookie on the website, token in the desktop app). Roles and permissions
   (RBAC) are defined in `@bc/core` and checked on every request (spec 0003). `MONGODB_URI`,
-  `JWT_SECRET`, `PUBLIC_URL` and `GOOGLE_CLIENT_ID` are required; the backend refuses to start without them.
+  `JWT_SECRET`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID` and `OWNER_EMAIL` are required; the backend refuses to start without them.
 
 ## Releases
 

@@ -1,6 +1,6 @@
 # Spec 0003: Backend, sign-in and going live
 
-Status: **draft, revision 2** (2026-12-11)
+Status: **draft, revision 3** (2026-12-11)
 Workflow: spec → plan → build (tests first)
 Depends on: specs 0001 (dashboard) and 0002 (new applicant). Architecture: `docs/architecture.md`.
 
@@ -24,7 +24,8 @@ Documents, the desktop app and the portal automation come later (specs 0004–00
   12 minutes, so the free service doesn't go to sleep (it sleeps after 15 idle minutes; waking takes
   about a minute).
 - **Configuration comes from the environment**; the service refuses to start without
-  `MONGODB_URI`, `JWT_SECRET`, `PUBLIC_URL` (used by the keep-alive) and `GOOGLE_CLIENT_ID`.
+  `MONGODB_URI`, `JWT_SECRET`, `PUBLIC_URL` (used by the keep-alive), `GOOGLE_CLIENT_ID` and
+  `OWNER_EMAIL` (see *The first Owner*).
   No fallback values.
 - The **sample data stays** for development and tests: the website uses it when run locally with
   `npm run dev:sample`, and the live site never shows it.
@@ -36,9 +37,7 @@ Documents, the desktop app and the portal automation come later (specs 0004–00
 - **Only people who've been added can get in.** Signing in proves who someone is; access comes from
   being on our list. A Google account that isn't on it sees: "This Google account (name@gmail.com)
   doesn't have access. Ask the owner to add it." Any Google account works, Gmail or Workspace.
-- **Adding people:** for now, a command run on your computer against the live database:
-  `npm run users:add -- --email name@gmail.com --name "Name" --role staff`. The same command changes a
-  role or turns an account off. (A Users page for the owner can come later; see Out of scope.)
+- **Adding people:** in the website, on the **People** page (below). No command line.
 - **Staying signed in:** after Google confirms who it is, our backend starts its own sign-in, which
   lasts **30 days** on that browser, then asks again. **Sign out** ends it at once. Turning an account
   off, or changing its role, takes effect at its next request.
@@ -77,7 +76,39 @@ not changing every screen and endpoint.
   or screen changes, because they already ask "may this person do X to this applicant?".
 - **Refused actions:** the backend answers 403 with "You don't have access to do this."; an applicant
   outside someone's scope answers 404, so its existence isn't revealed.
-- **Each person has exactly one role.** The first account (yours) is the Owner.
+- **Each person has exactly one role.**
+
+## The first Owner
+
+Someone has to be able to sign in before anyone can be added. The Google account in the `OWNER_EMAIL`
+setting is always allowed in as **Owner**: the first time it signs in, its account is created with your
+Google name. It can't be turned off or lose the Owner role from the website, so the business can never
+be locked out. Changing who that is means changing the setting in Render.
+
+## People page
+
+Visible only with `users.manage` (Owner). Reached from the side bar: **People**.
+
+```
+People                                                     [ Add person ]
+┌───────────────────────────────────────────────────────────────────────┐
+│ Ilyas Kukshiwala   ilyas@gmail.com    Owner   Active   Signed in today │
+│ Huzaifa            huzaifa@gmail.com  Staff   Active   Signed in 9 Dec │
+│ Murtuza            murtuza@gmail.com  Staff   Not yet signed in        │
+│ Old agent          agent@gmail.com    Staff   Turned off   [Turn on]   │
+└───────────────────────────────────────────────────────────────────────┘
+```
+
+- **Add person:** email (required, a valid address, not already added) and role. The name fills in
+  from Google at their first sign-in; until then the list shows the email and "Not yet signed in".
+  Saved: "Added huzaifa@gmail.com. They can sign in with Google now."
+- **Each row:** change **Role** (a list of the roles), **Turn off** / **Turn on**. Turning off asks
+  first: "Turn off Huzaifa? They'll be signed out and can't sign in until turned on again." Their
+  applicants stay as they are.
+- **Rules:** nobody can change their own role or turn themselves off, and there must always be at least
+  one active Owner, so the last Owner can't be changed or turned off. The `OWNER_EMAIL` account is shown
+  with "Set in Render" instead of these controls.
+- People are never deleted, only turned off, so "added by" and "changed by" keep their names.
 
 ## What the backend stores and does
 
@@ -109,7 +140,7 @@ not changing every screen and endpoint.
 ```
 
 **Signed in:** the side bar (or the top bar on a phone) shows the person's name, their role and
-**Sign out**. Buttons for actions their role doesn't allow are not shown (for example, no
+**Sign out**, and **People** for the Owner. Buttons for actions their role doesn't allow are not shown (for example, no
 *New applicant* for a view-only role).
 
 **While the server is waking** (first visit after it slept, about a minute): "Starting up, this takes
@@ -134,9 +165,10 @@ website.
    this GitHub repo. I give you the exact settings (a `render.yaml` in the repo does most of it).
 2. You create a Google sign-in client in Google Cloud Console (free; step-by-step given), allowing
    `https://burhani-compugraphy.onrender.com` and `http://localhost:5173`.
-3. You paste `MONGODB_URI`, `JWT_SECRET` (I give you a command that generates one), `PUBLIC_URL` and
-   `GOOGLE_CLIENT_ID` into Render's environment settings. They never go in the repo.
-4. You run `npm run users:add` for yourself as Owner, then for each person.
+3. You paste `MONGODB_URI`, `JWT_SECRET` (I give you a command that generates one), `PUBLIC_URL`,
+   `GOOGLE_CLIENT_ID` and `OWNER_EMAIL` (your Google email) into Render's environment settings. The
+   secrets never go in the repo.
+4. You sign in with Google as Owner and add everyone else on the People page.
 5. Render then redeploys on every merge to `main` that touches the website, backend or shared
    packages.
 
@@ -148,7 +180,7 @@ Permissions (`@bc/core`, pure):
 3. Every permission used by an endpoint or a screen exists in the list (no free-typed names).
 
 Backend (API tests against a real MongoDB):
-4. Starts only with `MONGODB_URI`, `JWT_SECRET`, `PUBLIC_URL` and `GOOGLE_CLIENT_ID` set;
+4. Starts only with `MONGODB_URI`, `JWT_SECRET`, `PUBLIC_URL`, `GOOGLE_CLIENT_ID` and `OWNER_EMAIL` set;
    `/api/health` answers without sign-in.
 5. Google sign-in: a valid Google token for an added, active account starts a 30-day sign-in; an
    invalid token, one for another app, an unverified email, or an account that isn't added or is turned
@@ -162,7 +194,9 @@ Backend (API tests against a real MongoDB):
 9. Saving over a newer version is refused with the conflict message; saving the latest version works.
 10. Created/changed by and when are recorded and returned.
 11. No endpoint accepts a file.
-12. `users:add` adds people with a role, changes roles and turns accounts off.
+12. People: the `OWNER_EMAIL` account signs in as Owner on its first sign-in and can't be turned off or
+    lose Owner. Adding, changing roles and turning off/on work for `users.manage` only; duplicates and
+    invalid emails are refused; nobody can change themselves; the last active Owner can't be changed.
 
 Website:
 13. Not signed in → sign-in screen; after signing in with Google, the page you asked for opens. A
@@ -172,24 +206,33 @@ Website:
 16. Waking and unreachable server show the messages above, and Try again works.
 17. A save conflict shows the conflict message and keeps what was typed.
 18. The applicant page shows who last changed it and when.
+19. People page: listed with role, status and last sign-in; Add person, change role, Turn off (after
+    confirming) and Turn on; the rules above shown as disabled controls with the reason; hidden for
+    roles without `users.manage`.
 
 Deployment:
-19. The production build serves the website and the API from one service; unknown `/api` paths give
+20. The production build serves the website and the API from one service; unknown `/api` paths give
     404 as JSON, and other unknown paths open the website.
-20. The keep-alive job calls `PUBLIC_URL/api/health` every 12 minutes.
+21. The keep-alive job calls `PUBLIC_URL/api/health` every 12 minutes.
 
 ## Out of scope
 
 - More roles (Agent, Customer): added when needed, as described above.
-- A Users page for the owner (add people, change roles in the website): later; the command does it now.
 - Email invitations and other sign-in methods (password, phone OTP): later, if needed.
 - A custom domain: Render's own address for now; a domain can be added any time.
 - Backups beyond Atlas's own: later.
 - The desktop app, documents and folder links (spec 0004), automation and batches (spec 0005),
   payment and receipts (spec 0006).
 
+## Order of work
+
+People and roles come first, then sign-in: the user records, roles and the `OWNER_EMAIL` rule are built
+and tested before Google sign-in uses them, and the People page comes right after sign-in (it needs a
+signed-in Owner). The plan sets the exact steps.
+
 ## Decided
 
 - Address: `burhani-compugraphy.onrender.com` (if the name is free on Render).
 - Sign-in lasts 30 days on a browser.
 - Google sign-in only; RBAC with Owner and Staff from the start.
+- People are added and managed in the website (People page); the first Owner comes from `OWNER_EMAIL`.

@@ -1,6 +1,6 @@
 # Plan 0005: Aaple Sarkar login, submitting to the portal, batches
 
-Implements [spec 0005](../specs/0005-portal-submission.md). Status: **draft** (2026-12-12).
+Implements [spec 0005](../specs/0005-portal-submission.md). Status: **approved** (2026-12-12).
 
 ## Approach in one paragraph
 

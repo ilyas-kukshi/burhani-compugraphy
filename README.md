@@ -56,6 +56,10 @@ shows a warning once:
   **Open Anyway** next to "Burhani Compugraphy", and confirm.
 - **Windows:** on "Windows protected your PC", click **More info → Run anyway**.
 
+Submitting to Aaple Sarkar (spec 0005) runs in a hidden window inside the app. Its tests use a fake
+portal (`packages/automation/src/test/fakePortal.ts`): `npx vitest run packages/automation` drives Chrome
+against it, and `npm run portal-e2e -w @bc/desktop` runs the same flow inside Electron (CI does both).
+
 Backend tests run on an in-memory store everywhere, and on a real MongoDB when `MONGODB_TEST_URI` is set
 (CI does this). Going live: [docs/going-live.md](docs/going-live.md).
 

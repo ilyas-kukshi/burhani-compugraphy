@@ -21,6 +21,8 @@ export class PortalWindow {
   private loginWatch: ReturnType<typeof setInterval> | undefined;
   private recheck: ReturnType<typeof setInterval> | undefined;
   private checking: Promise<PortalState> | undefined;
+  /** Bumped by login and logout, so a check that started before them can't overwrite what they found. */
+  private generation = 0;
   /** True while a run (or Refresh lists) is driving the window: no status checks then. */
   busy = false;
   quitting = false;
@@ -83,10 +85,11 @@ export class PortalWindow {
   check(): Promise<PortalState> {
     if (this.busy || this.loginWatch) return Promise.resolve(this.state);
     this.checking ??= (async () => {
+      const started = this.generation;
       this.set("checking");
       const status = await portalStatus(this.page(), this.urls);
-      this.set(status);
-      return status;
+      if (started === this.generation) this.set(status);
+      return this.state;
     })().finally(() => (this.checking = undefined));
     return this.checking;
   }
@@ -97,6 +100,9 @@ export class PortalWindow {
 
   /** Shows Aaple Sarkar for the operator to log in; notices the login, opens the service, and hides itself. */
   async login(): Promise<void> {
+    this.generation++;
+    // A check in progress uses the same window: let it finish before showing the login page.
+    await this.checking?.catch(() => undefined);
     const win = this.window();
     win.show();
     win.focus();
@@ -125,6 +131,7 @@ export class PortalWindow {
   }
 
   private loggedIn() {
+    this.generation++;
     this.stopLoginWatch();
     this.set("ready");
     this.win?.hide();
@@ -137,6 +144,7 @@ export class PortalWindow {
 
   /** Ends the portal login on this computer (its cookies are cleared). */
   async logout(): Promise<void> {
+    this.generation++;
     await electronSession.fromPartition(PARTITION).clearStorageData();
     this.set("logged_out");
   }

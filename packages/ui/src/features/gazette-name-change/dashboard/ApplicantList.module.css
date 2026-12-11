@@ -49,6 +49,8 @@
 }
 
 .scroller {
+  /* Hidden column labels are placed inside the scroller, so a wide table never widens the page. */
+  position: relative;
   overflow-x: auto;
   background: var(--surface);
   border: 1px solid var(--rule);

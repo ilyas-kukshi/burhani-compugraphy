@@ -243,7 +243,6 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
         <section className={styles.group} aria-label="Details">
           <TextField
             label="Reason for change of name"
-            multiline
             value={details.reason}
             counter={`${details.reason.length} / ${REASON_MAX}`}
             error={errorFor("reason")}
@@ -318,11 +317,10 @@ interface TextFieldProps {
   error?: string | undefined;
   hint?: ReactNode;
   counter?: string;
-  multiline?: boolean;
   inputMode?: "numeric" | "text";
 }
 
-function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hint, counter, multiline, inputMode }: TextFieldProps) {
+function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hint, counter, inputMode }: TextFieldProps) {
   const id = useId();
   const describedBy = [error ? `${id}-error` : undefined, !error && hint ? `${id}-hint` : undefined].filter(Boolean).join(" ") || undefined;
   const common = {
@@ -346,11 +344,7 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
           </span>
         )}
       </div>
-      {multiline ? (
-        <textarea {...common} rows={3} onChange={(e) => onChange(e.target.value)} />
-      ) : (
-        <input {...common} type="text" inputMode={inputMode} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
-      )}
+      <input {...common} type="text" inputMode={inputMode} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
       {error ? (
         <p id={`${id}-error`} className={styles.error}>
           {error}

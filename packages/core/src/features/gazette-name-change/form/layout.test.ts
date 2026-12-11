@@ -33,7 +33,7 @@ function expectWithinLimits(p: Placement, slot: LineSlot) {
 }
 
 // AC 6: each value inside its box; names shrink but not below the minimum; too-long names error;
-// a 100-character address and a 500-character reason fit.
+// a 100-character address and a reason fit (the reason is tested at 500, well past its 100 limit).
 describe("layoutForm: names", () => {
   it("places every name part in its box at full size when it fits", () => {
     const { placements, errors } = layoutForm(makeDetails(), measure);

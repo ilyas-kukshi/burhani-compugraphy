@@ -24,7 +24,7 @@ packages/contracts/src/features/gazette-name-change/
 packages/core/src/features/gazette-name-change/
   applicant/
     normalize.ts    block letters, trim, collapse spaces                                (AC 1)
-    validate.ts     per-field errors + missing fields (letters-only names, 100/500 limits,
+    validate.ts     per-field errors + missing fields (letters-only names, 100-character limits,
                     pincode ^4\d{5}$, mobile 10 digits, old ≠ new)                       (AC 2, 3)
     stages.ts       stage after save / after edit; checklist from details               (AC 4)
     duplicates.ts   same old + new name, ignoring the one being edited                  (AC 5)
@@ -72,7 +72,7 @@ Routing is done in the host app (a few lines of hash routing), not in `@bc/ui`. 
 4. **Form calibration**: measure every box on the template (render it to an image, read the pixel
    positions, convert to PDF points), record them in `fields.ts` with a comment per box.
 5. **Form layout and render, test-first**: placements stay inside boxes; minimum sizes; "too long"
-   errors; 100-character address and 500-character reason fit; PDF is one page, template size.
+   errors; 100-character address and 100-character reason fit; PDF is one page, template size.
 6. **Visual check of the form**: generate forms with short, typical and worst-case values, render them to
    images and look at them; adjust sizes/offsets until text sits cleanly in every box.
 7. **Location snapshot** *(needs you, once)*: you log in to Aaple Sarkar in the built-in browser; I read the

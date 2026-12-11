@@ -46,7 +46,7 @@ without notice; treat every selector and URL here as something to re-verify.
 | Pincode | `PinCode` | must match `^4\d{5}$` |
 | Old name | `FrmFirstName`, `FrmMiddleName`, `FrmLastName` | first name required |
 | New name | `ToFrtName`, `ToMiddleName`, `ToLastName` | first name required |
-| Reason | `Reasion` | required, max 500 |
+| Reason | `Reasion` | required, max 500 (we limit it to 100) |
 | Declaration | `ChkAccept` | sworn declaration; enables `btnProceed` |
 
 ## Upload page (`/Document`)

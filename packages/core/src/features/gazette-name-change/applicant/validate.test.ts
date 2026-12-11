@@ -33,9 +33,9 @@ describe("validateDetails", () => {
     expect(validateDetails(makeDetails({ address: "A".repeat(112) })).errors.address).toBe("The portal allows 100 characters (this is 112).");
   });
 
-  it("limits the reason to 500 characters", () => {
-    expect(validateDetails(makeDetails({ reason: "A".repeat(500) })).errors.reason).toBeUndefined();
-    expect(validateDetails(makeDetails({ reason: "A".repeat(501) })).errors.reason).toBe("Keep the reason to 500 characters (this is 501).");
+  it("limits the reason to 100 characters", () => {
+    expect(validateDetails(makeDetails({ reason: "A".repeat(100) })).errors.reason).toBeUndefined();
+    expect(validateDetails(makeDetails({ reason: "A".repeat(101) })).errors.reason).toBe("Keep the reason to 100 characters (this is 101).");
   });
 
   it("allows English characters only in the address and reason", () => {

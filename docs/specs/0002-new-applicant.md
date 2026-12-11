@@ -19,7 +19,7 @@ Usable on the website and the desktop app. Saves through the `ApiClient` (mock u
 | Source | n/a | Generated form / Handwritten form / Agent typed form. Required. |
 | Old name: Name, Father's/Husband's name, Surname | Old Name row, three boxes | Name required; the others optional. **Letters and spaces only**: no `.` `,` `'` `-` or any other character (the portal rejects them). More than one word per box is allowed. |
 | New name: same three parts | New Name row, three boxes | Same as old name. **Must differ from the old name.** |
-| Reason for change of name | Below "Reason for change of Name" | Required, up to 500 characters. |
+| Reason for change of name | Below "Reason for change of Name" | Required, one line, up to 100 characters (the portal allows 500, but a reason is never longer than a line). |
 | Address | Corresponding address, Address | Required, **up to 100 characters** (portal limit). English characters only. |
 | Pincode | Corresponding address, Pincode | Required, 6 digits starting with 4 (Maharashtra). |
 | Mobile No (printed on the form) | Corresponding address, Mobile No | Pre-filled from settings, editable per applicant. 10 digits. **Only printed on the form**: on the portal the mobile is always the logged-in account's locked number. |
@@ -142,7 +142,7 @@ Logic (`@bc/core`, pure):
 5. Duplicate check flags an existing applicant with the same old and new name (ignoring the one being edited).
 6. Form layout: each value is placed inside its box. Names shrink but never below the minimum size;
    a name that can't fit returns a "too long" error for that field. A 100-character address and a
-   500-character reason always fit.
+   100-character reason always fit.
 7. Generated PDF: one page, same size as the template, the template content unchanged, file name as
    specified; the configured mobile number is printed.
 8. Location lists: talukas offered are exactly those of the chosen district, villages those of the chosen

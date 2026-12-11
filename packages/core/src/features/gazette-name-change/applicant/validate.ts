@@ -21,7 +21,7 @@ export interface DetailsCheck {
 }
 
 export const ADDRESS_MAX = 100; // portal limit
-export const REASON_MAX = 500; // portal limit
+export const REASON_MAX = 100; // our limit: a reason is one line in practice (the portal allows 500)
 const NAME_PART_MAX = 100; // portal limit
 
 const LETTERS_AND_SPACES = /^[A-Z ]+$/;

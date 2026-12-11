@@ -1,6 +1,18 @@
 # Plan 0001: Main dashboard
 
-Implements [spec 0001](../specs/0001-dashboard.md). Status: **approved; built** (screenshots in `docs/specs/0001-dashboard/`).
+Implements [spec 0001](../specs/0001-dashboard.md). Status: **approved; built; revision 2 in progress**.
+
+## Revision 2 changes (spec rev. 2)
+
+Same packages and test-first order; the deltas:
+
+| Layer | Change |
+|---|---|
+| contracts | Remove `approved` from `PIPELINE_STAGES` |
+| core | Remove approve/unapprove and readyToPay (AC 3/7 old). Add `selection.ts` (selectable, select all shown, prune; AC 7) and `seen.ts` (newly needing fix; AC 3). Submitted → Pay. `countByStage` adds the All total. |
+| api-client | Remove approve/unapprove; sample data has no approved applicants |
+| ui | Replace PipelineRail with StageTabs (AC 10); remove ReadyToPay and the approve tick; NeedsAttention becomes collapsible with auto-expand (AC 14); SubmitBar + ConfirmSubmitDialog (AC 13); NamePair labels "Old name / New name"; Needs fix rows show their reason |
+
 
 ## Tooling
 

@@ -17,22 +17,37 @@ Usable on the website and the desktop app. Saves through the `ApiClient` (mock u
 | Field | On the form | Rules (from the portal unless noted) |
 |---|---|---|
 | Source | n/a | Generated form / Handwritten form / Agent typed form. Required. |
-| Old name: Name, Father's/Husband's name, Surname | Old Name row, three boxes | Name required; the others optional. Letters, spaces, `.` `'` `-` only. More than one word per box is allowed. |
+| Old name: Name, Father's/Husband's name, Surname | Old Name row, three boxes | Name required; the others optional. **Letters and spaces only**: no `.` `,` `'` `-` or any other character (the portal rejects them). More than one word per box is allowed. |
 | New name: same three parts | New Name row, three boxes | Same as old name. **Must differ from the old name.** |
 | Reason for change of name | Below "Reason for change of Name" | Required, up to 500 characters. |
 | Address | Corresponding address, Address | Required, **up to 100 characters** (portal limit). English characters only. |
 | Pincode | Corresponding address, Pincode | Required, 6 digits starting with 4 (Maharashtra). |
+| Mobile No (printed on the form) | Corresponding address, Mobile No | Pre-filled from settings, editable per applicant. 10 digits. **Only printed on the form**: on the portal the mobile is always the logged-in account's locked number. |
+| Minor | Guardian signature line | Tick if the applicant is under 18. |
+| Date of birth (minors only) | n/a (portal only) | Required when Minor is ticked: at least 1 and under 18 years old (portal rule). Adults use the fixed date of birth from settings. |
+| District, Taluka, Village (optional) | n/a (portal only) | Chosen from the **same lists as Aaple Sarkar**, each list depending on the one before (district → taluka → village), with type-to-search. Optional here; the automation needs them, so if left empty they're asked for before submitting (spec 0005). |
 
 Printed but not entered:
 - **Corresponding address → New Name**: the new name, filled automatically.
-- **Mobile No**: the account's fixed mobile number, from settings. The portal locks the mobile to the
-  logged-in account, so the form matches it.
 - **Tel. No**: left blank.
 - **Signatures, thumb impressions, the names written under them, and the dates**: left blank for the
-  applicant to fill by hand. The guardian line is left blank (minors are out of scope).
+  applicant to fill by hand. For minors, the **guardian's signature** line is also signed by hand.
 
-Fixed portal values (salutation Mr., gender Male, email, date of birth, Open category) are not on this
-form. They live in settings and are used by the automation (spec 0005).
+Signatures are never verified as belonging to anyone. The document checks (spec 0004) only confirm a
+signature is **present** in each required place: old-name and new-name signatures, plus the guardian's
+for minors.
+
+Fixed portal values (salutation Mr., gender Male, email, adult date of birth, Open category) are not on
+this form. They live in settings and are used by the automation (spec 0005). For a minor, the portal's
+Minor box is ticked and the entered date of birth is used instead.
+
+## Location lists (district, taluka, village)
+
+The portal only serves these lists to a logged-in session, so the app can't fetch them live from the
+website. Instead, the app ships with a **saved copy of the Aaple Sarkar lists** (taken once from a
+logged-in session, with the date it was taken), loaded one district at a time. A refresh is a
+desktop-app action later (it needs the portal login). If a saved value is later missing from the portal,
+the automation stops and asks for it rather than guessing.
 
 Entry conveniences:
 - Typing is converted to **BLOCK LETTERS** as you type, as the form requires. Extra spaces are removed.
@@ -79,7 +94,9 @@ Entry conveniences:
 │            │ New name   [NAME      ] [FATHER'S/HUSBAND'S] [SURNAME    ]   │
 │            │ Reason     [                                            ]    │
 │            │ Address    [                                     ] 64/100    │
-│            │ Pincode    [      ]                                          │
+│            │ Pincode    [      ]   Mobile on form [9xxxxxxxxx]            │
+│            │ ☐ Minor    (Date of birth [  /  /    ])                      │
+│            │ Location (optional)  District ▾  Taluka ▾  Village ▾         │
 │            │                                                              │
 │            │        [Cancel]  [Save]  [Save and generate form]            │
 └────────────┴──────────────────────────────────────────────────────────────┘
@@ -101,27 +118,32 @@ Entry conveniences:
 
 Logic (`@bc/core`, pure):
 1. Normalising: uppercase, trims, collapses inner spaces; applies to names, reason and address.
-2. Validation returns a message per field for every rule in *What is entered*, and none for valid input.
+2. Validation returns a message per field for every rule in *What is entered* (names: letters and spaces
+   only; minor's date of birth 1 to under 18; mobile 10 digits), and none for valid input.
 3. Old and new name identical (after normalising) is an error on the new name.
 4. Stage after save follows *Stages after saving*, for each source and for edits.
 5. Duplicate check flags an existing applicant with the same old and new name (ignoring the one being edited).
 6. Form layout: each value is placed inside its box. Names shrink but never below the minimum size;
    a name that can't fit returns a "too long" error for that field. A 100-character address and a
    500-character reason always fit.
-7. Generated PDF: one page, same size as the template, the template content unchanged, file name as specified.
+7. Generated PDF: one page, same size as the template, the template content unchanged, file name as
+   specified; the configured mobile number is printed.
+8. Location lists: talukas offered are exactly those of the chosen district, villages those of the chosen
+   taluka; changing the district clears taluka and village; all three may be left empty.
 
 UI:
-8. New applicant page: fields, block-letter conversion, messages beside fields, Save blocked until valid.
-9. Save and generate form appears only for *Generate it here*, and produces Download and Print.
-10. Editing opens with the saved values and keeps or changes the stage per the rules; the "printed form
+9. New applicant page: fields, block-letter conversion, messages beside fields, Save blocked until valid.
+10. Save and generate form appears only for *Generate it here*, and produces Download and Print.
+11. Editing opens with the saved values and keeps or changes the stage per the rules; the "printed form
     no longer matches" notice appears when it should.
-11. Cancel with unsaved changes asks first; a failed save keeps what was typed.
-12. Dashboard: New applicant, Edit details and Generate form open this page; returning shows the
+12. Cancel with unsaved changes asks first; a failed save keeps what was typed.
+13. Dashboard: New applicant, Edit details and Generate form open this page; returning shows the
     confirmation on the right tab.
 
 ## Out of scope
 
-- District / taluka / village (picked from the portal's lists using the pincode): with the automation (spec 0005).
+- Suggesting district / taluka / village from the pincode and address: with the automation (spec 0005).
+- Refreshing the saved location lists from the portal: desktop app (spec 0004 or 0005).
+- Checking signatures are present on the scan (including the guardian's): document checks (spec 0004).
 - Reading details from typed agent forms (OCR): later spec.
-- Minors and the guardian signature.
 - Marathi version of the form.

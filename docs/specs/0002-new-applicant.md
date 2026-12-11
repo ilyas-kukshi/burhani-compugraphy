@@ -19,7 +19,7 @@ Usable on the website and the desktop app. Saves through the `ApiClient` (mock u
 | Source | n/a | Generated form / Handwritten form / Agent typed form. Required. |
 | Old name: Name, Father's/Husband's name, Surname | Old Name row, three boxes | Name required; the others optional. **Letters and spaces only**: no `.` `,` `'` `-` or any other character (the portal rejects them). More than one word per box is allowed. |
 | New name: same three parts | New Name row, three boxes | Same as old name. **Must differ from the old name.** |
-| Reason for change of name | Below "Reason for change of Name" | Required, one line, up to 100 characters (the portal allows 500, but a reason is never longer than a line). |
+| Reason for change of name | Below "Reason for change of Name" | Required, one line, up to 100 characters (the portal allows 500, but a reason is never longer than a line). **Common reasons** sit under the field as one-click entries (change in name / first name / middle name / surname, due to marriage, spell correction in first name / second name / both / surname, change in religion); a click fills the field, which can still be edited. |
 | Address | Corresponding address, Address | Required, **up to 100 characters** (portal limit). English characters only. |
 | Pincode | Corresponding address, Pincode | Required, 6 digits starting with 4 (Maharashtra). |
 | Mobile No (printed on the form) | Corresponding address, Mobile No | Pre-filled from settings, editable per applicant. 10 digits. **Only printed on the form**: on the portal the mobile is always the logged-in account's locked number. |

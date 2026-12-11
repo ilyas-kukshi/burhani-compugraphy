@@ -18,6 +18,7 @@ export * from "./features/gazette-name-change/applicant/normalize.js";
 export * from "./features/gazette-name-change/applicant/validate.js";
 export * from "./features/gazette-name-change/applicant/stages.js";
 export * from "./features/gazette-name-change/applicant/duplicates.js";
+export * from "./features/gazette-name-change/applicant/reasons.js";
 export * from "./features/gazette-name-change/locations/cascade.js";
 export * from "./features/gazette-name-change/form/fields.js";
 export * from "./features/gazette-name-change/form/layout.js";

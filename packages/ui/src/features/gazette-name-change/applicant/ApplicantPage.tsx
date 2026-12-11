@@ -3,6 +3,7 @@ import { ApiValidationError, type ApiClient } from "@bc/api-client";
 import { SOURCES, type Applicant, type ApplicantDetails, type ApplicantSummary, type PersonName, type Source } from "@bc/contracts";
 import {
   ADDRESS_MAX,
+  COMMON_REASONS,
   REASON_MAX,
   findDuplicate,
   formFingerprint,
@@ -248,6 +249,21 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
             error={errorFor("reason")}
             onChange={(v) => update({ reason: v.toUpperCase() }, ["reason"])}
             onBlur={() => touch("reason")}
+            after={
+              <div className={styles.quick} role="group" aria-label="Common reasons">
+                {COMMON_REASONS.map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    className={styles.quickPick}
+                    aria-pressed={details.reason === reason}
+                    onClick={() => update({ reason }, ["reason"])}
+                  >
+                    {reason}
+                  </button>
+                ))}
+              </div>
+            }
           />
           <TextField
             label="Address"
@@ -318,9 +334,11 @@ interface TextFieldProps {
   hint?: ReactNode;
   counter?: string;
   inputMode?: "numeric" | "text";
+  /** Shown below the field and its message, e.g. one-click entries. */
+  after?: ReactNode;
 }
 
-function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hint, counter, inputMode }: TextFieldProps) {
+function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hint, counter, inputMode, after }: TextFieldProps) {
   const id = useId();
   const describedBy = [error ? `${id}-error` : undefined, !error && hint ? `${id}-hint` : undefined].filter(Boolean).join(" ") || undefined;
   const common = {
@@ -356,6 +374,7 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
           </p>
         )
       )}
+      {after}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MockApiClient, type ApiClient } from "@bc/api-client";
 import { ApplicantPage, type ApplicantPageProps } from "./ApplicantPage";
@@ -72,6 +72,20 @@ describe("new applicant", () => {
     await user.tab();
     expect(field("Old name: Name")).toHaveAccessibleDescription("Use letters and spaces only.");
     expect(field("Old name: Name")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("fills the reason with one click from the common reasons, and still lets you edit it", async () => {
+    const { user } = setup();
+    await ready();
+    const quick = screen.getByRole("group", { name: "Common reasons" });
+    await user.click(within(quick).getByRole("button", { name: "SPELL CORRECTION IN SURNAME" }));
+    expect(field("Reason for change of name")).toHaveValue("SPELL CORRECTION IN SURNAME");
+    expect(within(quick).getByRole("button", { name: "SPELL CORRECTION IN SURNAME" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(quick).getByRole("button", { name: "DUE TO MARRIAGE" }));
+    expect(field("Reason for change of name")).toHaveValue("DUE TO MARRIAGE");
+    await user.type(field("Reason for change of name"), " with x");
+    expect(field("Reason for change of name")).toHaveValue("DUE TO MARRIAGE WITH X");
+    expect(within(quick).getByRole("button", { name: "DUE TO MARRIAGE" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("counts the address against the portal's 100 characters", async () => {

@@ -21,10 +21,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWED = {
   "@bc/contracts": [],
   "@bc/core": ["@bc/contracts"],
+  "@bc/api-client": ["@bc/contracts"],
   "@bc/automation": ["@bc/contracts", "@bc/core"],
+  "@bc/ui": ["@bc/contracts", "@bc/core", "@bc/api-client"],
   "@bc/backend": ["@bc/contracts", "@bc/core"],
-  "@bc/web": ["@bc/contracts", "@bc/core"],
-  "@bc/desktop": ["@bc/contracts", "@bc/core", "@bc/automation"],
+  "@bc/web": ["@bc/contracts", "@bc/core", "@bc/api-client", "@bc/ui"],
+  "@bc/desktop": ["@bc/contracts", "@bc/core", "@bc/api-client", "@bc/ui", "@bc/automation"],
 };
 
 const SOURCE_EXT = /\.(c|m)?(t|j)sx?$/;

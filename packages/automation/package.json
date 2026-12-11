@@ -18,5 +18,8 @@
   "dependencies": {
     "@bc/contracts": "*",
     "@bc/core": "*"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
   }
 }

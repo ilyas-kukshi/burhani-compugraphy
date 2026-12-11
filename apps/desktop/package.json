@@ -13,6 +13,10 @@
     "@bc/contracts": "*",
     "@bc/core": "*",
     "@bc/ui": "*",
+    "pdf-lib": "^1.17.1",
     "sharp": "^0.34.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8"
   }
 }

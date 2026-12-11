@@ -31,7 +31,7 @@ describe("blocking checks", () => {
   });
 
   it("blocks while any file needs fixing", () => {
-    expect(check(run({ report: report({ fileProblems: 2 }) }), "files")).toMatchObject({ status: "problem", message: "2 files need fixing." });
+    expect(check(run({ report: report({ fileProblems: 2 }) }), "files")).toMatchObject({ status: "problem", message: "2 files need fixing (listed below)." });
   });
 });
 

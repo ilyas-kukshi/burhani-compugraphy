@@ -131,7 +131,7 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
       {header}
       <div className={styles.folder}>
         <span className={styles.path} title={view.folder}>
-          {view.folder}
+          <bdi>{view.folder}</bdi>
         </span>
         <Button variant="quiet" onClick={() => void documents.openFolder(applicantId)}>
           Open folder

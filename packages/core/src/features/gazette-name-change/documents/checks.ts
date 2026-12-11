@@ -60,6 +60,7 @@ const EXACTLY_ONE: Array<{ group: SlotGroup; label: string; missing: string }> =
 ];
 
 const BOX_LABEL: Record<SignatureBox, string> = { old_name: "old-name", new_name: "new-name", guardian: "guardian's" };
+const BOX_TITLE: Record<SignatureBox, string> = { old_name: "Old-name signature", new_name: "New-name signature", guardian: "Guardian's signature" };
 
 /** The warning rules (checks 5–7). Each returns a message and the fingerprint of what it's about, or nothing. */
 const RULES: Record<WarningRule, (d: ApplicantDetails, slots: SlotId[]) => { message: string; about: unknown } | undefined> = {
@@ -92,13 +93,13 @@ export function evaluateDocuments({ details, report, confirmations, marks }: Doc
   checks.push(
     report.fileProblems === 0
       ? { id: "files", label: "Files", status: "ok" }
-      : { id: "files", label: "Files", status: "problem", message: report.fileProblems === 1 ? "1 file needs fixing." : `${report.fileProblems} files need fixing.` },
+      : { id: "files", label: "Files", status: "problem", message: report.fileProblems === 1 ? "1 file needs fixing (listed below)." : `${report.fileProblems} files need fixing (listed below).` },
   );
 
   if (inGroup(slots, "application_form").length === 1) {
     const boxes: SignatureBox[] = details.minor ? ["old_name", "new_name", "guardian"] : ["old_name", "new_name"];
     for (const box of boxes) {
-      const label = `Signature (${BOX_LABEL[box]})`;
+      const label = BOX_TITLE[box];
       const id = `signature:${box}`;
       const result = report.signatures?.boxes[box];
       const mark = report.signatures ? marks.find((m) => m.box === box && m.scan === report.signatures!.scan) : undefined;

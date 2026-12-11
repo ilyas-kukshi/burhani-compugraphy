@@ -33,9 +33,9 @@ function clientFor(token: string | undefined) {
 
 function createWindow() {
   window = new BrowserWindow({
-    width: 1320,
-    height: 860,
-    minWidth: 900,
+    width: 1440,
+    height: 900,
+    minWidth: 1000,
     minHeight: 600,
     title: "Burhani Compugraphy",
     backgroundColor: "#F6F7F9",

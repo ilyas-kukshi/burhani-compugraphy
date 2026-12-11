@@ -1,3 +1,4 @@
+import type { PermissionName } from "@bc/contracts";
 import type { NextActionKind } from "@bc/core";
 
 /**
@@ -18,3 +19,21 @@ const DESKTOP_ONLY: ReadonlySet<NextActionKind> = new Set<NextActionKind>([
 export function isAvailable(kind: NextActionKind, desktop: boolean): boolean {
   return desktop || !DESKTOP_ONLY.has(kind);
 }
+
+/** The permission each action needs (spec 0003). Actions a role can't do aren't shown. */
+const NEEDS: Record<NextActionKind, PermissionName> = {
+  generate_form: "applicants.generateForm",
+  link_folder: "applicants.edit",
+  check_documents: "applicants.edit",
+  relink_folder: "applicants.edit",
+  replace_scan: "applicants.edit",
+  edit_details: "applicants.edit",
+  choose_village: "applicants.edit",
+  review: "applicants.edit",
+  submit_to_portal: "applicants.submit",
+  retry_automation: "applicants.submit",
+  pay: "applicants.pay",
+  view_receipt: "applicants.view",
+};
+
+export const permissionFor = (kind: NextActionKind): PermissionName => NEEDS[kind];

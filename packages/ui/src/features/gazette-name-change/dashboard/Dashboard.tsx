@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ApiClient } from "@bc/api-client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ApiSignInRequired, type ApiClient } from "@bc/api-client";
 import type { ApplicantSummary, Batch, Source, Stage } from "@bc/contracts";
 import {
   countByStage,
@@ -13,6 +13,7 @@ import {
   type NextActionKind,
 } from "@bc/core";
 import { Button } from "../../../components/Button";
+import { useCan, useSession } from "../../../access/SessionContext";
 import { ApplicantList } from "./ApplicantList";
 import { BatchSelector } from "./BatchSelector";
 import { ConfirmSubmitDialog } from "./ConfirmSubmitDialog";
@@ -51,6 +52,10 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
+  const can = useCan();
+  const session = useSession();
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
 
   const fetchAll = useCallback(async () => {
     setLoad({ status: "loading" });
@@ -60,7 +65,12 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
       setScope("all");
       const saved = returnedFrom && applicants.find((a) => a.id === returnedFrom.applicantId);
       setStage(saved ? saved.stage : openingStage(countByStage(applicants)));
-    } catch {
+    } catch (e) {
+      // The sign-in ended: sign in again over the page, then load.
+      if (e instanceof ApiSignInRequired && sessionRef.current) {
+        await sessionRef.current.reauthenticate();
+        return fetchAll();
+      }
       setLoad({ status: "error" });
     }
     // returnedFrom only matters for the first load after coming back, so it isn't a dependency.
@@ -92,7 +102,7 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
         {capabilities.desktop && desktop && <PortalSessionStrip {...desktop} />}
       </div>
       {/* The empty state has its own New applicant button; one clear action is enough. */}
-      {!isEmpty && (
+      {!isEmpty && can("applicants.create") && (
         <Button variant="primary" onClick={onNewApplicant}>
           New applicant
         </Button>
@@ -120,7 +130,7 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
     return (
       <main className={styles.page}>
         {header}
-        <NoApplicants onNewApplicant={onNewApplicant} />
+        <NoApplicants {...(can("applicants.create") ? { onNewApplicant } : {})} />
       </main>
     );
   }

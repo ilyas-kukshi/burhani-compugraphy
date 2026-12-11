@@ -23,7 +23,7 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
-          include: ["packages/{contracts,core,api-client,automation}/src/**/*.test.ts", "apps/backend/src/**/*.test.ts"],
+          include: ["packages/{contracts,core,api-client,automation}/src/**/*.test.ts", "apps/backend/src/**/*.test.ts", "tests/**/*.test.ts"],
         },
       },
       {

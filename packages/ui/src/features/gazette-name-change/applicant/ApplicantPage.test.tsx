@@ -210,6 +210,26 @@ describe("editing", () => {
     expect(screen.getByText("The printed form no longer matches. Generate it again and get it signed again.")).toBeInTheDocument();
   });
 
+  // Spec 0003 AC 18
+  it("says who last changed it and when", async () => {
+    setup({ applicantId: "ap-10" });
+    await ready();
+    expect(screen.getByText(/Last changed by (Ilyas Kukshiwala|Huzaifa), \d+ \w+, \d\d:\d\d/)).toBeInTheDocument();
+  });
+
+  // Spec 0003 AC 17
+  it("explains a save conflict and keeps what was typed", async () => {
+    const api = new MockApiClient();
+    const { user } = setup({ api, applicantId: "ap-10" });
+    await ready();
+    const other = await api.getApplicant("ap-10");
+    await api.updateApplicant("ap-10", { ...other.details, address: "SOMEONE ELSE ROAD" }, other.version);
+    await user.type(field("Address"), " EAST");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Someone else changed this applicant while you were editing. Reload to see their changes, then make yours again.");
+    expect((field("Address") as HTMLInputElement).value).toMatch(/ EAST$/);
+  });
+
   it("shows a saved applicant's problems as soon as it opens", async () => {
     setup({ applicantId: "ap-21" });
     await ready();

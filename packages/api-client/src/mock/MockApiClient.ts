@@ -1,15 +1,44 @@
-import type { Applicant, ApplicantDetails, ApplicantSummary, Batch } from "@bc/contracts";
-import { checklistFor, formNoLongerMatches, isValid, normalizeDetails, stageAfterEdit, validateDetails } from "@bc/core";
-import { ApiUnavailableError, ApiValidationError, type ApiClient } from "../ApiClient.js";
+import {
+  API_MESSAGES,
+  type AddPersonRequest,
+  type Applicant,
+  type ApplicantDetails,
+  type ApplicantSummary,
+  type Batch,
+  type PermissionName,
+  type Person,
+  type PersonRef,
+  type PublicConfig,
+  type RoleId,
+  type Session,
+  type UpdatePersonRequest,
+} from "@bc/contracts";
+import {
+  ROLES,
+  addPersonProblem,
+  can,
+  editedApplicantRecord,
+  formGeneratedRecord,
+  newApplicantRecord,
+  normalizeEmail,
+  personChangeProblem,
+  summaryOf,
+  type RecordResult,
+  type RoleDefinition,
+} from "@bc/core";
+import {
+  ApiConflictError,
+  ApiForbiddenError,
+  ApiNoAccessError,
+  ApiNotFoundError,
+  ApiSignInRequired,
+  ApiUnavailableError,
+  ApiValidationError,
+  type ApiClient,
+} from "../ApiClient.js";
 import { SAMPLE_APPLICANTS, SAMPLE_BATCHES } from "./sampleData.js";
 import { sampleApplicant } from "./sampleDetails.js";
-
-export interface MockApiClientOptions {
-  /** "default" sample data, "empty" (no applicants), or "unreachable" (every call fails). */
-  scenario?: "default" | "empty" | "unreachable";
-  /** Simulated network delay per call, to show loading states. */
-  delayMs?: number;
-}
+import { SAMPLE_OWNER_EMAIL, SAMPLE_PEOPLE } from "./samplePeople.js";
 
 /** Deep copy for plain JSON data (platform-neutral: no DOM or Node typings needed). */
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
@@ -20,107 +49,219 @@ const wait = (ms: number) =>
     (globalThis as unknown as { setTimeout: (cb: () => void, ms: number) => unknown }).setTimeout(resolve, ms),
   );
 
-const summaryOf = ({ details: _details, formFingerprint: _fp, ...summary }: Applicant): ApplicantSummary => summary;
+const refOf = (p: Person): PersonRef => ({ id: p.id, name: p.name ?? p.email });
+
+export interface MockBackendOptions {
+  /** "default": sample applicants and people. "empty": nobody and nothing (the Owner is added at first sign-in). */
+  data?: "default" | "empty";
+  /** The account that is always Owner (OWNER_EMAIL on the real backend). */
+  ownerEmail?: string;
+  /** Replaces the roles, e.g. to test a role scoped to its own applicants. */
+  roles?: Record<RoleId, RoleDefinition>;
+  now?: () => string;
+}
 
 /**
- * In-memory stand-in for the backend. Returns copies so callers can't change its data.
- * Applies the same rules the backend will (from @bc/core): validation, stages, checklist.
+ * The shared in-memory data behind one or more MockApiClients (one per signed-in person), applying the
+ * same rules as the real backend, from @bc/core. Used by the website's sample mode and by the shared tests.
  */
-export class MockApiClient implements ApiClient {
-  private readonly applicants: Applicant[];
-  private readonly batches: Batch[];
+export class MockBackend {
+  readonly people: Person[];
+  readonly applicants: Applicant[];
+  readonly batches: Batch[];
+  readonly ownerEmail: string;
+  readonly roles: Record<RoleId, RoleDefinition>;
+  readonly now: () => string;
   private nextId = 1;
 
-  constructor(private readonly options: MockApiClientOptions = {}) {
-    const empty = options.scenario === "empty";
+  constructor(options: MockBackendOptions = {}) {
+    const empty = options.data === "empty";
+    this.ownerEmail = normalizeEmail(options.ownerEmail ?? SAMPLE_OWNER_EMAIL);
+    this.roles = options.roles ?? ROLES;
+    this.now = options.now ?? (() => new Date().toISOString());
+    this.people = empty ? [] : clone(SAMPLE_PEOPLE);
     this.applicants = empty ? [] : clone(SAMPLE_APPLICANTS).map(sampleApplicant);
     this.batches = empty ? [] : clone(SAMPLE_BATCHES);
   }
 
+  id(prefix: string) {
+    return `${prefix}-${this.nextId++}`;
+  }
+
+  /** Adds (or updates the role of) a person directly, for tests. */
+  ensurePerson(email: string, role: RoleId, name?: string): Person {
+    const e = normalizeEmail(email);
+    const existing = this.people.find((p) => p.email === e);
+    if (existing) {
+      existing.role = role;
+      existing.active = true;
+      return existing;
+    }
+    const person: Person = { id: this.id("u"), email: e, role, active: true, fixedOwner: e === this.ownerEmail, addedAt: this.now(), ...(name ? { name } : {}) };
+    this.people.push(person);
+    return person;
+  }
+}
+
+export interface MockApiClientOptions extends MockBackendOptions {
+  /** Shares data with other clients (several people signed in at once). */
+  backend?: MockBackend;
+  /** The email signed in at start; null starts signed out. Default: the sample Owner. */
+  signedInAs?: string | null;
+  /** "unreachable": every call fails. */
+  scenario?: "default" | "empty" | "unreachable";
+  /** Simulated network delay per call, to show loading states. */
+  delayMs?: number;
+}
+
+/**
+ * Stand-in for the backend, for the website's sample mode and for tests. Sign-in is faked: the
+ * "Google credential" is the email itself. Returns copies so callers can't change its data.
+ */
+export class MockApiClient implements ApiClient {
+  readonly backend: MockBackend;
+  private personId: string | undefined;
+
+  constructor(private readonly options: MockApiClientOptions = {}) {
+    this.backend = options.backend ?? new MockBackend({ ...options, data: options.scenario === "empty" ? "empty" : (options.data ?? "default") });
+    const email = options.signedInAs === undefined ? this.backend.ownerEmail : options.signedInAs;
+    if (email) {
+      const found = this.backend.people.find((p) => p.email === normalizeEmail(email));
+      // Starting signed in as the Owner on empty data: they'd be created at their first sign-in anyway.
+      this.personId = (found ?? (normalizeEmail(email) === this.backend.ownerEmail ? this.backend.ensurePerson(email, "owner", "Owner") : undefined))?.id;
+    }
+  }
+
+  async getPublicConfig(): Promise<PublicConfig> {
+    await this.respond();
+    return { googleClientId: "sample-mode" };
+  }
+
+  async getSession(): Promise<Session> {
+    await this.respond();
+    return this.sessionOf(this.me());
+  }
+
+  async signInWithGoogle(credential: string): Promise<Session> {
+    await this.respond();
+    const [rawEmail = "", name] = credential.split("|");
+    const email = normalizeEmail(rawEmail);
+    let person = this.backend.people.find((p) => p.email === email);
+    if (!person && email === this.backend.ownerEmail) person = this.backend.ensurePerson(email, "owner");
+    if (person && email === this.backend.ownerEmail) Object.assign(person, { role: "owner", active: true, fixedOwner: true });
+    if (!person || !person.active) throw new ApiNoAccessError(API_MESSAGES.noAccess(email));
+    if (name) person.name = name;
+    person.lastSignInAt = this.backend.now();
+    this.personId = person.id;
+    return this.sessionOf(person);
+  }
+
+  async signOut(): Promise<void> {
+    await this.respond();
+    this.personId = undefined;
+  }
+
+  async listPeople(): Promise<Person[]> {
+    await this.respond();
+    this.allowed("users.manage");
+    return clone(this.backend.people);
+  }
+
+  async addPerson({ email, role }: AddPersonRequest): Promise<Person> {
+    await this.respond();
+    const me = this.allowed("users.manage");
+    const problem = addPersonProblem(email, this.backend.people);
+    if (problem) throw new ApiValidationError({ email: problem }, problem);
+    const person: Person = { id: this.backend.id("u"), email: normalizeEmail(email), role, active: true, fixedOwner: normalizeEmail(email) === this.backend.ownerEmail, addedAt: this.backend.now(), addedBy: refOf(me) };
+    this.backend.people.push(person);
+    return clone(person);
+  }
+
+  async updatePerson(id: string, change: UpdatePersonRequest): Promise<Person> {
+    await this.respond();
+    const me = this.allowed("users.manage");
+    const target = this.backend.people.find((p) => p.id === id);
+    if (!target) throw new ApiNotFoundError();
+    const problem = personChangeProblem(me, target, change, this.backend.people);
+    if (problem) throw new ApiForbiddenError(problem);
+    Object.assign(target, change.role !== undefined ? { role: change.role } : {}, change.active !== undefined ? { active: change.active } : {});
+    return clone(target);
+  }
+
   async listApplicants(): Promise<ApplicantSummary[]> {
     await this.respond();
-    return clone(this.applicants.map(summaryOf));
+    const me = this.allowed("applicants.view");
+    return clone(this.backend.applicants.filter((a) => can(me, "applicants.view", a, this.backend.roles)).map(summaryOf));
+  }
+
+  async listBatches(): Promise<Batch[]> {
+    await this.respond();
+    this.allowed("applicants.view");
+    return clone(this.backend.batches).sort((a: Batch, b: Batch) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async getApplicant(id: string): Promise<Applicant> {
     await this.respond();
-    return clone(this.find(id));
+    return clone(this.applicantFor(id, "applicants.view"));
   }
 
   async createApplicant(input: ApplicantDetails): Promise<Applicant> {
     await this.respond();
-    const details = this.validated(input);
-    const applicant: Applicant = {
-      id: `ap-new-${this.nextId++}`,
-      oldName: details.oldName,
-      newName: details.newName,
-      source: details.source,
-      stage: "preparing",
-      checklist: checklistFor(details, { linked: false, checked: 0, total: 0 }, false),
-      updatedAt: new Date().toISOString(),
-      details,
-    };
-    this.applicants.unshift(applicant);
+    const me = this.allowed("applicants.create");
+    const applicant = this.saved(newApplicantRecord(this.backend.id("ap-new"), input, { by: refOf(me), now: this.backend.now() }));
+    this.backend.applicants.unshift(applicant);
     return clone(applicant);
   }
 
-  async updateApplicant(id: string, input: ApplicantDetails): Promise<Applicant> {
+  async updateApplicant(id: string, input: ApplicantDetails, version: number): Promise<Applicant> {
     await this.respond();
-    const current = this.find(id);
-    const details = this.validated(input);
-    const stage = stageAfterEdit(current, details);
-    const formStillMatches = current.formFingerprint !== undefined && !formNoLongerMatches(current, details);
-    const { needsFix: _needsFix, checklist: _checklist, ...rest } = current;
-    const updated: Applicant = {
-      ...rest,
-      oldName: details.oldName,
-      newName: details.newName,
-      source: details.source,
-      stage,
-      ...(stage === "needs_fix" && current.needsFix ? { needsFix: current.needsFix } : {}),
-      ...(stage === "preparing"
-        ? { checklist: checklistFor(details, current.checklist?.documents ?? { linked: false, checked: 0, total: 0 }, formStillMatches) }
-        : {}),
-      details,
-      updatedAt: new Date().toISOString(),
-    };
+    const current = this.applicantFor(id, "applicants.edit");
+    if (current.version !== version) throw new ApiConflictError();
+    const updated = this.saved(editedApplicantRecord(current, input, { by: refOf(this.me()), now: this.backend.now() }));
     this.replace(updated);
     return clone(updated);
   }
 
   async markFormGenerated(id: string, fingerprint: string): Promise<Applicant> {
     await this.respond();
-    const current = this.find(id);
-    const updated: Applicant = {
-      ...current,
-      formFingerprint: fingerprint,
-      ...(current.checklist ? { checklist: { ...current.checklist, formGenerated: true } } : {}),
-      updatedAt: new Date().toISOString(),
-    };
+    const current = this.applicantFor(id, "applicants.generateForm");
+    const updated = formGeneratedRecord(current, fingerprint, { by: refOf(this.me()), now: this.backend.now() });
     this.replace(updated);
     return clone(updated);
   }
 
+  private me(): Person {
+    const person = this.backend.people.find((p) => p.id === this.personId);
+    if (!person || !person.active) throw new ApiSignInRequired();
+    return person;
+  }
 
-  private find(id: string): Applicant {
-    const found = this.applicants.find((a) => a.id === id);
-    if (!found) throw new Error(`No applicant with ID ${id}.`);
+  private sessionOf(person: Person): Session {
+    return clone({ person, permissions: this.backend.roles[person.role].permissions });
+  }
+
+  private allowed(action: PermissionName): Person {
+    const me = this.me();
+    if (!can(me, action, undefined, this.backend.roles)) throw new ApiForbiddenError();
+    return me;
+  }
+
+  /** 403 without the permission; 404 if missing or outside the person's scope. */
+  private applicantFor(id: string, action: PermissionName): Applicant {
+    const me = this.allowed(action);
+    const found = this.backend.applicants.find((a) => a.id === id);
+    if (!found || !can(me, "applicants.view", found, this.backend.roles)) throw new ApiNotFoundError();
+    if (!can(me, action, found, this.backend.roles)) throw new ApiForbiddenError();
     return found;
   }
 
+  private saved(result: RecordResult): Applicant {
+    if (!result.ok) throw new ApiValidationError(result.errors);
+    return result.applicant;
+  }
+
   private replace(applicant: Applicant) {
-    this.applicants[this.applicants.findIndex((a) => a.id === applicant.id)] = applicant;
-  }
-
-  private validated(input: ApplicantDetails): ApplicantDetails {
-    const check = validateDetails(input);
-    if (!isValid(check)) throw new ApiValidationError(check.errors as Record<string, string>);
-    return normalizeDetails(input);
-  }
-
-  async listBatches(): Promise<Batch[]> {
-    await this.respond();
-    return clone(this.batches).sort((a: Batch, b: Batch) => b.createdAt.localeCompare(a.createdAt));
+    this.backend.applicants[this.backend.applicants.findIndex((a) => a.id === applicant.id)] = applicant;
   }
 
   private async respond(): Promise<void> {

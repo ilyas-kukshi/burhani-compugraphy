@@ -66,9 +66,53 @@
   min-width: 0;
 }
 
+/* Who's signed in, at the foot of the sidebar. */
+.account {
+  margin-top: auto;
+  display: grid;
+  gap: var(--s1);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--rule);
+}
+
+.accountName {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.accountRole {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.signOut {
+  justify-self: start;
+  padding: var(--s1) 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--stamp);
+  cursor: pointer;
+}
+
+.signOut:hover {
+  text-decoration: underline;
+}
+
+.signOut:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
 @media (max-width: 860px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
+    /* The top bar keeps its height; spare height goes to the page. */
+    grid-template-rows: auto 1fr;
   }
 
   .sidebar {
@@ -106,5 +150,18 @@
   .navItem[aria-current="page"] {
     border-bottom-color: var(--stamp);
     background: none;
+  }
+
+  .account {
+    margin-top: 0;
+    display: flex;
+    align-items: baseline;
+    gap: var(--s3);
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .accountRole {
+    display: inline;
   }
 }

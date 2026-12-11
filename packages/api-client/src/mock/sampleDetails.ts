@@ -1,6 +1,9 @@
 import type { Applicant, ApplicantDetails, ApplicantSummary } from "@bc/contracts";
 import { formFingerprint } from "@bc/core";
+import { SAMPLE_PEOPLE } from "./samplePeople.js";
 
+const OWNER = { id: SAMPLE_PEOPLE[0]!.id, name: SAMPLE_PEOPLE[0]!.name! };
+const HUZAIFA = { id: SAMPLE_PEOPLE[1]!.id, name: SAMPLE_PEOPLE[1]!.name! };
 
 const ADDRESSES = [
   "FLAT 12, SAI KRUPA CHS, SECTOR 8, AIROLI, NAVI MUMBAI",
@@ -13,7 +16,7 @@ const ADDRESSES = [
 const TOO_LONG = "FLAT NO 1204, B WING, SAI KRUPA CO OPERATIVE HOUSING SOCIETY, PLOT NO 23, SECTOR 8, AIROLI, NAVI MUMBAI";
 
 /** Sample details for a sample applicant, consistent with its summary. */
-export function sampleApplicant(summary: ApplicantSummary, index: number): Applicant {
+export function sampleApplicant(summary: Omit<ApplicantSummary, "createdBy">, index: number): Applicant {
   const details: ApplicantDetails = {
     source: summary.source,
     oldName: summary.oldName,
@@ -26,5 +29,14 @@ export function sampleApplicant(summary: ApplicantSummary, index: number): Appli
     location: {},
   };
   const generated = summary.checklist?.formGenerated === true || (summary.source === "generated_form" && summary.stage !== "preparing");
-  return { ...summary, details, ...(generated ? { formFingerprint: formFingerprint(details) } : {}) };
+  const by = index % 3 === 1 ? HUZAIFA : OWNER;
+  return {
+    ...summary,
+    details,
+    ...(generated ? { formFingerprint: formFingerprint(details) } : {}),
+    version: 1,
+    createdAt: summary.updatedAt,
+    createdBy: by,
+    updatedBy: by,
+  };
 }

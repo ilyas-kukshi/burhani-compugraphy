@@ -10,7 +10,8 @@ export const SAMPLE_BATCHES: Batch[] = [
 const B11 = "b-2026-12-11";
 const B04 = "b-2026-12-04";
 
-export const SAMPLE_APPLICANTS: ApplicantSummary[] = [
+/** Who added each is filled in by sampleApplicant. */
+export const SAMPLE_APPLICANTS: Array<Omit<ApplicantSummary, "createdBy">> = [
   // Preparing
   {
     id: "ap-01", source: "generated_form", stage: "preparing", checklist: { detailsMissing: 0, formGenerated: false, documents: { linked: false, checked: 0, total: 5 } }, updatedAt: "2026-12-11T09:12:00.000Z",
@@ -104,7 +105,7 @@ export const SAMPLE_APPLICANTS: ApplicantSummary[] = [
     ["VIJAY", "RAMCHANDRA", "LOKHANDE", "VIJAY", "RAMCHANDRA", "LOKHANDE", "2651741652239600442113"],
     ["DEEPA", "SURESH", "MENON", "DEEPA", "ARJUN", "NAIR", "2651741652239600442116"],
     ["TUKARAM", "", "SALVI", "TUKARAM", "MAHADEV", "SALVI", "2651741652239600442119"],
-  ].map(([f1, m1, l1, f2, m2, l2, appId], i): ApplicantSummary => ({
+  ].map(([f1, m1, l1, f2, m2, l2, appId], i): Omit<ApplicantSummary, "createdBy"> => ({
     id: `ap-p${i + 1}`,
     source: (["generated_form", "handwritten_form", "agent_typed_form"] as const)[i % 3]!,
     stage: "paid",

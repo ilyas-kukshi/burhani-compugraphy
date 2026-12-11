@@ -1,0 +1,29 @@
+.screen {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
+  min-height: 100vh;
+  padding: var(--s5);
+  text-align: center;
+}
+
+.headline {
+  margin: 0;
+  max-width: 32rem;
+  font-size: var(--text-lg);
+}
+
+/* While signed in: a quiet note at the bottom when a request is waiting on the server waking up. */
+.waking {
+  position: fixed;
+  inset: auto var(--s4) var(--s4) auto;
+  z-index: 40;
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}

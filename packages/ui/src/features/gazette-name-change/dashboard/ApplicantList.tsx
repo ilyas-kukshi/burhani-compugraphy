@@ -4,7 +4,8 @@ import { formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, 
 import { Button } from "../../../components/Button";
 import { NamePair } from "./NamePair";
 import { PreparingChecklist } from "./PreparingChecklist";
-import { isAvailable } from "./actions";
+import { useCan } from "../../../access/SessionContext";
+import { isAvailable, permissionFor } from "./actions";
 import styles from "./ApplicantList.module.css";
 
 export const SOURCE_LABELS: Record<Source, string> = {
@@ -46,7 +47,10 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 }
 
 export function ApplicantList(props: Props) {
-  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop, onAction, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
+  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
+  const can = useCan();
+  // Selecting for submission is a desktop action, and only for roles that may submit.
+  const desktop = onDesktop && can("applicants.submit");
   const readyShown = applicants.filter(isSelectable);
   const canSelect = desktop && readyShown.length > 0;
   const selectedCount = selected.size;
@@ -146,8 +150,8 @@ export function ApplicantList(props: Props) {
                     </td>
                     <td className={a.stage === "preparing" ? styles.checklistCell : styles.actions}>
                       {a.stage === "preparing" ? (
-                        <PreparingChecklist applicant={a} desktop={desktop} onAction={onAction} />
-                      ) : selectable && desktop ? null : isAvailable(action.kind, desktop) ? (
+                        <PreparingChecklist applicant={a} desktop={onDesktop} onAction={onAction} />
+                      ) : (selectable && desktop) || !can(permissionFor(action.kind), a) ? null : isAvailable(action.kind, onDesktop) ? (
                         <Button variant={a.stage === "needs_fix" ? "secondary" : "quiet"} onClick={() => onAction(action.kind, a)}>
                           {action.label}
                         </Button>

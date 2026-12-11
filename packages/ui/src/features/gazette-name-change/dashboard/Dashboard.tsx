@@ -35,13 +35,15 @@ export interface DashboardProps {
   onNewApplicant: () => void;
   /** Called after the operator confirms, with the applicants to submit to the portal. */
   onSubmitToPortal: (applicants: ApplicantSummary[]) => void;
+  /** Just saved on the applicant page: open on that applicant's tab and show the message. */
+  returnedFrom?: { applicantId: string; message: string };
 }
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; applicants: ApplicantSummary[]; batches: Batch[] };
 
 const LIST_ID = "gazette-applicants";
 
-export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant, onSubmitToPortal }: DashboardProps) {
+export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant, onSubmitToPortal, returnedFrom }: DashboardProps) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [scope, setScope] = useState<BatchScope>("all");
   const [stage, setStage] = useState<Stage>("needs_fix");
@@ -56,10 +58,12 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
       const [applicants, batches] = await Promise.all([api.listApplicants(), api.listBatches()]);
       setLoad({ status: "ready", applicants, batches });
       setScope("all");
-      setStage(openingStage(countByStage(applicants)));
+      const saved = returnedFrom && applicants.find((a) => a.id === returnedFrom.applicantId);
+      setStage(saved ? saved.stage : openingStage(countByStage(applicants)));
     } catch {
       setLoad({ status: "error" });
     }
+    // returnedFrom only matters for the first load after coming back, so it isn't a dependency.
   }, [api]);
 
   useEffect(() => {
@@ -124,6 +128,11 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
   return (
     <main className={styles.page}>
       {header}
+      {returnedFrom && (
+        <p role="status" className={styles.saved}>
+          {returnedFrom.message}
+        </p>
+      )}
       <div className={styles.filters}>
         {load.batches.length > 0 && (
           <BatchSelector

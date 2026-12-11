@@ -8,7 +8,10 @@
 
 ## Fixed values (settings)
 
-Salutation **Mr.**, gender **Male**, fixed **email**, fixed **date of birth**, category **Open**.
+On the portal, applicant details always belong to the **account holder** (Burhani Compugraphy):
+salutation **Mr.**, gender **Male**, fixed **email**, fixed **date of birth**, category **Open**, locked
+mobile. This is the same for every applicant, including minors and any caste. Only the old/new names,
+reason, address, pincode and district/taluka/village come from the applicant.
 
 ## Applicant details
 
@@ -57,6 +60,14 @@ File names define the upload slot:
 Case-insensitive; spaces/hyphens equivalent; `.jpg/.jpeg/.pdf`. Unknown names are flagged, never
 guessed. Multi-page documents (`legal-affidavit-1`, `-2`) are merged into one PDF ≤ 1 MB.
 Wedding cards and death decrees go into the slot the operator names them for.
+
+## Document rules (to be specified in spec 0004)
+
+Rules derived from the applicant's details. A broken rule **raises a warning that the operator must
+confirm**; it doesn't block, because the operator may know something the rule doesn't. Starting set:
+- Applicant is a minor → a birth certificate is required (and the guardian's signature on the form).
+- Middle name (father's/husband's name) changed → an affidavit is required.
+More rules can be added the same way.
 
 ## Checks before submission (block unless noted)
 

@@ -1,7 +1,13 @@
 # Spec 0001: Main dashboard (Gazette change of name)
 
-Status: **approved, revision 3** (2026-12-11)
+Status: **approved, revision 4** (2026-12-11)
 Workflow: spec → plan → build (tests first)
+
+Revision 4 (agreed while specifying 0002):
+- **Details entered and Awaiting documents merge into one stage, "Preparing".** Generating the form is a
+  helper, not a requirement (handwritten and agent forms never need it). Each Preparing row shows a
+  checklist: Details, Application form (only for forms generated here), Documents.
+- Tabs: `Needs fix · Preparing · Ready to submit · Submitted · Paid`.
 
 Revision 3 (after reviewing revision 2):
 - **No All tab.** **Needs fix is the first tab and the one the dashboard opens on**, so blocked applicants
@@ -28,16 +34,15 @@ Interface language: English only. No branding (no logo or brand colours). Wordin
 
 ## Stages
 
-Every applicant is in exactly one stage. Stages 1–5 are a sequence; *Needs fix* sits beside it.
+Every applicant is in exactly one stage. Stages 1–4 are a sequence; *Needs fix* sits beside it.
 
 | # | Stage | Meaning | Moves on when |
 |---|---|---|---|
-| 1 | Details entered | Applicant details saved. The application form can be generated and printed. | Details are complete (automatic) |
-| 2 | Awaiting documents | Waiting for the applicant's folder to be linked (desktop) and to pass checks. | A folder is linked and all document checks pass (automatic) |
-| 3 | Ready to submit | Checked and waiting to be submitted to the portal. | The operator submits it to the portal and the automation saves the application ID (automatic) |
-| 4 | Submitted | On the portal, unpaid. The operator reviews it (and edits if needed) and pays. | Payment completes |
-| 5 | Paid | Done; receipt saved. | n/a |
-| n/a | Needs fix | Blocked at any stage: a check failed, the automation failed, or the operator flagged it. Each has a reason. | The problem is fixed (returns to the stage it left) |
+| 1 | Preparing | Being made ready: details entered (possibly incomplete), the form generated if it's made here, the documents folder linked and checked (desktop). | Details are complete **and** the documents pass their checks (automatic). Generating the form is not a condition. |
+| 2 | Ready to submit | Checked and waiting to be submitted to the portal. | The operator submits it and the automation saves the application ID (automatic) |
+| 3 | Submitted | On the portal, unpaid. The operator reviews it (and edits if needed) and pays. | Payment completes |
+| 4 | Paid | Done; receipt saved. | n/a |
+| n/a | Needs fix | Blocked at any stage: a check failed, the automation failed, a saved location is no longer on the portal, or the operator flagged it. Each has a reason. | The problem is fixed (returns to the stage it left) |
 
 ## Batches
 
@@ -53,8 +58,8 @@ Every applicant is in exactly one stage. Stages 1–5 are a sequence; *Needs fix
 ┌────────────┬──────────────────────────────────────────────────────────────┐
 │ Burhani    │ Gazette: change of name                      [New applicant] │
 │ Compugraphy│ All applicants · Batch 11 Dec 8 · Batch 4 Dec 7              │
-│            │ Needs fix (6) | Details entered (4) | Awaiting documents (3) │
-│ ▸ Gazette: │ | Ready to submit (2) | Submitted (6) | Paid (7)             │
+│            │ Needs fix (6) | Preparing (7) | Ready to submit (2) |        │
+│ ▸ Gazette: │ Submitted (6) | Paid (7)                                     │
 │   change   ├──────────────────────────────────────────────────────────────┤
 │   of name  │                                                              │
 │ Settings   │ Applicants  [search name or ID]  source ▾                    │
@@ -66,9 +71,9 @@ Every applicant is in exactly one stage. Stages 1–5 are a sequence; *Needs fix
 ### Sections
 
 1. **Header**: feature name, **New applicant** (primary action), batch selector.
-2. **Stage tabs**: `Needs fix (n)` first, then the five stages in order, each as **stage name (count)**.
+2. **Stage tabs**: `Needs fix (n)` first, then the four stages in order, each as **stage name (count)**.
    Exactly one tab is selected. The dashboard opens on **Needs fix**; if nothing needs fixing, on the
-   first stage that has applicants (Details entered if none). Selecting a tab filters the applicant list
+   first stage that has applicants (Preparing if none). Selecting a tab filters the applicant list
    to that stage. Needs fix is highlighted in amber only when its count is above zero. Changing batch
    re-applies the same opening rule.
 3. **Needs fix rows**: each shows its reason in plain language under the name and one direct action. Examples:
@@ -81,8 +86,12 @@ Every applicant is in exactly one stage. Stages 1–5 are a sequence; *Needs fix
    tab. Filter by source
    (Generated form, Handwritten form, Agent typed form). Each row shows the old and new name, source,
    stage, application ID (once submitted), last updated, and the next action for its stage:
-   Details entered → Generate form · Awaiting documents → Link folder · Ready to submit → checkbox ·
-   Submitted → Pay · Paid → Receipt · Needs fix → the fix action (its reason shown under the name).
+   Preparing → its checklist (below) · Ready to submit → checkbox · Submitted → Pay · Paid → Receipt ·
+   Needs fix → the fix action (its reason shown under the name).
+   **Preparing checklist**, each item with its status and action:
+   - *Details*: complete ✓, or "*n* missing" → Edit details
+   - *Application form* (only for "Generate it here"): Generate form, or Generated ✓ (Generate again)
+   - *Documents*: Link folder (desktop), then "*n* of *m* checked ✓" or what's missing
 5. **Submit to portal** (desktop): Ready to submit rows have a checkbox; a "select all ready" checkbox
    selects every Ready to submit applicant currently shown. When at least one is selected, a bar shows
    "*n* selected" with **Submit to portal (n)** (primary) and Clear. Submit opens a **confirmation**
@@ -98,6 +107,8 @@ Every applicant is in exactly one stage. Stages 1–5 are a sequence; *Needs fix
 |---|---|---|
 | View dashboard, add/edit details, generate form | Yes | Yes |
 | Link folder, submit to portal, pay, receipts, portal session strip | No (explained in place) | Yes |
+
+On the website, the Documents checklist item shows its status but "Link folder in the desktop app" instead of the button.
 
 ### States
 
@@ -129,7 +140,7 @@ Swapping to the real API must not require UI changes.
 Logic (in `@bc/core`, pure functions):
 1. Stage counts equal the number of applicants in each stage, for the selected batch or all.
 2. Opening tab: Needs fix when it has applicants, otherwise the first stage in order that has
-   applicants, otherwise Details entered.
+   applicants, otherwise Preparing.
 3. Search matches old name, new name (case-insensitive, any part) and application ID (ignoring spaces),
    across all stages: a non-blank search ignores the selected stage.
 4. Stage, source and batch filters combine (AND).
@@ -140,8 +151,10 @@ Logic (in `@bc/core`, pure functions):
 8. Application IDs are formatted in groups (5-5-5-rest) for display and searchable with or without spaces.
 
 UI (component tests):
-9. Stage tabs render Needs fix first then the five stages as "name (count)", with no All tab; Needs fix
+9. Stage tabs render Needs fix first then the four stages as "name (count)", with no All tab; Needs fix
    is selected on open; selecting a tab filters the list; arrow keys move between tabs.
+15. Preparing rows show the checklist (details, form only for "Generate it here", documents) with the
+    right status and action per item, on website and desktop.
 10. Needs fix rows show their reason and fix action; there is no separate Needs attention panel.
 11. Website hides desktop-only actions (submit, pay, link folder, receipts) and explains in place.
 12. Empty, connecting and unreachable states render the specified copy.

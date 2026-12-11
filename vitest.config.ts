@@ -7,6 +7,7 @@ const src = (pkg: string) => fileURLToPath(new URL(`./packages/${pkg}/src/index.
 /** Tests run against package sources, so nothing needs building first. */
 const alias = {
   "@bc/contracts": src("contracts"),
+  "@bc/core/form": fileURLToPath(new URL("./packages/core/src/form.ts", import.meta.url)),
   "@bc/core": src("core"),
   "@bc/api-client": src("api-client"),
   "@bc/automation": src("automation"),

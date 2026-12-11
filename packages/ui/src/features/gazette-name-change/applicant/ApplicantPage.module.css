@@ -1,0 +1,223 @@
+.page {
+  display: grid;
+  gap: var(--s5);
+  width: 100%;
+  max-width: 60rem;
+  padding: var(--s6) var(--s6) var(--s7);
+}
+
+.head {
+  display: grid;
+  justify-items: start;
+  gap: var(--s1);
+}
+
+.back {
+  margin-left: calc(var(--s2) * -1);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 620;
+  line-height: 1.15;
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 420;
+  color: var(--ink-3);
+}
+
+.form {
+  display: grid;
+  gap: var(--s5);
+}
+
+.group {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.sources,
+.nameRow {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+}
+
+.rowLabel {
+  width: 100%;
+  margin: 0 0 var(--s2);
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.nameRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s3);
+}
+
+.nameRow .rowLabel {
+  grid-column: 1 / -1;
+}
+
+/* Names are typed in block letters: show them that way. */
+.nameRow .input {
+  letter-spacing: 0.03em;
+  font-weight: 560;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s4);
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  cursor: pointer;
+}
+
+.choice input {
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0;
+  accent-color: var(--stamp);
+}
+
+.field {
+  display: grid;
+  align-content: start; /* don't stretch the box when a neighbour shows a message */
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.labelRow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.label {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.counter {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.input {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  resize: vertical;
+}
+
+.field[data-invalid] .input {
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 1px var(--amber);
+}
+
+.error {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--amber-text);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+/* One-click common reasons, under the reason field. */
+.quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+
+.quickPick {
+  min-height: 2rem;
+  padding: 0 var(--s3);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+
+.quickPick:hover {
+  border-color: var(--stamp);
+  color: var(--stamp);
+}
+
+.quickPick:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.quickPick[aria-pressed="true"] {
+  border-color: var(--stamp);
+  background: var(--stamp-wash);
+  color: var(--stamp);
+}
+
+.warning,
+.problem {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border-left: 3px solid var(--amber);
+  background: var(--amber-wash);
+  color: var(--amber-text);
+  font-size: var(--text-sm);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+@media (max-width: 720px) {
+  .page {
+    padding: var(--s4) var(--s4) var(--s6);
+  }
+
+  .group {
+    padding: var(--s4);
+  }
+
+  .nameRow,
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

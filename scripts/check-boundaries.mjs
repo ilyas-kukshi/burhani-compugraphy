@@ -22,7 +22,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ALLOWED = {
   "@bc/contracts": [],
   "@bc/core": ["@bc/contracts"],
-  "@bc/api-client": ["@bc/contracts"],
+  "@bc/api-client": ["@bc/contracts", "@bc/core"],
   "@bc/automation": ["@bc/contracts", "@bc/core"],
   "@bc/ui": ["@bc/contracts", "@bc/core", "@bc/api-client"],
   "@bc/backend": ["@bc/contracts", "@bc/core"],
@@ -105,7 +105,9 @@ for (const { dir, pkg } of all) {
         const target = `${scope}/${pkgName}`;
         if (target === name) errors.push(`${fileRel}: imports its own package by name ("${spec}"); use a relative import`);
         else if (!allowed.includes(target)) errors.push(`${fileRel}: "${name}" may not import "${target}"`);
-        if (rest.length && !publicSubpaths.get(target)?.has(rest.join("/"))) {
+        const subpath = rest.join("/").replace(/\?.*$/, ""); // ignore bundler queries like ?url
+        const exported = [...(publicSubpaths.get(target) ?? [])].some((p) => (p.endsWith("*") ? subpath.startsWith(p.slice(0, -1)) : p === subpath));
+        if (rest.length && !exported) {
           errors.push(`${fileRel}: deep import "${spec}"; import from "${target}" or one of its declared exports`);
         }
         continue;

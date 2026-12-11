@@ -5,7 +5,7 @@ import { makeApplicant } from "./testing.js";
 const fix = (reason: string, updatedAt: string) =>
   makeApplicant({
     stage: "needs_fix",
-    needsFix: { reason, action: "replace_scan", fromStage: "awaiting_documents" },
+    needsFix: { reason, action: "replace_scan", fromStage: "preparing" },
     updatedAt,
   });
 
@@ -20,8 +20,7 @@ describe("countByStage", () => {
     ]);
     expect(counts).toEqual({
       all: 4,
-      details_entered: 0,
-      awaiting_documents: 0,
+      preparing: 0,
       ready_to_submit: 0,
       submitted: 2,
       paid: 1,
@@ -37,14 +36,14 @@ describe("countByStage", () => {
     const list = [
       makeApplicant({ stage: "paid", batchId: "b1" }),
       makeApplicant({ stage: "paid", batchId: "b2" }),
-      makeApplicant({ stage: "details_entered" }),
+      makeApplicant({ stage: "preparing" }),
     ];
     expect(countByStage(inBatch(list, "b1")).paid).toBe(1);
     expect(inBatch(list, "all")).toHaveLength(3);
   });
 });
 
-// AC 2: open on Needs fix when it has applicants, otherwise the first stage that has any, otherwise Details entered.
+// AC 2: open on Needs fix when it has applicants, otherwise the first stage that has any, otherwise Preparing.
 describe("openingStage", () => {
   it("opens on Needs fix when something needs fixing", () => {
     expect(openingStage(countByStage([makeApplicant({ stage: "submitted" }), fix("x", "2026-12-11T10:00:00.000Z")]))).toBe("needs_fix");
@@ -54,7 +53,7 @@ describe("openingStage", () => {
     expect(openingStage(countByStage([makeApplicant({ stage: "paid" }), makeApplicant({ stage: "ready_to_submit" })]))).toBe("ready_to_submit");
   });
 
-  it("opens on Details entered when there are no applicants", () => {
-    expect(openingStage(countByStage([]))).toBe("details_entered");
+  it("opens on Preparing when there are no applicants", () => {
+    expect(openingStage(countByStage([]))).toBe("preparing");
   });
 });

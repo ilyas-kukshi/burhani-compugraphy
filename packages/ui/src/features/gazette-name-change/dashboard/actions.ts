@@ -7,6 +7,7 @@ import type { NextActionKind } from "@bc/core";
 const DESKTOP_ONLY: ReadonlySet<NextActionKind> = new Set<NextActionKind>([
   "link_folder",
   "relink_folder",
+  "check_documents",
   "replace_scan",
   "submit_to_portal",
   "retry_automation",

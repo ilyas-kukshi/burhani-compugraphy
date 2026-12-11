@@ -6,9 +6,13 @@ const src = (pkg: string) => fileURLToPath(new URL(`../../packages/${pkg}/src/in
 
 export default defineConfig({
   plugins: [react()],
+  // The location lists and template live in packages/core; allow the dev server to read them.
+  server: { fs: { allow: ["../.."] } },
   resolve: {
     alias: {
       "@bc/contracts": src("contracts"),
+      "@bc/core/assets": fileURLToPath(new URL("../../packages/core/assets", import.meta.url)),
+      "@bc/core/form": fileURLToPath(new URL("../../packages/core/src/form.ts", import.meta.url)),
       "@bc/core": src("core"),
       "@bc/api-client": src("api-client"),
       "@bc/ui/tokens.css": fileURLToPath(new URL("../../packages/ui/src/tokens.css", import.meta.url)),

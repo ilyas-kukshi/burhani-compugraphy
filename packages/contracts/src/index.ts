@@ -12,3 +12,4 @@
  * - One folder per feature: src/features/<feature-id>/ (e.g. gazette-name-change).
  */
 export * from "./features/gazette-name-change/applicant.js";
+export * from "./features/gazette-name-change/locations.js";

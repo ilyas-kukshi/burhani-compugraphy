@@ -9,7 +9,7 @@ without rewriting it. These rules are enforced by `npm run check:boundaries`
 ```
                  @bc/contracts            (API types; depends on nothing)
                  ▲     ▲      ▲
-          @bc/core   @bc/api-client       (domain logic | how clients call the backend)
+          @bc/core ◄─ @bc/api-client      (domain logic | how clients call the backend)
            ▲  ▲  ▲        ▲
            │  │  │     @bc/ui             (React components + tokens; uses core + api-client)
            │  │  │        ▲
@@ -22,7 +22,7 @@ without rewriting it. These rules are enforced by `npm run check:boundaries`
 |---|---|
 | `packages/contracts` | nothing |
 | `packages/core` | contracts |
-| `packages/api-client` | contracts |
+| `packages/api-client` | contracts, core (its mock applies the same rules the backend will) |
 | `packages/automation` | contracts, core |
 | `packages/ui` | contracts, core, api-client |
 | `apps/backend` | contracts, core |

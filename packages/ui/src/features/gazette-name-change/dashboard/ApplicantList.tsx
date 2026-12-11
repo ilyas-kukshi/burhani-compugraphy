@@ -3,6 +3,7 @@ import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
 import { formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { NamePair } from "./NamePair";
+import { PreparingChecklist } from "./PreparingChecklist";
 import { isAvailable } from "./actions";
 import styles from "./ApplicantList.module.css";
 
@@ -143,8 +144,10 @@ export function ApplicantList(props: Props) {
                     <td data-label="Updated" className={styles.meta}>
                       {updated.format(new Date(a.updatedAt))}
                     </td>
-                    <td className={styles.actions}>
-                      {selectable && desktop ? null : isAvailable(action.kind, desktop) ? (
+                    <td className={a.stage === "preparing" ? styles.checklistCell : styles.actions}>
+                      {a.stage === "preparing" ? (
+                        <PreparingChecklist applicant={a} desktop={desktop} onAction={onAction} />
+                      ) : selectable && desktop ? null : isAvailable(action.kind, desktop) ? (
                         <Button variant={a.stage === "needs_fix" ? "secondary" : "quiet"} onClick={() => onAction(action.kind, a)}>
                           {action.label}
                         </Button>

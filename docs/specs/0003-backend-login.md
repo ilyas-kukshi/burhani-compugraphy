@@ -1,6 +1,6 @@
 # Spec 0003: Backend, sign-in and going live
 
-Status: **draft, revision 3** (2026-12-11)
+Status: **approved** (2026-12-11, revision 3)
 Workflow: spec → plan → build (tests first)
 Depends on: specs 0001 (dashboard) and 0002 (new applicant). Architecture: `docs/architecture.md`.
 

@@ -30,7 +30,10 @@ describe("renderForm", () => {
     const imageCount = (doc: PDFDocument) => doc.context.enumerateIndirectObjects().filter(([, o]) => String(o).includes("/Subtype /Image")).length;
     expect(imageCount(filled)).toBe(imageCount(original));
     // ...and the values were drawn on top, including the configured mobile number.
-    expect(result.placements.map((p) => p.text)).toEqual(expect.arrayContaining(["RAVI", "VERMA", "400708", "9876543210"]));
+    expect(result.placements.map((p) => p.text)).toEqual(expect.arrayContaining(["RAVI", "VERMA"]));
+    const block = result.placements.filter((p) => p.field === "address.block").map((p) => p.text).join(" ");
+    expect(block).toContain("PINCODE: 400708");
+    expect(block).toContain("MOBILE NO: 9876543210");
   });
 
   it("names the file after the new name", () => {

@@ -90,9 +90,16 @@ Entry conveniences:
   - **Name boxes** (one line): printed at normal size; if too wide, the size steps down to a readable
     minimum. If it still doesn't fit, **the form isn't generated** and the field shows "Too long to fit
     the form's box". Never cut short or abbreviated.
-  - **Reason** (multi-line area): wraps across lines; shrinks only if the lines run out.
-  - **Address** (one labelled line): one line if it fits, otherwise two lines in the space before Pincode
-    at a smaller size. The full 100 characters must fit.
+  - **Reason**: written on the dotted line after "Reason for change of Name", starting where the dots
+    start and sitting just above them; wraps onto the full-width lines below if needed, and shrinks only
+    if the lines run out.
+  - **Corresponding address**: the new name stays on its own line after "New Name". Address, pincode
+    and mobile are **one block** that starts on the Address row and flows across the rows below
+    (Pincode, Tel. No, Mobile No) using the full width: `<ADDRESS>, PINCODE: <pincode>, MOBILE NO:
+    <mobile>`. The labels keep the pincode and mobile readable once they're off their own rows. A word
+    longer than a whole row is broken between letters rather than refused.
+  - The scan is turned very slightly (lines rise about 0.4 pt per 100 pt to the right), so all text is
+    drawn at the same small angle and stays on the printed rows.
 - Output: **one-page PDF**, named `Application form - <NEW NAME>.pdf`. Generated on the device (browser
   or desktop app), never on the server.
 - After generating: **Download** and **Print** buttons, with a preview of the page.
@@ -141,8 +148,8 @@ Logic (`@bc/core`, pure):
    exceptions; and the list of missing fields for incomplete details.
 5. Duplicate check flags an existing applicant with the same old and new name (ignoring the one being edited).
 6. Form layout: each value is placed inside its box. Names shrink but never below the minimum size;
-   a name that can't fit returns a "too long" error for that field. A 100-character address and a
-   100-character reason always fit.
+   a name that can't fit returns a "too long" error for that field. A 100-character address (with
+   pincode and mobile) and a 100-character reason always fit, at full size.
 7. Generated PDF: one page, same size as the template, the template content unchanged, file name as
    specified; the configured mobile number is printed.
 8. Location lists: talukas offered are exactly those of the chosen district, villages those of the chosen

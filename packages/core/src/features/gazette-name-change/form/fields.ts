@@ -9,8 +9,18 @@
 
 export const PAGE = { width: 587.52, height: 840.96 } as const;
 
-/** Converts a distance from the top of the page (pt) to a PDF y coordinate. */
-const fromTop = (pt: number) => PAGE.height - pt;
+/**
+ * The scan is turned very slightly: its lines rise about 0.4 pt for every 100 pt to the right
+ * (measured on the page frame and the name boxes, 11 Dec 2026). Baselines below are measured at
+ * REF_X; `baselineAt` moves them along that slope, and text is drawn at TEXT_ANGLE so a long line
+ * follows the printed rows instead of drifting off them.
+ */
+export const SKEW = 0.004;
+export const TEXT_ANGLE = Math.atan(SKEW); // radians, counter-clockwise
+const REF_X = 154;
+
+/** PDF y of a baseline that is `fromTopAtRef` pt from the top at REF_X, moved along the scan's slope to x. */
+const baselineAt = (x: number, fromTopAtRef: number) => PAGE.height - (fromTopAtRef - SKEW * (x - REF_X));
 
 export type Font = "bold" | "regular";
 
@@ -27,12 +37,26 @@ export interface LineSlot {
   minScale: number;
 }
 
+/**
+ * A wrapped area: lines start at `xFor(i)`, are at most `widthFor(i)` wide, and sit on
+ * `baselineFor(i, size)`. Text shrinks from maxSize to minSize until it fits in `maxLines(size)`.
+ */
+export interface WrapArea {
+  font: Font;
+  maxSize: number;
+  minSize: number;
+  xFor: (line: number) => number;
+  widthFor: (line: number) => number;
+  baselineFor: (line: number, size: number) => number;
+  maxLines: (size: number) => number;
+}
+
 const PAD = 3; // inner padding inside name boxes
 
 /** Name boxes: columns at 154 / 263.5 / 373.5 / 483 pt; rows 293–305 pt (old) and 317–329 pt (new) from the top. */
 const nameBox = (left: number, right: number, baselineFromTop: number): LineSlot => ({
   x: left + PAD,
-  y: fromTop(baselineFromTop),
+  y: baselineAt(left + PAD, baselineFromTop),
   width: right - left - 2 * PAD,
   font: "bold",
   maxSize: 9,
@@ -58,40 +82,46 @@ export const NAME_SLOTS = {
 } as const;
 
 /**
- * Reason: the first line continues after "Reason for change of Name ......" (dots end at ~260 pt);
- * further lines run the full width below it. It must stop well above the new-name signature line
+ * Reason: the first line is written on the dotted line after "Reason for change of Name", starting
+ * where the dots start (194 pt) and sitting just above them, so the dots read as its underline.
+ * Further lines run the full width below it, stopping well above the new-name signature line
  * (~601 pt from the top) to leave room to sign.
  */
-export const REASON_AREA = {
-  firstLine: { x: 264, width: 522 - 264 },
-  otherLines: { x: 87.5, width: 522 - 87.5 },
-  /** Baseline of the first line, from the top (same baseline as the label). */
-  firstBaselineFromTop: 500.5,
-  /** No baseline lower than this, from the top. */
-  lastBaselineFromTop: 570,
-  font: "regular" as Font,
+const REASON = { firstX: 194, otherX: 87.5, right: 522, firstBaseline: 499.5, lastBaseline: 570, leading: 1.25 };
+export const REASON_AREA: WrapArea = {
+  font: "regular",
   maxSize: 8.5,
   minSize: 6.5,
-  /** Line spacing as a multiple of the size. */
-  leading: 1.25,
-  toPdfY: fromTop,
-} as const;
+  xFor: (i) => (i === 0 ? REASON.firstX : REASON.otherX),
+  widthFor: (i) => REASON.right - (i === 0 ? REASON.firstX : REASON.otherX),
+  baselineFor: (i, size) => baselineAt(i === 0 ? REASON.firstX : REASON.otherX, REASON.firstBaseline + i * size * REASON.leading),
+  maxLines: (size) => Math.floor((REASON.lastBaseline - REASON.firstBaseline) / (size * REASON.leading) + 1e-9) + 1,
+};
 
-/** Corresponding address: values after the colons (~152 pt), stopping ~14 pt short of the page border (~526 pt). */
-const addressLine = (baselineFromTop: number, font: Font = "regular"): LineSlot => ({
-  x: 152.5,
-  y: fromTop(baselineFromTop),
-  width: 512 - 152.5,
-  font,
+/**
+ * Corresponding address. The new name stays on its own line after "New Name :". Address, pincode
+ * and mobile are one block that flows across the four rows below (Address, Pincode, Tel. No and
+ * Mobile No), after the colons (~148 pt), stopping ~12 pt short of the page border (~528 pt).
+ */
+const ADDRESS = { x: 151, right: 516, newNameBaseline: 657, firstBaseline: 666.75, rowStep: 9.75, rows: 4 };
+
+export const NEW_NAME_SLOT: LineSlot = {
+  x: ADDRESS.x,
+  y: baselineAt(ADDRESS.x, ADDRESS.newNameBaseline),
+  width: ADDRESS.right - ADDRESS.x,
+  font: "bold",
   maxSize: 9,
   minSize: 7,
   minScale: 0.7,
-});
+};
 
-export const ADDRESS_SLOTS = {
-  newName: addressLine(657, "bold"),
-  address: addressLine(667),
-  pincode: addressLine(676.5),
-  // Tel. No (686.5 pt) is left blank.
-  mobile: addressLine(696),
-} as const;
+export const ADDRESS_BLOCK: WrapArea = {
+  font: "regular",
+  maxSize: 9,
+  minSize: 7,
+  xFor: () => ADDRESS.x,
+  widthFor: () => ADDRESS.right - ADDRESS.x,
+  // Lines follow the printed rows whatever the size, so each row's label still lines up.
+  baselineFor: (i) => baselineAt(ADDRESS.x, ADDRESS.firstBaseline + i * ADDRESS.rowStep),
+  maxLines: () => ADDRESS.rows,
+};

@@ -17,7 +17,7 @@ import {
 import type { ApplicantDetails } from "@bc/contracts";
 import { normalizeDetails } from "../applicant/normalize.js";
 import { fullName } from "../dashboard/filter.js";
-import type { Font } from "./fields.js";
+import { TEXT_ANGLE, type Font } from "./fields.js";
 import { layoutForm, type FormLayout, type Measure, type Placement } from "./layout.js";
 
 export type RenderResult =
@@ -57,6 +57,9 @@ export async function renderForm(templateBytes: Uint8Array, details: ApplicantDe
 
   const page = doc.getPage(0);
   const fontKeys = { bold: page.node.newFontDictionary(fonts.bold.name, fonts.bold.ref), regular: page.node.newFontDictionary(fonts.regular.name, fonts.regular.ref) };
+  // Follow the scan's slight turn so long lines stay on the printed rows (fields.ts, SKEW).
+  const cos = Math.cos(TEXT_ANGLE);
+  const sin = Math.sin(TEXT_ANGLE);
   for (const p of layout.placements) {
     page.pushOperators(
       pushGraphicsState(),
@@ -64,7 +67,7 @@ export async function renderForm(templateBytes: Uint8Array, details: ApplicantDe
       beginText(),
       setFontAndSize(fontKeys[p.font], p.size),
       PDFOperator.of(PDFOperatorNames.SetTextHorizontalScaling, [PDFNumber.of(Math.round(p.scale * 1000) / 10)]),
-      setTextMatrix(1, 0, 0, 1, p.x, p.y),
+      setTextMatrix(cos, sin, -sin, cos, p.x, p.y),
       showText(fonts[p.font].encodeText(p.text)),
       endText(),
       popGraphicsState(),

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { makeDetails } from "../applicant/testing.js";
-import { ADDRESS_SLOTS, NAME_SLOTS, REASON_AREA, type LineSlot } from "./fields.js";
+import { ADDRESS_BLOCK, NAME_SLOTS, NEW_NAME_SLOT, REASON_AREA, type LineSlot, type WrapArea } from "./fields.js";
 import { layoutForm, type Measure, type Placement } from "./layout.js";
 import { createMeasure } from "./render.js";
 
@@ -21,6 +21,19 @@ function expectInside(p: Placement, slot: { x: number; width: number }) {
   const width = measure(p.text, p.font, p.size) * p.scale;
   expect(p.x).toBeGreaterThanOrEqual(slot.x - 0.01);
   expect(p.x + width).toBeLessThanOrEqual(slot.x + slot.width + 0.01);
+}
+
+/** Each wrapped line starts where the area says, ends inside it, and sits on its row. */
+function expectWrapped(lines: Placement[], area: WrapArea) {
+  expect(lines.length).toBeGreaterThan(0);
+  expect(lines.length).toBeLessThanOrEqual(area.maxLines(lines[0]!.size));
+  lines.forEach((line, i) => {
+    expectInside(line, { x: area.xFor(i), width: area.widthFor(i) });
+    expect(line.size).toBe(lines[0]!.size);
+    expect(line.size).toBeGreaterThanOrEqual(area.minSize);
+    expect(line.size).toBeLessThanOrEqual(area.maxSize);
+    expect(line.y).toBe(area.baselineFor(i, line.size));
+  });
 }
 
 function expectWithinLimits(p: Placement, slot: LineSlot) {
@@ -68,22 +81,50 @@ describe("layoutForm: names", () => {
 });
 
 describe("layoutForm: corresponding address", () => {
-  it("prints the new name, address, pincode and form mobile; leaves Tel. No blank", () => {
+  const block = (placements: Placement[]) => at(placements, "address.block");
+  const joined = (placements: Placement[]) => block(placements).map((l) => l.text).join(" ");
+
+  it("prints the new name on its own line after New Name", () => {
     const { placements } = layoutForm(makeDetails(), measure);
-    expect(one(placements, "address.newName").text).toBe("RAVI KUMAR VERMA");
-    expect(one(placements, "address.address").text).toBe("FLAT 12, SAI KRUPA CHS, SECTOR 8, AIROLI, NAVI MUMBAI");
-    expect(one(placements, "address.pincode").text).toBe("400708");
-    expect(one(placements, "address.mobile").text).toBe("9876543210");
-    expect(placements.some((p) => p.field.startsWith("address.tel"))).toBe(false);
-    for (const [field, slot] of Object.entries(ADDRESS_SLOTS)) expectWithinLimits(one(placements, `address.${field}`), slot);
+    const p = one(placements, "address.newName");
+    expect(p.text).toBe("RAVI KUMAR VERMA");
+    expectWithinLimits(p, NEW_NAME_SLOT);
   });
 
-  it("fits a full 100-character address on its one line", () => {
+  it("writes address, pincode and mobile as one block, starting on the Address row", () => {
+    const { placements, errors } = layoutForm(makeDetails(), measure);
+    expect(errors).toEqual({});
+    expect(joined(placements)).toBe("FLAT 12, SAI KRUPA CHS, SECTOR 8, AIROLI, NAVI MUMBAI, PINCODE: 400708, MOBILE NO: 9876543210");
+    expectWrapped(block(placements), ADDRESS_BLOCK);
+    expect(block(placements)[0]!.size).toBe(ADDRESS_BLOCK.maxSize);
+  });
+
+  it("lets a 100-character address run onto the next rows at full size, keeping pincode and mobile whole", () => {
     const address = "FLAT NO 1204, B WING, SAI KRUPA CO OP HSG SOCIETY, PLOT 23, SECTOR 8, AIROLI, NAVI MUMBAI THANE WEST";
     expect(address).toHaveLength(100);
     const { placements, errors } = layoutForm(makeDetails({ address }), measure);
     expect(errors).toEqual({});
-    expectWithinLimits(one(placements, "address.address"), ADDRESS_SLOTS.address);
+    const lines = block(placements);
+    expect(lines.length).toBeGreaterThan(1);
+    expectWrapped(lines, ADDRESS_BLOCK);
+    expect(lines[0]!.size).toBe(ADDRESS_BLOCK.maxSize);
+    expect(lines.some((l) => l.text.includes("PINCODE: 400708"))).toBe(true);
+    expect(lines.some((l) => l.text.includes("MOBILE NO: 9876543210"))).toBe(true);
+  });
+
+  it("breaks a word longer than a whole row instead of refusing it", () => {
+    const address = "JOHN RESIDENCE, C" + "MUMBAISDNCSDJKNSDJKNCJSNJKNJSDKNCKSDNCJKSDNFKJSDSFJHSDJKHFJSDHJFHSDJKHFJKSDHJFHDJH";
+    const { placements, errors } = layoutForm(makeDetails({ address }), measure);
+    expect(errors).toEqual({});
+    expectWrapped(block(placements), ADDRESS_BLOCK);
+    const lines = block(placements);
+    expect(lines[0]!.text).toMatch(/^JOHN RESIDENCE, CM/); // the long word starts on the first row, filling it
+    expect(lines.map((l) => l.text).join("")).toContain("CMUMBAISDNCSDJKN");
+  });
+
+  it("leaves the block out when there is nothing to print", () => {
+    const { placements } = layoutForm(makeDetails({ address: "", pincode: "", formMobile: "" }), measure);
+    expect(block(placements)).toEqual([]);
   });
 });
 
@@ -91,29 +132,34 @@ describe("layoutForm: reason", () => {
   const words = "THE APPLICANT HAS CHANGED HER SURNAME AFTER MARRIAGE AND WISHES TO USE THE NEW NAME FOR ALL PURPOSES ";
   const reason500 = words.repeat(6).slice(0, 500).trim();
 
-  it("puts a short reason on the label's line", () => {
+  it("writes a short reason on the dotted line, from where the dots start", () => {
     const { placements } = layoutForm(makeDetails({ reason: "MARRIAGE" }), measure);
     const lines = at(placements, "reason");
     expect(lines).toHaveLength(1);
-    expect(lines[0]!.x).toBe(REASON_AREA.firstLine.x);
-    expect(lines[0]!.y).toBe(REASON_AREA.toPdfY(REASON_AREA.firstBaselineFromTop));
+    expect(lines[0]!.x).toBe(194);
+    expectWrapped(lines, REASON_AREA);
   });
 
-  it("wraps a 500-character reason within the area, above the signature space", () => {
+  it("wraps a long reason within the area, above the signature space", () => {
     const { placements, errors } = layoutForm(makeDetails({ reason: reason500 }), measure);
     expect(errors).toEqual({});
     const lines = at(placements, "reason");
     expect(lines.length).toBeGreaterThan(1);
     expect(lines.map((l) => l.text).join(" ")).toBe(reason500.replace(/\s+/g, " "));
-    lines.forEach((line, i) => {
-      expectInside(line, i === 0 ? REASON_AREA.firstLine : REASON_AREA.otherLines);
-      expect(line.y).toBeGreaterThanOrEqual(REASON_AREA.toPdfY(REASON_AREA.lastBaselineFromTop) - 0.01);
-      expect(line.size).toBeGreaterThanOrEqual(REASON_AREA.minSize);
-    });
+    expectWrapped(lines, REASON_AREA);
   });
 
   it("errors when a reason can't fit at the minimum size", () => {
     const { errors } = layoutForm(makeDetails({ reason: words.repeat(20) }), measure);
     expect(errors.reason).toBe("Too long to fit the form's reason area.");
+  });
+});
+
+describe("layoutForm: the scan's slight turn", () => {
+  it("raises each baseline a little further right, following the printed rows", () => {
+    const { placements } = layoutForm(makeDetails(), measure);
+    const first = one(placements, "newName.first");
+    const last = one(placements, "newName.last");
+    expect(last.y - first.y).toBeCloseTo(0.004 * (last.x - first.x), 5);
   });
 });

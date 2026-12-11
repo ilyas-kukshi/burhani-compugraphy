@@ -20,5 +20,5 @@ export function countByStage(applicants: ApplicantSummary[]): StageCounts {
 /** The tab the dashboard opens on: Needs fix if anything is blocked, else the first stage with applicants. */
 export function openingStage(counts: StageCounts): Stage {
   if (counts.needs_fix > 0) return "needs_fix";
-  return PIPELINE_STAGES.find((stage) => counts[stage] > 0) ?? "details_entered";
+  return PIPELINE_STAGES.find((stage) => counts[stage] > 0) ?? "preparing";
 }

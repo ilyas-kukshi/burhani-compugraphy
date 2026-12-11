@@ -32,15 +32,14 @@ const tabs = () => within(screen.getByRole("tablist", { name: "Stage" }));
 const openTab = (user: ReturnType<typeof userEvent.setup>, name: string) => user.click(tabs().getByRole("tab", { name }));
 const rows = () => within(screen.getByRole("table", { name: "Applicants" })).getAllByRole("row").slice(1);
 
-// AC 9: Needs fix first then the five stages as "name (count)", no All tab; Needs fix selected on open.
+// AC 9: Needs fix first then the four stages as "name (count)", no All tab; Needs fix selected on open.
 describe("stage tabs", () => {
   it("shows Needs fix first, then every stage, as name (count), with no All tab", async () => {
     setup();
     await loaded();
     expect(tabs().getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Needs fix (6)",
-      "Details entered (4)",
-      "Awaiting documents (3)",
+      "Preparing (7)",
       "Ready to submit (2)",
       "Submitted (6)",
       "Paid (7)",
@@ -69,8 +68,8 @@ describe("stage tabs", () => {
     await loaded();
     tabs().getByRole("tab", { name: "Needs fix (6)" }).focus();
     await user.keyboard("{ArrowRight}");
-    expect(tabs().getByRole("tab", { name: "Details entered (4)" })).toHaveFocus();
-    expect(rows()).toHaveLength(4);
+    expect(tabs().getByRole("tab", { name: "Preparing (7)" })).toHaveFocus();
+    expect(rows()).toHaveLength(7);
   });
 });
 
@@ -101,8 +100,10 @@ describe("website vs desktop", () => {
     await openTab(user, "Ready to submit (2)");
     expect(screen.queryByRole("checkbox", { name: /for submission/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pay" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Link folder" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Portal session" })).not.toBeInTheDocument();
+    await openTab(user, "Preparing (7)");
+    expect(screen.queryByRole("button", { name: "Link folder" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("Link folder in the desktop app").length).toBeGreaterThan(0);
     await openTab(user, "Submitted (6)");
     expect(screen.queryByRole("button", { name: "Pay" })).not.toBeInTheDocument();
   });
@@ -191,6 +192,54 @@ describe("submit to portal", () => {
     expect(dialog.getByRole("button", { name: "Submit 1 to portal" })).toBeDisabled();
     await user.click(dialog.getByRole("button", { name: "Log in" }));
     expect(props.desktop!.onLogin).toHaveBeenCalled();
+  });
+});
+
+// Spec 0001 rev. 4, AC 15: Preparing rows show the checklist with a status and action per item.
+describe("preparing checklist", () => {
+  const checklistOf = (name: RegExp) => within(within(screen.getByRole("row", { name })).getByRole("list", { name: "Preparing checklist" }));
+
+  it("shows details, form and documents for a form generated here", async () => {
+    const { user, onAction } = setup(desktop());
+    await loaded();
+    await openTab(user, "Preparing (7)");
+    const list = checklistOf(/PRIYANKA MAHESH KULKARNI/);
+    expect(list.getAllByRole("listitem").map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual([
+      "Details: Complete",
+      "Application form: Not generated Generate form",
+      "Documents: No folder linked Link folder",
+    ]);
+    await user.click(list.getByRole("button", { name: "Generate form" }));
+    expect(onAction).toHaveBeenCalledWith("generate_form", expect.objectContaining({ id: "ap-01" }));
+  });
+
+  it("leaves out the form item for handwritten forms, and offers Edit details when details are missing", async () => {
+    const { user, onAction } = setup(desktop());
+    await loaded();
+    await openTab(user, "Preparing (7)");
+    const list = checklistOf(/MOHD IQBAL ANSARI/);
+    expect(list.queryByText(/Application form/)).not.toBeInTheDocument();
+    expect(list.getByText("2 missing")).toBeInTheDocument();
+    await user.click(list.getByRole("button", { name: "Edit details" }));
+    expect(onAction).toHaveBeenCalledWith("edit_details", expect.objectContaining({ id: "ap-02" }));
+  });
+
+  it("shows document progress once a folder is linked", async () => {
+    const { user } = setup(desktop());
+    await loaded();
+    await openTab(user, "Preparing (7)");
+    const list = checklistOf(/JOSEPH ANTHONY D SOUZA/);
+    expect(list.getByText("3 of 5 checked")).toBeInTheDocument();
+    expect(list.getByRole("button", { name: "See what's missing" })).toBeInTheDocument();
+  });
+
+  it("on the website, keeps form generation but sends folder linking to the desktop app", async () => {
+    const { user } = setup();
+    await loaded();
+    await openTab(user, "Preparing (7)");
+    const list = checklistOf(/PRIYANKA MAHESH KULKARNI/);
+    expect(list.getByRole("button", { name: "Generate form" })).toBeInTheDocument();
+    expect(list.getByText("Link folder in the desktop app")).toBeInTheDocument();
   });
 });
 

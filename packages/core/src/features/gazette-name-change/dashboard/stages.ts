@@ -1,8 +1,9 @@
-import type { ApplicantSummary, FixAction, PipelineStage, Stage } from "@bc/contracts";
+import type { ApplicantSummary, FixAction, PipelineStage, PreparingChecklist, Stage } from "@bc/contracts";
 
 export type NextActionKind =
   | "generate_form"
   | "link_folder"
+  | "check_documents"
   | "submit_to_portal"
   | "pay"
   | "view_receipt"
@@ -14,9 +15,7 @@ export interface NextAction {
   label: string;
 }
 
-const STAGE_ACTIONS: Record<PipelineStage, NextAction> = {
-  details_entered: { kind: "generate_form", label: "Generate form" },
-  awaiting_documents: { kind: "link_folder", label: "Link folder" },
+const STAGE_ACTIONS: Record<Exclude<PipelineStage, "preparing">, NextAction> = {
   ready_to_submit: { kind: "submit_to_portal", label: "Submit to portal" },
   submitted: { kind: "pay", label: "Pay" },
   paid: { kind: "view_receipt", label: "Receipt" },
@@ -33,13 +32,62 @@ const FIX_LABELS: Record<FixAction, string> = {
 
 /** Human-readable stage names, in the operator's vocabulary. */
 export const STAGE_LABELS: Record<Stage, string> = {
-  details_entered: "Details entered",
-  awaiting_documents: "Awaiting documents",
+  preparing: "Preparing",
   ready_to_submit: "Ready to submit",
   submitted: "Submitted",
   paid: "Paid",
   needs_fix: "Needs fix",
 };
+
+export interface ChecklistItem {
+  item: "details" | "form" | "documents";
+  label: string;
+  done: boolean;
+  status: string;
+  /** What to do about this item; absent when nothing is needed. */
+  action?: NextAction;
+}
+
+const EMPTY_CHECKLIST: PreparingChecklist = { detailsMissing: 0, documents: { linked: false, checked: 0, total: 0 } };
+
+/** The Preparing checklist: details, application form (only for forms generated here), documents. */
+export function checklistItems(applicant: ApplicantSummary): ChecklistItem[] {
+  if (applicant.stage !== "preparing") return [];
+  const c = applicant.checklist ?? EMPTY_CHECKLIST;
+  const items: ChecklistItem[] = [];
+
+  const detailsDone = c.detailsMissing === 0;
+  items.push({
+    item: "details",
+    label: "Details",
+    done: detailsDone,
+    status: detailsDone ? "Complete" : `${c.detailsMissing} missing`,
+    ...(detailsDone ? {} : { action: { kind: "edit_details", label: "Edit details" } as NextAction }),
+  });
+
+  if (c.formGenerated !== undefined) {
+    items.push({
+      item: "form",
+      label: "Application form",
+      done: c.formGenerated,
+      status: c.formGenerated ? "Generated" : "Not generated",
+      action: { kind: "generate_form", label: c.formGenerated ? "Generate again" : "Generate form" },
+    });
+  }
+
+  const { linked, checked, total } = c.documents;
+  const docsDone = linked && total > 0 && checked >= total;
+  items.push({
+    item: "documents",
+    label: "Documents",
+    done: docsDone,
+    status: linked ? `${checked} of ${total} checked` : "No folder linked",
+    ...(docsDone
+      ? {}
+      : { action: (linked ? { kind: "check_documents", label: "See what's missing" } : { kind: "link_folder", label: "Link folder" }) as NextAction }),
+  });
+  return items;
+}
 
 /** The one thing the operator should do next for this applicant. */
 export function nextAction(applicant: ApplicantSummary): NextAction {
@@ -47,6 +95,11 @@ export function nextAction(applicant: ApplicantSummary): NextAction {
     // A needs_fix applicant without details falls back to a review.
     const action = applicant.needsFix?.action ?? "review";
     return { kind: action, label: FIX_LABELS[action] };
+  }
+  if (applicant.stage === "preparing") {
+    // The first unfinished checklist item; "Generate again" isn't a next step.
+    const pending = checklistItems(applicant).find((i) => !i.done && i.action);
+    return pending?.action ?? { kind: "check_documents", label: "See what's missing" };
   }
   return STAGE_ACTIONS[applicant.stage];
 }

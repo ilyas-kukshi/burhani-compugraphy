@@ -30,6 +30,16 @@ describe("MockApiClient sample data", () => {
     }
   });
 
+  it("gives every Preparing applicant a checklist that matches its source", async () => {
+    const preparing = (await new MockApiClient().listApplicants()).filter((a) => a.stage === "preparing");
+    expect(preparing.length).toBeGreaterThan(0);
+    for (const a of preparing) {
+      expect(a.checklist).toBeDefined();
+      // The form item exists only for forms generated here.
+      expect(a.checklist!.formGenerated !== undefined).toBe(a.source === "generated_form");
+    }
+  });
+
   it("lists batches newest first", async () => {
     const batches = await new MockApiClient().listBatches();
     const sorted = [...batches].sort((a, b) => b.createdAt.localeCompare(a.createdAt));

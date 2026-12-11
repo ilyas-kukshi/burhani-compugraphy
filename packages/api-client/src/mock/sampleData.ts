@@ -11,40 +11,39 @@ const B11 = "b-2026-12-11";
 const B04 = "b-2026-12-04";
 
 export const SAMPLE_APPLICANTS: ApplicantSummary[] = [
-  // Details entered
+  // Preparing
   {
-    id: "ap-01", source: "generated_form", stage: "details_entered", updatedAt: "2026-12-11T09:12:00.000Z",
+    id: "ap-01", source: "generated_form", stage: "preparing", checklist: { detailsMissing: 0, formGenerated: false, documents: { linked: false, checked: 0, total: 5 } }, updatedAt: "2026-12-11T09:12:00.000Z",
     oldName: { first: "PRIYANKA", middle: "MAHESH", last: "KULKARNI" },
     newName: { first: "PRIYANKA", middle: "ANIKET", last: "JOSHI" },
   },
   {
-    id: "ap-02", source: "handwritten_form", stage: "details_entered", updatedAt: "2026-12-11T08:40:00.000Z",
+    id: "ap-02", source: "handwritten_form", stage: "preparing", checklist: { detailsMissing: 2, documents: { linked: false, checked: 0, total: 5 } }, updatedAt: "2026-12-11T08:40:00.000Z",
     oldName: { first: "MOHD", middle: "IQBAL", last: "ANSARI" },
     newName: { first: "MOHAMMED IQBAL", middle: "ABDUL", last: "ANSARI" },
   },
   {
-    id: "ap-03", source: "generated_form", stage: "details_entered", updatedAt: "2026-12-10T15:05:00.000Z",
+    id: "ap-03", source: "generated_form", stage: "preparing", checklist: { detailsMissing: 0, formGenerated: true, documents: { linked: false, checked: 0, total: 5 } }, updatedAt: "2026-12-10T15:05:00.000Z",
     oldName: { first: "SUNITA", last: "GAIKWAD" },
     newName: { first: "SUNITA", middle: "RAJESH", last: "PAWAR" },
   },
   {
-    id: "ap-04", source: "agent_typed_form", stage: "details_entered", updatedAt: "2026-12-10T12:30:00.000Z",
+    id: "ap-04", source: "agent_typed_form", stage: "preparing", checklist: { detailsMissing: 0, documents: { linked: true, checked: 3, total: 5 } }, updatedAt: "2026-12-10T12:30:00.000Z",
     oldName: { first: "JOSEPH", middle: "ANTHONY", last: "D SOUZA" },
     newName: { first: "JOSEPH", middle: "ANTHONY", last: "DE SOUZA" },
   },
-  // Awaiting documents
   {
-    id: "ap-05", source: "generated_form", stage: "awaiting_documents", updatedAt: "2026-12-11T07:55:00.000Z",
+    id: "ap-05", source: "generated_form", stage: "preparing", checklist: { detailsMissing: 0, formGenerated: true, documents: { linked: true, checked: 4, total: 5 } }, updatedAt: "2026-12-11T07:55:00.000Z",
     oldName: { first: "AARTI", middle: "VINOD", last: "SHINDE" },
     newName: { first: "AARTI", middle: "SAGAR", last: "MORE" },
   },
   {
-    id: "ap-06", source: "handwritten_form", stage: "awaiting_documents", updatedAt: "2026-12-09T11:20:00.000Z",
+    id: "ap-06", source: "handwritten_form", stage: "preparing", checklist: { detailsMissing: 0, documents: { linked: true, checked: 2, total: 5 } }, updatedAt: "2026-12-09T11:20:00.000Z",
     oldName: { first: "GANESH", last: "BHOIR" },
     newName: { first: "GANESH", middle: "DATTATRAY", last: "BHOIR" },
   },
   {
-    id: "ap-07", source: "agent_typed_form", stage: "awaiting_documents", updatedAt: "2026-12-08T16:45:00.000Z",
+    id: "ap-07", source: "agent_typed_form", stage: "preparing", checklist: { detailsMissing: 1, documents: { linked: false, checked: 0, total: 5 } }, updatedAt: "2026-12-08T16:45:00.000Z",
     oldName: { first: "FATIMA", middle: "BANO", last: "SHAIKH" },
     newName: { first: "FATIMA", middle: "IMRAN", last: "QURESHI" },
   },
@@ -118,19 +117,19 @@ export const SAMPLE_APPLICANTS: ApplicantSummary[] = [
   // Needs fix: one per fix action
   {
     id: "ap-20", source: "handwritten_form", stage: "needs_fix", updatedAt: "2026-12-10T10:10:00.000Z",
-    needsFix: { reason: "Signature missing on the application form scan (new-name signature).", action: "replace_scan", fromStage: "awaiting_documents" },
+    needsFix: { reason: "Signature missing on the application form scan (new-name signature).", action: "replace_scan", fromStage: "preparing" },
     oldName: { first: "MANGESH", middle: "SHANKAR", last: "TAWDE" },
     newName: { first: "MANGESH", middle: "SHANKAR", last: "TAVDE" },
   },
   {
     id: "ap-21", source: "generated_form", stage: "needs_fix", updatedAt: "2026-12-09T14:25:00.000Z",
-    needsFix: { reason: "Address is 112 characters; the portal allows 100.", action: "edit_details", fromStage: "awaiting_documents" },
+    needsFix: { reason: "Address is 112 characters; the portal allows 100.", action: "edit_details", fromStage: "preparing" },
     oldName: { first: "HARSHADA", middle: "MILIND", last: "KORGAONKAR" },
     newName: { first: "HARSHADA", middle: "TUSHAR", last: "MHATRE" },
   },
   {
     id: "ap-22", source: "agent_typed_form", stage: "needs_fix", updatedAt: "2026-12-11T09:30:00.000Z",
-    needsFix: { reason: "Village unclear for pincode 400708: Airoli or Koparkhairne.", action: "choose_village", fromStage: "awaiting_documents" },
+    needsFix: { reason: "Village unclear for pincode 400708: Airoli or Koparkhairne.", action: "choose_village", fromStage: "preparing" },
     oldName: { first: "IMRAN", last: "SAYYED" },
     newName: { first: "IMRAN", middle: "ASLAM", last: "SAYYED" },
   },
@@ -142,7 +141,7 @@ export const SAMPLE_APPLICANTS: ApplicantSummary[] = [
   },
   {
     id: "ap-24", source: "handwritten_form", stage: "needs_fix", updatedAt: "2026-12-08T13:00:00.000Z",
-    needsFix: { reason: "Folder not found: it may have been moved or renamed.", action: "relink_folder", fromStage: "awaiting_documents" },
+    needsFix: { reason: "Folder not found: it may have been moved or renamed.", action: "relink_folder", fromStage: "preparing" },
     oldName: { first: "NARAYAN", middle: "GOPAL", last: "KAMAT" },
     newName: { first: "NARAYAN", middle: "GOPAL", last: "KAMATH" },
   },

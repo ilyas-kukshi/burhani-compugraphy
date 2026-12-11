@@ -1,16 +1,11 @@
 /**
  * Applicant data for the Gazette change-of-name feature, as exchanged between
- * the backend and its clients. See docs/specs/0001-dashboard.md.
+ * the backend and its clients. See docs/specs/0001-dashboard.md and 0002-new-applicant.md.
  */
+import type { Location } from "./locations.js";
 
-/** The five pipeline stages, in order. */
-export const PIPELINE_STAGES = [
-  "details_entered",
-  "awaiting_documents",
-  "ready_to_submit",
-  "submitted",
-  "paid",
-] as const;
+/** The four pipeline stages, in order. */
+export const PIPELINE_STAGES = ["preparing", "ready_to_submit", "submitted", "paid"] as const;
 
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
@@ -23,7 +18,8 @@ export type Source = (typeof SOURCES)[number];
 
 /**
  * A name as written on the official form: Name | Father's/Husband's name | Surname.
- * Any part may contain more than one word (e.g. surname "DE SOUZA").
+ * Letters and spaces only; any part may contain more than one word (e.g. surname "DE SOUZA").
+ * While details are incomplete, `first` may be an empty string.
  */
 export interface PersonName {
   first: string;
@@ -51,6 +47,21 @@ export interface NeedsFix {
   fromStage: PipelineStage;
 }
 
+/** Progress of an applicant in "preparing" (spec 0001 rev. 4). */
+export interface PreparingChecklist {
+  /** Required details still missing; 0 = details complete. */
+  detailsMissing: number;
+  /** Only for applicants whose form is generated here; undefined for handwritten / agent forms. */
+  formGenerated?: boolean;
+  documents: {
+    /** A local documents folder has been linked (desktop). */
+    linked: boolean;
+    /** Documents that passed their checks, out of those required. */
+    checked: number;
+    total: number;
+  };
+}
+
 export interface ApplicantSummary {
   id: string;
   oldName: PersonName;
@@ -59,12 +70,46 @@ export interface ApplicantSummary {
   stage: Stage;
   /** Present exactly when stage is "needs_fix". */
   needsFix?: NeedsFix;
+  /** Present for applicants in "preparing". */
+  checklist?: PreparingChecklist;
   /** Portal application ID, once submitted. Digits only, no spaces. */
   applicationId?: string;
-  /** Set once the applicant has been run through the automation. */
+  /** Set once the applicant has been submitted to the portal. */
   batchId?: string;
   /** ISO 8601 timestamp. */
   updatedAt: string;
+}
+
+/** Everything entered on the New applicant page (spec 0002). Values are stored normalised (block letters). */
+export interface ApplicantDetails {
+  source: Source;
+  oldName: PersonName;
+  newName: PersonName;
+  reason: string;
+  address: string;
+  pincode: string;
+  /** Printed on the form only; on the portal the account's locked mobile is always used. */
+  formMobile: string;
+  /** Recorded only: changes nothing on the portal; used by document rules (spec 0004). */
+  minor: boolean;
+  /** Optional here; required before submitting (spec 0005). */
+  location: Location;
+}
+
+/** Full applicant record. */
+export interface Applicant extends ApplicantSummary {
+  details: ApplicantDetails;
+  /**
+   * Fingerprint of the printed fields when the form was last generated, to tell whether
+   * a later edit means the printed form no longer matches. Undefined if never generated.
+   */
+  formFingerprint?: string;
+}
+
+/** Account-level settings used by this feature. */
+export interface GazetteSettings {
+  /** Default mobile number printed on generated forms. */
+  formMobile: string;
 }
 
 /** A group of applicants submitted to the portal together. */

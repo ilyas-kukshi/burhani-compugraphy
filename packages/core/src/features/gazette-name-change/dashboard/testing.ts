@@ -10,7 +10,8 @@ export function makeApplicant(overrides: Partial<ApplicantSummary> = {}): Applic
     oldName: { first: "RAVI", middle: "KUMAR", last: "SHARMA" },
     newName: { first: "RAVI", middle: "KUMAR", last: "VERMA" },
     source: "generated_form",
-    stage: "details_entered",
+    stage: "preparing",
+    checklist: { detailsMissing: 0, formGenerated: false, documents: { linked: false, checked: 0, total: 5 } },
     updatedAt: "2026-12-11T10:00:00.000Z",
     ...overrides,
   };

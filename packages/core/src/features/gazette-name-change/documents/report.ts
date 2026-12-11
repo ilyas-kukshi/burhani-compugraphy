@@ -4,6 +4,7 @@ import {
   WARNING_RULES,
   type ConfirmWarningRequest,
   type DocumentReport,
+  type FolderView,
   type MarkSignatureRequest,
   type SlotGroup,
   type SlotId,
@@ -61,3 +62,19 @@ export function signatureMarkProblem(value: unknown): string | undefined {
 }
 
 export const isSignatureMark = (value: unknown): value is MarkSignatureRequest => signatureMarkProblem(value) === undefined;
+
+/** The report for the server from what the desktop app found (slot ids, counts, signature results). */
+export function reportFromView(view: FolderView): DocumentReport {
+  if (!view.found) return { folderFound: false, slots: [], fileProblems: 0 };
+  return {
+    folderFound: true,
+    slots: view.slots
+      .filter((s) => s.prepared)
+      .map((s) => s.slot)
+      .sort(),
+    fileProblems: view.problems.length + view.slots.filter((s) => s.problem).length,
+    ...(view.signatures
+      ? { signatures: { scan: view.signatures.scan, boxes: Object.fromEntries(Object.entries(view.signatures.boxes).map(([b, r]) => [b, r!.result])) } }
+      : {}),
+  };
+}

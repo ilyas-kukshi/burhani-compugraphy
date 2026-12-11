@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ApplicantDetails, DocumentReport, FolderSlot, FolderView, SignatureBox, SlotId } from "@bc/contracts";
-import { readFileNames, slotLabel } from "@bc/core";
+import { readFileNames, reportFromView, slotLabel } from "@bc/core";
 import { prepareDocument, preparePhoto, type Prepared } from "./prepare.js";
 import { checkScan } from "./signatures.js";
 
@@ -39,10 +39,8 @@ async function exists(path: string) {
 export async function readApplicantFolder({ applicantId, folder, details, preparedRoot, now = () => new Date().toISOString() }: ReadOptions): Promise<ReadResult> {
   const readAt = now();
   if (!(await exists(folder))) {
-    return {
-      view: { applicantId, folder, found: false, slots: [], problems: [], readAt },
-      report: { folderFound: false, slots: [], fileProblems: 0 },
-    };
+    const view: FolderView = { applicantId, folder, found: false, slots: [], problems: [], readAt };
+    return { view, report: reportFromView(view) };
   }
 
   const entries = await readdir(folder, { withFileTypes: true });
@@ -53,7 +51,6 @@ export async function readApplicantFolder({ applicantId, folder, details, prepar
   await mkdir(preparedDir, { recursive: true });
 
   const slots: FolderSlot[] = [];
-  const reportSlots: SlotId[] = [];
   let signatures: FolderView["signatures"];
 
   for (const [slot, files] of Object.entries(byName) as Array<[SlotId, string[]]>) {
@@ -80,7 +77,6 @@ export async function readApplicantFolder({ applicantId, folder, details, prepar
     }
     await writeFile(join(preparedDir, `${slot.replace(":", "-")}.${prepared.type}`), prepared.bytes);
     slots.push({ slot, files, prepared: { type: prepared.type, bytes: prepared.bytes.length, pages: prepared.pages, ...(prepared.note ? { note: prepared.note } : {}) } });
-    reportSlots.push(slot);
 
     if (slot === "application_form") {
       const boxes: SignatureBox[] = details.minor ? ["old_name", "new_name", "guardian"] : ["old_name", "new_name"];
@@ -96,15 +92,6 @@ export async function readApplicantFolder({ applicantId, folder, details, prepar
     }
   }
 
-  const fileProblems = problems.length + slots.filter((s) => s.problem).length;
-  const report: DocumentReport = {
-    folderFound: true,
-    slots: reportSlots.sort(),
-    fileProblems,
-    ...(signatures ? { signatures: { scan: signatures.scan, boxes: Object.fromEntries(Object.entries(signatures.boxes).map(([b, r]) => [b, r!.result])) } } : {}),
-  };
-  return {
-    view: { applicantId, folder, found: true, slots: slots.sort((a, b) => a.slot.localeCompare(b.slot)), problems, ...(signatures ? { signatures } : {}), readAt },
-    report,
-  };
+  const view: FolderView = { applicantId, folder, found: true, slots: slots.sort((a, b) => a.slot.localeCompare(b.slot)), problems, ...(signatures ? { signatures } : {}), readAt };
+  return { view, report: reportFromView(view) };
 }

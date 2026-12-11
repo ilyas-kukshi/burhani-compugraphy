@@ -12,3 +12,5 @@ export { SessionProvider, type SessionProviderProps } from "./access/SessionProv
 export { useSession, useCan, type SessionValue } from "./access/SessionContext";
 export { SignInPage } from "./access/SignInPage";
 export { PeoplePage, type PeoplePageProps } from "./people/PeoplePage";
+export { DocumentsPage, type DocumentsPageProps } from "./features/gazette-name-change/documents/DocumentsPage";
+export { LinkedHereContext, type DesktopDocuments } from "./features/gazette-name-change/documents/adapter";

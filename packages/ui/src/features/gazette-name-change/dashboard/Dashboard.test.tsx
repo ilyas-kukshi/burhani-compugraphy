@@ -243,6 +243,22 @@ describe("preparing checklist", () => {
   });
 });
 
+// Spec 0002 AC 13: returning from the applicant page opens the applicant's tab with the confirmation.
+describe("returning from the applicant page", () => {
+  it("opens the tab the saved applicant is in and shows the message", async () => {
+    setup({ returnedFrom: { applicantId: "ap-02", message: "Saved MOHAMMED IQBAL ABDUL ANSARI. 2 details still missing." } });
+    await loaded();
+    expect(tabs().getByRole("tab", { name: "Preparing (7)" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("status")).toHaveTextContent("Saved MOHAMMED IQBAL ABDUL ANSARI. 2 details still missing.");
+  });
+
+  it("opens as usual if the applicant isn't found", async () => {
+    setup({ returnedFrom: { applicantId: "gone", message: "Saved." } });
+    await loaded();
+    expect(tabs().getByRole("tab", { name: "Needs fix (6)" })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
 // AC 12: empty, connecting and unreachable states render the specified copy.
 describe("states", () => {
   it("shows Connecting… while the server responds", async () => {

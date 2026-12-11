@@ -1,0 +1,365 @@
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { ApiValidationError, type ApiClient } from "@bc/api-client";
+import { SOURCES, type Applicant, type ApplicantDetails, type ApplicantSummary, type PersonName, type Source } from "@bc/contracts";
+import {
+  ADDRESS_MAX,
+  REASON_MAX,
+  findDuplicate,
+  formFingerprint,
+  formNoLongerMatches,
+  fullName,
+  isValid,
+  STAGE_LABELS,
+  validateDetails,
+  type DetailField,
+} from "@bc/core";
+import { Button } from "../../../components/Button";
+import { LocationPicker, type LocationSource } from "./LocationPicker";
+import { FormReady } from "./FormReady";
+import styles from "./ApplicantPage.module.css";
+
+export interface ApplicantPageProps {
+  api: ApiClient;
+  /** Edit this applicant; omit for a new one. */
+  applicantId?: string;
+  locations: LocationSource;
+  /** The official template PDF (NameChangeAppFormEng.pdf). */
+  loadTemplate: () => Promise<Uint8Array>;
+  /** Asks before discarding typed changes. Defaults to the browser's confirm dialog. */
+  confirmDiscard?: () => boolean;
+  /** Saved (and, if asked, form generated): return to the dashboard with this message. */
+  onDone: (applicant: Applicant, message: string) => void;
+  onCancel: () => void;
+}
+
+const SOURCE_LABELS: Record<Source, string> = {
+  generated_form: "Generate it here",
+  handwritten_form: "Handwritten form",
+  agent_typed_form: "Agent typed form",
+};
+
+const NAME_PARTS: Array<{ part: keyof PersonName; label: string }> = [
+  { part: "first", label: "Name" },
+  { part: "middle", label: "Father's or husband's name" },
+  { part: "last", label: "Surname" },
+];
+
+const blank = (formMobile: string): ApplicantDetails => ({
+  source: "generated_form",
+  oldName: { first: "", middle: "", last: "" },
+  newName: { first: "", middle: "", last: "" },
+  reason: "",
+  address: "",
+  pincode: "",
+  formMobile,
+  minor: false,
+  location: {},
+});
+
+type Loaded = { details: ApplicantDetails; applicant?: Applicant; existing: ApplicantSummary[] };
+type Ready = { applicant: Applicant; bytes: Uint8Array; fileName: string };
+
+const nameOf = (a: Applicant) => fullName(a.newName) || fullName(a.oldName) || "the applicant";
+
+export function ApplicantPage({ api, applicantId, locations, loadTemplate, confirmDiscard = () => window.confirm("Discard your changes?"), onDone, onCancel }: ApplicantPageProps) {
+  const [loaded, setLoaded] = useState<Loaded | "loading" | "error">("loading");
+  const [details, setDetails] = useState<ApplicantDetails>(blank(""));
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | undefined>();
+  const [fieldOverrides, setFieldOverrides] = useState<Partial<Record<DetailField, string>>>({});
+  const [savedId, setSavedId] = useState<string | undefined>(applicantId);
+  const [ready, setReady] = useState<Ready | undefined>();
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const existing = await api.listApplicants();
+        if (applicantId) {
+          const applicant = await api.getApplicant(applicantId);
+          const d = { ...applicant.details, oldName: { middle: "", ...applicant.details.oldName }, newName: { middle: "", ...applicant.details.newName } };
+          if (live) {
+            setLoaded({ details: d, applicant, existing });
+            setDetails(d);
+          }
+        } else {
+          const settings = await api.getSettings();
+          const d = blank(settings.formMobile);
+          if (live) {
+            setLoaded({ details: d, existing });
+            setDetails(d);
+          }
+        }
+      } catch {
+        if (live) setLoaded("error");
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [api, applicantId]);
+
+  const check = useMemo(() => validateDetails(details), [details]);
+  const errorFor = (field: DetailField) => fieldOverrides[field] ?? (touched.has(field) || submitted ? check.errors[field] : undefined);
+
+  const update = (change: Partial<ApplicantDetails>, fields: DetailField[] = []) => {
+    setDetails((d) => ({ ...d, ...change }));
+    if (fields.length) {
+      setFieldOverrides((o) => {
+        const next = { ...o };
+        for (const f of fields) delete next[f];
+        return next;
+      });
+    }
+  };
+  const touch = (field: string) => setTouched((t) => new Set(t).add(field));
+
+  if (loaded === "loading") return <main className={styles.page}><p className={styles.muted}>Loading…</p></main>;
+  if (loaded === "error") {
+    return (
+      <main className={styles.page}>
+        <p role="alert">Can't reach the server. Check the connection and try again.</p>
+        <Button onClick={onCancel}>Back to dashboard</Button>
+      </main>
+    );
+  }
+
+  const editing = Boolean(loaded.applicant);
+  const dirty = JSON.stringify(details) !== JSON.stringify(loaded.details);
+  const duplicate = findDuplicate(details, loaded.existing, savedId);
+  const formStale = loaded.applicant && details.source === "generated_form" && formNoLongerMatches(loaded.applicant, details);
+
+  const cancel = () => {
+    if (!dirty || confirmDiscard()) onCancel();
+  };
+
+  const save = async (generate: boolean) => {
+    setSubmitted(true);
+    setProblem(undefined);
+    if (!isValid(check)) return;
+    setSaving(true);
+    try {
+      const applicant = savedId ? await api.updateApplicant(savedId, details) : await api.createApplicant(details);
+      setSavedId(applicant.id);
+      if (!generate) {
+        const missing = validateDetails(applicant.details).missing.length;
+        onDone(applicant, `Saved ${nameOf(applicant)}.${missing ? ` ${missing} ${missing === 1 ? "detail" : "details"} still missing.` : ""}`);
+        return;
+      }
+      // Loaded on demand: the PDF library is only needed when a form is generated.
+      const { renderForm } = await import("@bc/core/form");
+      const result = await renderForm(await loadTemplate(), applicant.details);
+      if (!result.ok) {
+        setFieldOverrides(result.errors);
+        setProblem("Saved, but the form can't be generated yet. Shorten the highlighted field.");
+        return;
+      }
+      const marked = await api.markFormGenerated(applicant.id, formFingerprint(applicant.details));
+      setReady({ applicant: marked, bytes: result.bytes, fileName: result.fileName });
+    } catch (e) {
+      if (e instanceof ApiValidationError) setFieldOverrides(e.errors as Partial<Record<DetailField, string>>);
+      setProblem("Couldn't save. Check the connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (ready) {
+    return (
+      <main className={styles.page}>
+        <FormReady
+          title={`Form ready for ${nameOf(ready.applicant)}`}
+          bytes={ready.bytes}
+          fileName={ready.fileName}
+          onBack={() => onDone(ready.applicant, `Form generated for ${nameOf(ready.applicant)}.`)}
+        />
+      </main>
+    );
+  }
+
+  const nameRow = (who: "oldName" | "newName", title: string) => (
+    <fieldset className={styles.nameRow}>
+      <legend className={styles.rowLabel}>{title}</legend>
+      {NAME_PARTS.map(({ part, label }) => {
+        const field = `${who}.${part}` as DetailField;
+        return (
+          <TextField
+            key={part}
+            label={label}
+            accessibleLabel={`${title}: ${label}`}
+            value={details[who][part] ?? ""}
+            error={errorFor(field)}
+            onChange={(v) => update({ [who]: { ...details[who], [part]: v.toUpperCase() } }, [field])}
+            onBlur={() => touch(field)}
+          />
+        );
+      })}
+    </fieldset>
+  );
+
+  return (
+    <main className={styles.page}>
+      <div className={styles.head}>
+        <Button variant="quiet" onClick={cancel} className={styles.back}>
+          ← Dashboard
+        </Button>
+        <h1 className={styles.title}>{editing ? "Edit applicant" : "New applicant"}</h1>
+        {loaded.applicant && <p className={styles.muted}>Stage: {STAGE_LABELS[loaded.applicant.stage]}</p>}
+      </div>
+
+      <form
+        className={styles.form}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(false);
+        }}
+      >
+        <fieldset className={styles.sources}>
+          <legend className={styles.rowLabel}>Where the form came from</legend>
+          {SOURCES.map((source) => (
+            <label key={source} className={styles.choice}>
+              <input type="radio" name="source" checked={details.source === source} onChange={() => update({ source })} />
+              {SOURCE_LABELS[source]}
+            </label>
+          ))}
+        </fieldset>
+
+        <section className={styles.group} aria-label="Names">
+          {nameRow("oldName", "Old name")}
+          {nameRow("newName", "New name")}
+          {duplicate && (
+            <p className={styles.warning} role="status">
+              An applicant with the same old and new name already exists ({fullName(duplicate.newName)}, {STAGE_LABELS[duplicate.stage]}). Save anyway if this is a
+              different person.
+            </p>
+          )}
+        </section>
+
+        <section className={styles.group} aria-label="Details">
+          <TextField
+            label="Reason for change of name"
+            multiline
+            value={details.reason}
+            counter={`${details.reason.length} / ${REASON_MAX}`}
+            error={errorFor("reason")}
+            onChange={(v) => update({ reason: v.toUpperCase() }, ["reason"])}
+            onBlur={() => touch("reason")}
+          />
+          <TextField
+            label="Address"
+            value={details.address}
+            counter={`${details.address.length} / ${ADDRESS_MAX}`}
+            error={errorFor("address")}
+            onChange={(v) => update({ address: v.toUpperCase() }, ["address"])}
+            onBlur={() => touch("address")}
+          />
+          <div className={styles.pair}>
+            <TextField label="Pincode" inputMode="numeric" value={details.pincode} error={errorFor("pincode")} onChange={(v) => update({ pincode: v }, ["pincode"])} onBlur={() => touch("pincode")} />
+            <TextField
+              label="Mobile number printed on the form"
+              inputMode="numeric"
+              value={details.formMobile}
+              hint="The portal always uses the account's own number."
+              error={errorFor("formMobile")}
+              onChange={(v) => update({ formMobile: v }, ["formMobile"])}
+              onBlur={() => touch("formMobile")}
+            />
+          </div>
+          <label className={styles.choice}>
+            <input type="checkbox" checked={details.minor} onChange={(e) => update({ minor: e.target.checked })} />
+            Applicant is a minor
+          </label>
+        </section>
+
+        <section className={styles.group} aria-labelledby="location-title">
+          <h2 id="location-title" className={styles.rowLabel}>
+            Location on the portal <span className={styles.muted}>(optional now, needed before submitting)</span>
+          </h2>
+          <LocationPicker source={locations} value={details.location} onChange={(location) => update({ location })} />
+        </section>
+
+        {formStale && <p className={styles.warning}>The printed form no longer matches. Generate it again and get it signed again.</p>}
+        {problem && (
+          <p className={styles.problem} role="alert">
+            {problem}
+          </p>
+        )}
+
+        <div className={styles.buttons}>
+          <Button variant="quiet" onClick={cancel}>
+            Cancel
+          </Button>
+          <Button type="submit" variant={details.source === "generated_form" ? "secondary" : "primary"} disabled={saving}>
+            {saving ? "Saving…" : "Save"}
+          </Button>
+          {details.source === "generated_form" && (
+            <Button variant="primary" disabled={saving} onClick={() => void save(true)}>
+              Save and generate form
+            </Button>
+          )}
+        </div>
+      </form>
+    </main>
+  );
+}
+
+interface TextFieldProps {
+  label: string;
+  /** Overrides the visible label for screen readers, e.g. "Old name: Surname". */
+  accessibleLabel?: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  error?: string | undefined;
+  hint?: ReactNode;
+  counter?: string;
+  multiline?: boolean;
+  inputMode?: "numeric" | "text";
+}
+
+function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hint, counter, multiline, inputMode }: TextFieldProps) {
+  const id = useId();
+  const describedBy = [error ? `${id}-error` : undefined, !error && hint ? `${id}-hint` : undefined].filter(Boolean).join(" ") || undefined;
+  const common = {
+    id,
+    value,
+    onBlur,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": describedBy,
+    ...(accessibleLabel ? { "aria-label": accessibleLabel } : {}),
+    className: styles.input,
+  };
+  return (
+    <div className={styles.field} data-invalid={error ? true : undefined}>
+      <div className={styles.labelRow}>
+        <label htmlFor={id} className={styles.label}>
+          {label}
+        </label>
+        {counter && (
+          <span className={styles.counter} aria-hidden="true">
+            {counter}
+          </span>
+        )}
+      </div>
+      {multiline ? (
+        <textarea {...common} rows={3} onChange={(e) => onChange(e.target.value)} />
+      ) : (
+        <input {...common} type="text" inputMode={inputMode} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+      )}
+      {error ? (
+        <p id={`${id}-error`} className={styles.error}>
+          {error}
+        </p>
+      ) : (
+        hint && (
+          <p id={`${id}-hint`} className={styles.hint}>
+            {hint}
+          </p>
+        )
+      )}
+    </div>
+  );
+}

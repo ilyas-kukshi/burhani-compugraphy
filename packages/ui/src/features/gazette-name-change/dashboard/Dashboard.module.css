@@ -38,3 +38,12 @@
     gap: var(--s5);
   }
 }
+
+.saved {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border-left: 3px solid var(--green);
+  background: #eaf4ef;
+  color: #1f5a40;
+  font-size: var(--text-sm);
+}

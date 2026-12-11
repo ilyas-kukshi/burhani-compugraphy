@@ -1,0 +1,230 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MockApiClient, type ApiClient } from "@bc/api-client";
+import { ApplicantPage, type ApplicantPageProps } from "./ApplicantPage";
+import { testLocations } from "./testing";
+
+// Tests run from the repo root.
+const template = new Uint8Array(readFileSync(resolve(process.cwd(), "packages/core/assets/forms/gazette-name-change/NameChangeAppFormEng.pdf")));
+
+beforeAll(() => {
+  // jsdom has no object URLs; the page uses them for the preview and the download link.
+  URL.createObjectURL = vi.fn(() => "blob:application-form");
+  URL.revokeObjectURL = vi.fn();
+});
+
+function setup(props: Partial<ApplicantPageProps> = {}) {
+  const user = userEvent.setup();
+  const api = props.api ?? new MockApiClient();
+  const onDone = vi.fn();
+  const onCancel = vi.fn();
+  const confirmDiscard = vi.fn(() => true);
+  render(
+    <ApplicantPage
+      api={api}
+      locations={testLocations}
+      loadTemplate={async () => template}
+      confirmDiscard={confirmDiscard}
+      onDone={onDone}
+      onCancel={onCancel}
+      {...props}
+    />,
+  );
+  return { user, api, onDone, onCancel, confirmDiscard };
+}
+
+const field = (name: string) => screen.getByRole("textbox", { name });
+const ready = () => screen.findByRole("heading", { name: /New applicant|Edit applicant/ });
+
+async function fillValid(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(field("Old name: Name"), "anita");
+  await user.type(field("Old name: Surname"), "desai");
+  await user.type(field("New name: Name"), "anita");
+  await user.type(field("New name: Father's or husband's name"), "suresh");
+  await user.type(field("New name: Surname"), "patil");
+  await user.type(field("Reason for change of name"), "marriage");
+  await user.type(field("Address"), "12 shanti nagar, thane");
+  await user.type(field("Pincode"), "400601");
+}
+
+// AC 9: fields, block letters, messages beside fields; save allowed with missing fields, blocked by invalid ones.
+describe("new applicant", () => {
+  it("converts typing to block letters", async () => {
+    const { user } = setup();
+    await ready();
+    await user.type(field("Old name: Name"), "anita");
+    expect(field("Old name: Name")).toHaveValue("ANITA");
+  });
+
+  it("pre-fills the mobile printed on the form from settings", async () => {
+    setup();
+    await ready();
+    await waitFor(() => expect(field("Mobile number printed on the form")).toHaveValue("9876543210"));
+  });
+
+  it("shows a message beside a field once you leave it", async () => {
+    const { user } = setup();
+    await ready();
+    await user.type(field("Old name: Name"), "r.k.");
+    await user.tab();
+    expect(field("Old name: Name")).toHaveAccessibleDescription("Use letters and spaces only.");
+    expect(field("Old name: Name")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("counts the address against the portal's 100 characters", async () => {
+    const { user } = setup();
+    await ready();
+    await user.type(field("Address"), "12 shanti nagar");
+    expect(screen.getByText("15 / 100")).toBeInTheDocument();
+  });
+
+  it("saves incomplete details and says what's still missing", async () => {
+    const { user, onDone } = setup();
+    await ready();
+    await user.type(field("Old name: Name"), "anita");
+    await user.type(field("New name: Name"), "anita s");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    const [applicant, message] = onDone.mock.calls[0]!;
+    expect(applicant.stage).toBe("preparing");
+    expect(message).toBe("Saved ANITA S. 3 details still missing.");
+  });
+
+  it("blocks saving while a value is invalid, showing every message", async () => {
+    const { user, onDone, api } = setup();
+    const create = vi.spyOn(api, "createApplicant");
+    await ready();
+    await user.type(field("Pincode"), "500001");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(field("Pincode")).toHaveAccessibleDescription("Enter a 6-digit Maharashtra pincode (it starts with 4).");
+    expect(create).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("records a minor and the optional location", async () => {
+    const { user, api } = setup();
+    const create = vi.spyOn(api, "createApplicant");
+    await ready();
+    await fillValid(user);
+    await user.click(screen.getByRole("checkbox", { name: "Applicant is a minor" }));
+    await user.click(screen.getByRole("combobox", { name: "District" }));
+    await user.click(await screen.findByRole("option", { name: "Thane" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create.mock.calls[0]![0]).toMatchObject({ minor: true, location: { district: { id: "517", name: "Thane" } } });
+  });
+
+  it("warns, without blocking, when the same old and new name already exist", async () => {
+    const { user } = setup();
+    await ready();
+    await user.type(field("Old name: Name"), "ravi");
+    await user.type(field("Old name: Father's or husband's name"), "kumar");
+    await user.type(field("Old name: Surname"), "sharma");
+    await user.type(field("New name: Name"), "ravi");
+    await user.type(field("New name: Father's or husband's name"), "kumar");
+    await user.type(field("New name: Surname"), "verma");
+    expect(await screen.findByText(/An applicant with the same old and new name already exists/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+});
+
+// AC 10: Save and generate form only for forms generated here; produces Download and Print.
+describe("generating the form", () => {
+  it("offers Save and generate form only for forms generated here", async () => {
+    const { user } = setup();
+    await ready();
+    expect(screen.getByRole("button", { name: "Save and generate form" })).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "Handwritten form" }));
+    expect(screen.queryByRole("button", { name: "Save and generate form" })).not.toBeInTheDocument();
+  });
+
+  it("saves, generates the filled form and offers Download and Print", async () => {
+    const { user, api, onDone } = setup();
+    const mark = vi.spyOn(api, "markFormGenerated");
+    await ready();
+    await fillValid(user);
+    await user.click(screen.getByRole("button", { name: "Save and generate form" }));
+    expect(await screen.findByRole("heading", { name: "Form ready for ANITA SURESH PATIL" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute("download", "Application form - ANITA SURESH PATIL.pdf");
+    expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument();
+    expect(mark).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Back to dashboard" }));
+    expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ checklist: expect.objectContaining({ formGenerated: true }) }), "Form generated for ANITA SURESH PATIL.");
+  });
+
+  it("names the field to shorten when it can't fit the form, keeping the applicant saved", async () => {
+    const { user, onDone } = setup();
+    await ready();
+    await fillValid(user);
+    await user.clear(field("Old name: Name"));
+    await user.type(field("Old name: Name"), "balkrishna vitthalrao mahadeo dattatray patil");
+    await user.click(screen.getByRole("button", { name: "Save and generate form" }));
+    expect(await screen.findByText("Saved, but the form can't be generated yet. Shorten the highlighted field.")).toBeInTheDocument();
+    expect(field("Old name: Name")).toHaveAccessibleDescription("Too long to fit the form's box.");
+    expect(onDone).not.toHaveBeenCalled();
+  });
+});
+
+// AC 11: editing.
+describe("editing", () => {
+  it("opens with the saved values", async () => {
+    setup({ applicantId: "ap-10" });
+    await ready();
+    expect(field("Old name: Surname")).toHaveValue("SHARMA");
+    expect(field("New name: Surname")).toHaveValue("VERMA");
+    expect(screen.getByRole("radio", { name: "Generate it here" })).toBeChecked();
+  });
+
+  it("says the printed form no longer matches when a printed field changes", async () => {
+    const { user } = setup({ applicantId: "ap-10" });
+    await ready();
+    expect(screen.queryByText(/The printed form no longer matches/)).not.toBeInTheDocument();
+    await user.type(field("Address"), " EAST");
+    expect(screen.getByText("The printed form no longer matches. Generate it again and get it signed again.")).toBeInTheDocument();
+  });
+
+  it("returns a Needs fix 'Edit details' applicant once fixed", async () => {
+    const { user, onDone } = setup({ applicantId: "ap-21" });
+    await ready();
+    await user.clear(field("Address"));
+    await user.type(field("Address"), "shorter address, airoli");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(onDone.mock.calls[0]![0].stage).toBe("preparing");
+  });
+});
+
+// AC 12: cancel asks first when something was typed; a failed save keeps what was typed.
+describe("cancel and failures", () => {
+  it("cancels straight away when nothing was typed", async () => {
+    const { user, onCancel, confirmDiscard } = setup();
+    await ready();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(confirmDiscard).not.toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalled();
+  });
+
+  it("asks before discarding typed changes, and stays if you say no", async () => {
+    const confirmDiscard = vi.fn(() => false);
+    const { user, onCancel } = setup({ confirmDiscard });
+    await ready();
+    await user.type(field("Old name: Name"), "anita");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(confirmDiscard).toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it("keeps what was typed when saving fails", async () => {
+    const api: ApiClient = new MockApiClient();
+    vi.spyOn(api, "createApplicant").mockRejectedValue(new Error("offline"));
+    const { user } = setup({ api });
+    await ready();
+    await user.type(field("Old name: Name"), "anita");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Couldn't save. Check the connection and try again.")).toBeInTheDocument();
+    expect(field("Old name: Name")).toHaveValue("ANITA");
+  });
+});

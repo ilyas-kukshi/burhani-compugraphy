@@ -1,0 +1,28 @@
+import type { Applicant, Person } from "@bc/contracts";
+
+/** A stored person. `fixedOwner` isn't stored: it's worked out from OWNER_EMAIL when read. */
+export type StoredPerson = Omit<Person, "fixedOwner">;
+
+export interface PeopleStore {
+  list(): Promise<StoredPerson[]>;
+  byId(id: string): Promise<StoredPerson | undefined>;
+  byEmail(email: string): Promise<StoredPerson | undefined>;
+  insert(person: Omit<StoredPerson, "id">): Promise<StoredPerson>;
+  update(id: string, patch: Partial<Omit<StoredPerson, "id" | "email">>): Promise<StoredPerson | undefined>;
+}
+
+export interface ApplicantStore {
+  /** A fresh ID for a new applicant. */
+  newId(): string;
+  list(): Promise<Applicant[]>;
+  byId(id: string): Promise<Applicant | undefined>;
+  insert(applicant: Applicant): Promise<void>;
+  /** Saves only if the stored version is still `expectedVersion`; false means someone saved first. */
+  replaceIfVersion(applicant: Applicant, expectedVersion: number): Promise<boolean>;
+}
+
+/** Everything the backend keeps. MongoDB in production; in memory for fast tests. */
+export interface Store {
+  people: PeopleStore;
+  applicants: ApplicantStore;
+}

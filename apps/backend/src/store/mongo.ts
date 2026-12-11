@@ -1,0 +1,91 @@
+import mongoose, { Schema, Types } from "mongoose";
+import type { Applicant } from "@bc/contracts";
+import type { Store, StoredPerson } from "./types.js";
+
+/**
+ * MongoDB (Atlas) store. Documents keep the contract's shapes, so the records the rules in @bc/core
+ * produce are stored as they are; `_id` is the record's `id`.
+ */
+const PersonSchema = new Schema(
+  {
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    name: String,
+    role: { type: String, required: true },
+    active: { type: Boolean, required: true },
+    addedAt: { type: String, required: true },
+    addedBy: { id: String, name: String },
+    lastSignInAt: String,
+  },
+  { versionKey: false },
+);
+
+/** Applicant details are stored as given (validated by @bc/core before saving). */
+const ApplicantSchema = new Schema(
+  {
+    version: { type: Number, required: true },
+    createdBy: { id: String, name: String },
+    stage: { type: String, required: true, index: true },
+  },
+  { strict: false, versionKey: false, minimize: false },
+);
+
+type Doc = Record<string, unknown> & { _id: Types.ObjectId };
+
+const toPerson = (d: Doc | null): StoredPerson | undefined => {
+  if (!d) return undefined;
+  const { _id, addedBy, ...rest } = d as Doc & { addedBy?: { id?: string; name?: string } };
+  return { ...(rest as Omit<StoredPerson, "id" | "addedBy">), id: String(_id), ...(addedBy?.id ? { addedBy: { id: addedBy.id, name: addedBy.name ?? "" } } : {}) };
+};
+
+const toApplicant = (d: Doc | null): Applicant | undefined => {
+  if (!d) return undefined;
+  const { _id, ...rest } = d;
+  return { ...(rest as unknown as Omit<Applicant, "id">), id: String(_id) };
+};
+
+const isObjectId = (id: string) => Types.ObjectId.isValid(id) && String(new Types.ObjectId(id)) === id;
+
+export function mongoStore(connection: mongoose.Connection): Store {
+  const People = connection.model("Person", PersonSchema, "people");
+  const Applicants = connection.model("Applicant", ApplicantSchema, "gazette_name_change_applicants");
+  return {
+    people: {
+      async list() {
+        return (await People.find().sort({ addedAt: 1 }).lean<Doc[]>()).map((d) => toPerson(d)!);
+      },
+      async byId(id) {
+        return isObjectId(id) ? toPerson(await People.findById(id).lean<Doc>()) : undefined;
+      },
+      async byEmail(email) {
+        return toPerson(await People.findOne({ email }).lean<Doc>());
+      },
+      async insert(person) {
+        const created = await People.create(person);
+        return toPerson(created.toObject() as Doc)!;
+      },
+      async update(id, patch) {
+        if (!isObjectId(id)) return undefined;
+        return toPerson(await People.findByIdAndUpdate(id, { $set: patch }, { new: true }).lean<Doc>());
+      },
+    },
+    applicants: {
+      newId: () => String(new Types.ObjectId()),
+      async list() {
+        return (await Applicants.find().sort({ updatedAt: -1 }).lean<Doc[]>()).map((d) => toApplicant(d)!);
+      },
+      async byId(id) {
+        return isObjectId(id) ? toApplicant(await Applicants.findById(id).lean<Doc>()) : undefined;
+      },
+      async insert(applicant) {
+        const { id, ...rest } = applicant;
+        await Applicants.collection.insertOne({ ...rest, _id: new Types.ObjectId(id) });
+      },
+      async replaceIfVersion(applicant, expectedVersion) {
+        const { id, ...rest } = applicant;
+        if (!isObjectId(id)) return false;
+        const result = await Applicants.collection.replaceOne({ _id: new Types.ObjectId(id), version: expectedVersion }, rest);
+        return result.matchedCount === 1;
+      },
+    },
+  };
+}

@@ -12,9 +12,14 @@ import {
   signatureMarkedRecord,
   summaryOf,
   warningConfirmedRecord,
+  applySubmissionEvent,
+  batchNameFor,
+  indiaDayMonth,
+  portalAccountProblems,
+  submissionEventProblem,
   type RecordResult,
 } from "@bc/core";
-import type { ConfirmWarningRequest, DocumentReport, MarkSignatureRequest } from "@bc/contracts";
+import type { ConfirmWarningRequest, CreateBatchRequest, DocumentReport, MarkSignatureRequest, PortalAccountInput, SubmissionEvent } from "@bc/contracts";
 import { conflict, forbidden, invalid, notFound } from "../../http.js";
 import { requirePermission, requireSignIn, type AccessDeps } from "../../access/session.js";
 import { refOf } from "../../people/routes.js";
@@ -105,9 +110,70 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
     res.json(await saveDocuments(req, (current) => signatureMarkedRecord(current, req.body as MarkSignatureRequest, context(req))));
   });
 
-  // Batches come with submitting (spec 0005).
-  router.get("/batches", requirePermission("applicants.view", roles), (_req, res) => {
-    res.json([]);
+  /** Submission events (spec 0005): like document reports, they don't bump `version`. */
+  router.post("/applicants/:id/submission-events", requirePermission("applicants.submit", roles), async (req, res) => {
+    const problem = submissionEventProblem(req.body);
+    if (problem) throw invalid({ event: problem }, problem);
+    const event = req.body as SubmissionEvent;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await applicantFor(req, "applicants.submit");
+      const result = applySubmissionEvent(current, event, context(req));
+      if (!result.ok) throw result.code === "conflict" ? conflict(result.message) : invalid({ event: result.message }, result.message);
+      if (await store.applicants.replaceIfVersion(result.applicant, current.version)) {
+        res.json(result.applicant);
+        return;
+      }
+    }
+    throw conflict();
+  });
+
+  router.get("/batches", requirePermission("applicants.view", roles), async (_req, res) => {
+    res.json(await store.batches.list());
+  });
+
+  router.post("/batches", requirePermission("applicants.submit", roles), async (req, res) => {
+    const { applicantIds } = (req.body ?? {}) as Partial<CreateBatchRequest>;
+    if (!Array.isArray(applicantIds) || applicantIds.length === 0 || applicantIds.length > 200 || !applicantIds.every((id) => typeof id === "string")) {
+      throw invalid({ applicantIds: "Choose the applicants to submit." });
+    }
+    for (const id of applicantIds) {
+      const found = await store.applicants.byId(id);
+      if (!found || !can(req.person!, "applicants.view", found, roles)) throw notFound();
+      if (!can(req.person!, "applicants.submit", found, roles)) throw forbidden();
+    }
+    const createdAt = now();
+    const { day, monthIndex } = indiaDayMonth(createdAt);
+    const name = batchNameFor(day, monthIndex, (await store.batches.list()).map((b) => b.name));
+    res.status(201).json(await store.batches.insert({ name, createdAt, createdBy: refOf(req.person!) }));
+  });
+
+  return router;
+}
+
+/** Settings → Portal account (spec 0005): anyone signed in may read it; only an Owner changes it. */
+export function settingsRoutes(deps: AccessDeps & { now: () => string }) {
+  const { store, roles, now } = deps;
+  const router = Router();
+  router.use(requireSignIn(deps));
+
+  router.get("/portal-account", async (_req, res) => {
+    res.json((await store.settings.portalAccount()) ?? null);
+  });
+
+  router.put("/portal-account", requirePermission("settings.manage", roles), async (req, res) => {
+    const body = (req.body ?? {}) as Partial<PortalAccountInput>;
+    const input: PortalAccountInput = {
+      username: String(body.username ?? "").trim(),
+      salutation: body.salutation as PortalAccountInput["salutation"],
+      dateOfBirth: String(body.dateOfBirth ?? "").trim(),
+      gender: body.gender as PortalAccountInput["gender"],
+      email: String(body.email ?? "").trim().toLowerCase(),
+    };
+    const problems = portalAccountProblems(input, new Date(now()));
+    if (Object.keys(problems).length) throw invalid(problems);
+    const saved = { ...input, updatedAt: now(), updatedBy: refOf(req.person!) };
+    await store.settings.savePortalAccount(saved);
+    res.json(saved);
   });
 
   return router;

@@ -9,6 +9,9 @@ import {
   type DocumentReport,
   type MarkSignatureRequest,
   type Person,
+  type PortalAccount,
+  type PortalAccountInput,
+  type SubmissionEvent,
   type PublicConfig,
   type Session,
   type UpdatePersonRequest,
@@ -58,6 +61,15 @@ export interface ApiClient {
   confirmWarning(id: string, confirmation: ConfirmWarningRequest): Promise<Applicant>;
   /** The operator decides an unclear signature box. */
   markSignature(id: string, mark: MarkSignatureRequest): Promise<Applicant>;
+
+  /** Starts a batch for these applicants (spec 0005); named by the day in India. Needs applicants.submit. */
+  createBatch(applicantIds: string[]): Promise<Batch>;
+  /** What the desktop app did on the portal for one applicant. Throws ApiConflictError for a second, different ID. */
+  reportSubmission(id: string, event: SubmissionEvent): Promise<Applicant>;
+  /** Settings → Portal account; undefined until an Owner fills it in. */
+  getPortalAccount(): Promise<PortalAccount | undefined>;
+  /** Owner only (settings.manage). Throws ApiValidationError with a message per field. */
+  savePortalAccount(input: PortalAccountInput): Promise<PortalAccount>;
 }
 
 /** The details were rejected; `errors` holds a message per field. */

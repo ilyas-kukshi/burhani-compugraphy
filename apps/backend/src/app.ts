@@ -8,7 +8,7 @@ import type { Config } from "./config.js";
 import type { VerifyGoogle } from "./access/google.js";
 import { accessRoutes } from "./access/routes.js";
 import { peopleRoutes } from "./people/routes.js";
-import { gazetteNameChangeRoutes } from "./features/gazette-name-change/routes.js";
+import { gazetteNameChangeRoutes, settingsRoutes } from "./features/gazette-name-change/routes.js";
 import { apiNotFound, errorHandler, jsonOnly } from "./http.js";
 import type { Store } from "./store/types.js";
 
@@ -40,6 +40,7 @@ export function createApp({ config, store, verifyGoogle, now = () => new Date().
   api.use(accessRoutes({ ...deps, verifyGoogle }));
   api.use("/people", peopleRoutes(deps));
   api.use("/gazette-name-change", gazetteNameChangeRoutes(deps));
+  api.use("/settings", settingsRoutes(deps));
   api.use(apiNotFound);
   api.use(errorHandler);
   app.use("/api", api);

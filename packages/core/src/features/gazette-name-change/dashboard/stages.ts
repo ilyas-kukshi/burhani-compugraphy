@@ -28,6 +28,7 @@ const FIX_LABELS: Record<FixAction, string> = {
   retry_automation: "Retry",
   relink_folder: "Link folder again",
   review: "Review",
+  check_portal: "Check portal",
 };
 
 /** Human-readable stage names, in the operator's vocabulary. */

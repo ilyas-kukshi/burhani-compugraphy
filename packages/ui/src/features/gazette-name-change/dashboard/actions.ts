@@ -12,6 +12,7 @@ const DESKTOP_ONLY: ReadonlySet<NextActionKind> = new Set<NextActionKind>([
   "replace_scan",
   "submit_to_portal",
   "retry_automation",
+  "check_portal",
   "pay",
   "view_receipt",
 ]);
@@ -32,6 +33,7 @@ const NEEDS: Record<NextActionKind, PermissionName> = {
   review: "applicants.edit",
   submit_to_portal: "applicants.submit",
   retry_automation: "applicants.submit",
+  check_portal: "applicants.submit",
   pay: "applicants.pay",
   view_receipt: "applicants.view",
 };

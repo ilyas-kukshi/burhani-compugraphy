@@ -11,6 +11,8 @@ export const PERMISSION_NAMES = [
   "applicants.submit",
   "applicants.pay",
   "users.manage",
+  /** Portal account details in Settings (spec 0005). */
+  "settings.manage",
 ] as const;
 export type PermissionName = (typeof PERMISSION_NAMES)[number];
 

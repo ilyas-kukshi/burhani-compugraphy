@@ -1,5 +1,6 @@
 import type { PersonRef } from "../../access.js";
 import type { ApplicantDocuments } from "./documents.js";
+import type { PortalApplication, SubmissionProgress } from "./submission.js";
 
 /**
  * Applicant data for the Gazette change-of-name feature, as exchanged between
@@ -39,6 +40,8 @@ export const FIX_ACTIONS = [
   "retry_automation",
   "relink_folder",
   "review",
+  /** The portal may have created the application but no ID was read: check the portal first (spec 0005). */
+  "check_portal",
 ] as const;
 export type FixAction = (typeof FIX_ACTIONS)[number];
 
@@ -119,6 +122,10 @@ export interface Applicant extends ApplicantSummary {
    * a later edit means the printed form no longer matches. Undefined if never generated.
    */
   formFingerprint?: string;
+  /** The application on the portal, once its ID is known (spec 0005). */
+  portal?: PortalApplication;
+  /** A submission in progress (spec 0005). */
+  submission?: SubmissionProgress;
 }
 
 /** A group of applicants submitted to the portal together. */
@@ -128,6 +135,7 @@ export interface Batch {
   name: string;
   /** ISO 8601 timestamp. */
   createdAt: string;
+  createdBy?: PersonRef;
 }
 
 /** Saving edited details: names the version the edit started from. */

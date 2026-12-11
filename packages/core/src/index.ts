@@ -14,3 +14,7 @@ export * from "./features/gazette-name-change/dashboard/filter.js";
 export * from "./features/gazette-name-change/dashboard/selection.js";
 export * from "./features/gazette-name-change/dashboard/stages.js";
 export * from "./features/gazette-name-change/dashboard/summary.js";
+export * from "./features/gazette-name-change/applicant/normalize.js";
+export * from "./features/gazette-name-change/applicant/validate.js";
+export * from "./features/gazette-name-change/applicant/stages.js";
+export * from "./features/gazette-name-change/applicant/duplicates.js";

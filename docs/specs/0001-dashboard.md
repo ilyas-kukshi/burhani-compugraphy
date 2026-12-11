@@ -1,6 +1,6 @@
 # Spec 0001: Main dashboard (Gazette change of name)
 
-Status: **draft, awaiting approval**
+Status: **approved** (2026-12-11)
 Workflow: spec → plan → build (tests first)
 
 ## Purpose

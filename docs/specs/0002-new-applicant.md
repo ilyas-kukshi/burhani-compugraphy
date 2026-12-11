@@ -1,0 +1,127 @@
+# Spec 0002: New applicant and application-form generation
+
+Status: **draft, awaiting approval**
+Workflow: spec → plan → build (tests first)
+Depends on: spec 0001 (dashboard). Template: `packages/core/assets/forms/gazette-name-change/NameChangeAppFormEng.pdf`.
+
+## Purpose
+
+Let staff enter an applicant's details once, check them against the portal's rules, and, for
+applicants who don't already have a filled form, **generate the official application form filled in,
+ready to print and sign**. The same screen edits an applicant later (the dashboard's *Edit details*).
+
+Usable on the website and the desktop app. Saves through the `ApiClient` (mock until spec 0003).
+
+## What is entered
+
+| Field | On the form | Rules (from the portal unless noted) |
+|---|---|---|
+| Source | n/a | Generated form / Handwritten form / Agent typed form. Required. |
+| Old name: Name, Father's/Husband's name, Surname | Old Name row, three boxes | Name required; the others optional. Letters, spaces, `.` `'` `-` only. More than one word per box is allowed. |
+| New name: same three parts | New Name row, three boxes | Same as old name. **Must differ from the old name.** |
+| Reason for change of name | Below "Reason for change of Name" | Required, up to 500 characters. |
+| Address | Corresponding address, Address | Required, **up to 100 characters** (portal limit). English characters only. |
+| Pincode | Corresponding address, Pincode | Required, 6 digits starting with 4 (Maharashtra). |
+
+Printed but not entered:
+- **Corresponding address → New Name**: the new name, filled automatically.
+- **Mobile No**: the account's fixed mobile number, from settings. The portal locks the mobile to the
+  logged-in account, so the form matches it.
+- **Tel. No**: left blank.
+- **Signatures, thumb impressions, the names written under them, and the dates**: left blank for the
+  applicant to fill by hand. The guardian line is left blank (minors are out of scope).
+
+Fixed portal values (salutation Mr., gender Male, email, date of birth, Open category) are not on this
+form. They live in settings and are used by the automation (spec 0005).
+
+Entry conveniences:
+- Typing is converted to **BLOCK LETTERS** as you type, as the form requires. Extra spaces are removed.
+- Every check runs as you type, with the message next to its field. Save is blocked until all pass.
+- If an applicant with the same old and new name already exists, a warning asks you to confirm it's a
+  different person. It doesn't block.
+
+## Stages after saving
+
+- **Generated form**: saved in *Details entered*. Generating the form (download or print) moves it to
+  *Awaiting documents*, because the signed scan comes next.
+- **Handwritten form / Agent typed form**: the signed form already exists, so saving puts the applicant
+  straight into *Awaiting documents*.
+- **Editing** keeps the stage. Exception: an applicant in *Needs fix* for "Edit details" returns to the
+  stage it left once its details pass.
+- Editing names, the address or the pincode of a **Generated form** applicant whose form was already
+  generated shows: "The printed form no longer matches. Generate it again and get it signed again."
+
+## The generated form
+
+- The template page stays exactly as it is. Text is placed on top of it, in block letters, at fixed
+  positions. Nothing on the official page is redrawn or changed.
+- **Fitting**: each value is measured before it's placed.
+  - **Name boxes** (one line): printed at normal size; if too wide, the size steps down to a readable
+    minimum. If it still doesn't fit, **the form isn't generated** and the field shows "Too long to fit
+    the form's box". Never cut short or abbreviated.
+  - **Reason** (multi-line area): wraps across lines; shrinks only if the lines run out.
+  - **Address** (one labelled line): one line if it fits, otherwise two lines in the space before Pincode
+    at a smaller size. The full 100 characters must fit.
+- Output: **one-page PDF**, named `Application form - <NEW NAME>.pdf`. Generated on the device (browser
+  or desktop app), never on the server.
+- After generating: **Download** and **Print** buttons, with a preview of the page.
+
+## Screen
+
+```
+┌────────────┬──────────────────────────────────────────────────────────────┐
+│ Burhani    │ ← Dashboard                                                  │
+│ Compugraphy│ New applicant                                                │
+│            │                                                              │
+│            │ Where the form came from  (•) Generate it here               │
+│            │                           ( ) Handwritten form  ( ) Agent... │
+│            │ Old name   [NAME      ] [FATHER'S/HUSBAND'S] [SURNAME    ]   │
+│            │ New name   [NAME      ] [FATHER'S/HUSBAND'S] [SURNAME    ]   │
+│            │ Reason     [                                            ]    │
+│            │ Address    [                                     ] 64/100    │
+│            │ Pincode    [      ]                                          │
+│            │                                                              │
+│            │        [Cancel]  [Save]  [Save and generate form]            │
+└────────────┴──────────────────────────────────────────────────────────────┘
+```
+
+- Opens as **its own page** from *New applicant* on the dashboard, and from *Edit details* / *Generate
+  form* on a row. *← Dashboard* and *Cancel* return without saving (asking first if anything was typed).
+- **Save and generate form** appears only for *Generate it here*.
+- On save, return to the dashboard on the tab the applicant is now in, with a confirmation
+  ("Saved RAVI KUMAR VERMA").
+
+## States
+
+- Saving: buttons disabled, "Saving…". Failure: "Couldn't save. Check the connection and try again.",
+  with everything typed kept.
+- Generating: "Preparing the form…". A fitting failure names the field to shorten.
+
+## Acceptance criteria (each becomes a test first)
+
+Logic (`@bc/core`, pure):
+1. Normalising: uppercase, trims, collapses inner spaces; applies to names, reason and address.
+2. Validation returns a message per field for every rule in *What is entered*, and none for valid input.
+3. Old and new name identical (after normalising) is an error on the new name.
+4. Stage after save follows *Stages after saving*, for each source and for edits.
+5. Duplicate check flags an existing applicant with the same old and new name (ignoring the one being edited).
+6. Form layout: each value is placed inside its box. Names shrink but never below the minimum size;
+   a name that can't fit returns a "too long" error for that field. A 100-character address and a
+   500-character reason always fit.
+7. Generated PDF: one page, same size as the template, the template content unchanged, file name as specified.
+
+UI:
+8. New applicant page: fields, block-letter conversion, messages beside fields, Save blocked until valid.
+9. Save and generate form appears only for *Generate it here*, and produces Download and Print.
+10. Editing opens with the saved values and keeps or changes the stage per the rules; the "printed form
+    no longer matches" notice appears when it should.
+11. Cancel with unsaved changes asks first; a failed save keeps what was typed.
+12. Dashboard: New applicant, Edit details and Generate form open this page; returning shows the
+    confirmation on the right tab.
+
+## Out of scope
+
+- District / taluka / village (picked from the portal's lists using the pincode): with the automation (spec 0005).
+- Reading details from typed agent forms (OCR): later spec.
+- Minors and the guardian signature.
+- Marathi version of the form.

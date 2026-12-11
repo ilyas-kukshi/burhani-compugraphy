@@ -14,9 +14,7 @@ export function AppShell({ automations, children }: { automations: ShellNavItem[
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
         <p className={styles.wordmark}>
-          Burhani
-          <br />
-          Compugraphy
+          Burhani <span className={styles.wordmarkLine}>Compugraphy</span>
         </p>
         <nav aria-label="Automations" className={styles.nav}>
           <ul>

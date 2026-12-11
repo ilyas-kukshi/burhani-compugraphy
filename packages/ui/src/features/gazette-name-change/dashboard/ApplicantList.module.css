@@ -71,6 +71,7 @@
 
 .nameCell {
   width: 34%;
+  min-width: 16rem;
   max-width: 22rem;
 }
 
@@ -162,4 +163,75 @@
 .none p {
   margin: 0;
   color: var(--ink-2);
+}
+
+/* Narrow screens: each applicant becomes a stacked card instead of a wide table row. */
+@media (max-width: 720px) {
+  .scroller {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .table {
+    min-width: 0;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+    width: 100%;
+  }
+
+  .table tr {
+    margin-bottom: var(--s3);
+    padding: var(--s3) var(--s4);
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-panel);
+  }
+
+  .table td {
+    padding: var(--s1) 0;
+    border: 0;
+  }
+
+  .nameCell {
+    min-width: 0;
+    max-width: none;
+    padding-bottom: var(--s2) !important;
+  }
+
+  .table td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s3);
+  }
+
+  .table td[data-label]::before {
+    content: attr(data-label);
+    font-size: var(--text-xs);
+    color: var(--ink-3);
+  }
+
+  .actions {
+    display: flex !important;
+    justify-content: flex-end;
+    align-items: center;
+    padding-top: var(--s2) !important;
+  }
+
+  .search {
+    width: 100%;
+  }
 }

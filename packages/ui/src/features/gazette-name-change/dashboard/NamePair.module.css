@@ -36,3 +36,7 @@
   font-weight: 640;
   color: var(--ink);
 }
+
+.pair[data-labels="hidden"] {
+  grid-template-columns: minmax(0, 1fr);
+}

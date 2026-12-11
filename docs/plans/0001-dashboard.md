@@ -1,6 +1,6 @@
 # Plan 0001: Main dashboard
 
-Implements [spec 0001](../specs/0001-dashboard.md). Status: **draft, awaiting approval**.
+Implements [spec 0001](../specs/0001-dashboard.md). Status: **approved; built** (screenshots in `docs/specs/0001-dashboard/`).
 
 ## Tooling
 

@@ -26,6 +26,10 @@
   letter-spacing: 0.005em;
 }
 
+.wordmarkLine {
+  display: block;
+}
+
 .nav ul {
   margin: 0;
   padding: 0;
@@ -80,8 +84,8 @@
     border-bottom: 1px solid var(--rule);
   }
 
-  .wordmark br {
-    display: none;
+  .wordmarkLine {
+    display: inline;
   }
 
   .wordmark {

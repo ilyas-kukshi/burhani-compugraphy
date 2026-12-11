@@ -76,7 +76,7 @@ export function ApplicantList(props: Props) {
           <table className={styles.table} aria-label="Applicants">
             <thead>
               <tr>
-                <th scope="col">Name change</th>
+                <th scope="col">Old name / new name</th>
                 <th scope="col">Stage</th>
                 <th scope="col">Application ID</th>
                 <th scope="col">Source</th>
@@ -93,16 +93,16 @@ export function ApplicantList(props: Props) {
                 return (
                   <tr key={a.id}>
                     <td className={styles.nameCell}>
-                      <NamePair oldName={a.oldName} newName={a.newName} />
+                      <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
                     </td>
-                    <td>
+                    <td data-label="Stage">
                       <span className={styles.stage} data-stage={a.stage}>
                         {STAGE_LABELS[a.stage]}
                       </span>
                     </td>
-                    <td className={styles.id}>{a.applicationId ? formatApplicationId(a.applicationId) : <span className={styles.muted}>Not yet</span>}</td>
-                    <td className={styles.meta}>{SOURCE_LABELS[a.source]}</td>
-                    <td className={styles.meta}>{updated.format(new Date(a.updatedAt))}</td>
+                    <td data-label="Application ID" className={styles.id}>{a.applicationId ? formatApplicationId(a.applicationId) : <span className={styles.muted}>Not yet</span>}</td>
+                    <td data-label="Source" className={styles.meta}>{SOURCE_LABELS[a.source]}</td>
+                    <td data-label="Updated" className={styles.meta}>{updated.format(new Date(a.updatedAt))}</td>
                     <td className={styles.actions}>
                       {approvable && (
                         <label className={styles.approve}>
@@ -113,7 +113,7 @@ export function ApplicantList(props: Props) {
                             aria-label={`Approve ${fullName(a.oldName)}`}
                             onChange={(e) => onToggleApproved(a, e.target.checked)}
                           />
-                          <span aria-hidden="true">Approved</span>
+                          <span aria-hidden="true">{a.stage === "approved" ? "Approved" : "Approve"}</span>
                         </label>
                       )}
                       {isAvailable(action.kind, desktop) ? (

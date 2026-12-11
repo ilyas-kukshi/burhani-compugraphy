@@ -91,15 +91,19 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
     }
   };
 
+  const isEmpty = load.status === "ready" && load.applicants.length === 0;
   const header = (
     <header className={styles.header}>
       <div className={styles.heading}>
         <h1 className={styles.title}>Gazette: change of name</h1>
         {capabilities.desktop && desktop && <PortalSessionStrip {...desktop} />}
       </div>
-      <Button variant="primary" onClick={onNewApplicant}>
-        New applicant
-      </Button>
+      {/* The empty state has its own New applicant button; one clear action is enough. */}
+      {!isEmpty && (
+        <Button variant="primary" onClick={onNewApplicant}>
+          New applicant
+        </Button>
+      )}
     </header>
   );
 

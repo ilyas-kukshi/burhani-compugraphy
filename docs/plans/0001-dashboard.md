@@ -1,6 +1,13 @@
 # Plan 0001: Main dashboard
 
-Implements [spec 0001](../specs/0001-dashboard.md). Status: **approved; built; revision 2 in progress**.
+Implements [spec 0001](../specs/0001-dashboard.md). Status: **approved; built; revision 3 in progress**.
+
+## Revision 3 changes (spec rev. 3)
+
+| Layer | Change |
+|---|---|
+| core | Remove `seen.ts` and `needsAttention`; add `openingStage` (AC 2); `filterApplicants` ignores stage while searching (AC 3) |
+| ui | Remove NeedsAttention and SeenStore; StageTabs: Needs fix first, no All; Dashboard opens on `openingStage` and re-applies it on batch change; "Searching all stages" note |
 
 ## Revision 2 changes (spec rev. 2)
 

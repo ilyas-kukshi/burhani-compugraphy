@@ -1,7 +1,14 @@
 # Spec 0001: Main dashboard (Gazette change of name)
 
-Status: **approved, revision 2** (2026-12-11)
+Status: **approved, revision 3** (2026-12-11)
 Workflow: spec → plan → build (tests first)
+
+Revision 3 (after reviewing revision 2):
+- **No All tab.** **Needs fix is the first tab and the one the dashboard opens on**, so blocked applicants
+  get attention first without a separate panel taking space. If nothing needs fixing, it opens on the
+  first stage that has applicants.
+- **Needs attention strip removed.** Needs fix rows in the list show their reason and fix action.
+- **Search looks across all stages** (a note says so), since there is no All tab.
 
 Revision 2 (after reviewing the first build):
 - Names are labelled **Old name / New name** (was "hitherto / hereafter").
@@ -46,11 +53,10 @@ Every applicant is in exactly one stage. Stages 1–5 are a sequence; *Needs fix
 ┌────────────┬──────────────────────────────────────────────────────────────┐
 │ Burhani    │ Gazette: change of name                      [New applicant] │
 │ Compugraphy│ All applicants · Batch 11 Dec 8 · Batch 4 Dec 7              │
-│            │ All (26) | Details entered (4) | Awaiting documents (3) |    │
-│ ▸ Gazette: │ Ready to submit (2) | Submitted (6) | Paid (7) | Needs fix (6)│
+│            │ Needs fix (6) | Details entered (4) | Awaiting documents (3) │
+│ ▸ Gazette: │ | Ready to submit (2) | Submitted (6) | Paid (7)             │
 │   change   ├──────────────────────────────────────────────────────────────┤
-│   of name  │ ▸ 6 applicants need fixing                           [Show]  │
-│            ├──────────────────────────────────────────────────────────────┤
+│   of name  │                                                              │
 │ Settings   │ Applicants  [search name or ID]  source ▾                    │
 │            │  ☐ ROHAN SANJAY PATIL / ROHIT SANJAY PATIL   Ready to submit │
 │            │  2 selected            [Submit to portal (2)]  [Clear]       │
@@ -60,19 +66,19 @@ Every applicant is in exactly one stage. Stages 1–5 are a sequence; *Needs fix
 ### Sections
 
 1. **Header**: feature name, **New applicant** (primary action), batch selector.
-2. **Stage tabs**: `All (n)`, then the five stages in order, then `Needs fix (n)`, each as
-   **stage name (count)**. Exactly one tab is selected (All by default); selecting a tab filters the
-   applicant list to that stage. Needs fix is highlighted in amber only when its count is above zero.
-3. **Needs attention** (collapsible): every applicant in *Needs fix*, each with its reason in plain
-   language and one direct action. Examples:
+2. **Stage tabs**: `Needs fix (n)` first, then the five stages in order, each as **stage name (count)**.
+   Exactly one tab is selected. The dashboard opens on **Needs fix**; if nothing needs fixing, on the
+   first stage that has applicants (Details entered if none). Selecting a tab filters the applicant list
+   to that stage. Needs fix is highlighted in amber only when its count is above zero. Changing batch
+   re-applies the same opening rule.
+3. **Needs fix rows**: each shows its reason in plain language under the name and one direct action. Examples:
    - "Signature missing on the application form scan" → Replace scan
    - "Address is 112 characters; the portal allows 100" → Edit details
    - "Village unclear: Airoli or Koparkhairne" → Choose village
    - "Portal filling stopped: upload page didn't load" → Retry
-   Collapsed it is one line: "*n* applicants need fixing" with Show. It is **collapsed by default** and
-   **expands automatically when an applicant appears in Needs fix that this person hasn't seen there
-   before** (remembered per browser/desktop app). Hidden entirely when nothing needs fixing.
-4. **Applicants list**: search by name (old or new) or application ID; filter by source
+4. **Applicants list**: search by name (old or new) or application ID. **While searching, results come
+   from all stages** (shown with "Searching all stages"); clearing the search returns to the selected
+   tab. Filter by source
    (Generated form, Handwritten form, Agent typed form). Each row shows the old and new name, source,
    stage, application ID (once submitted), last updated, and the next action for its stage:
    Details entered → Generate form · Awaiting documents → Link folder · Ready to submit → checkbox ·
@@ -121,28 +127,27 @@ Swapping to the real API must not require UI changes.
 ## Acceptance criteria (each becomes a test first)
 
 Logic (in `@bc/core`, pure functions):
-1. Stage counts equal the number of applicants in each stage, for the selected batch or all; the
-   All count is the total.
-2. Needs attention lists exactly the applicants in *Needs fix*, longest-waiting first, each with its
-   reason and action.
-3. Needs attention opens automatically only when a Needs fix applicant hasn't been seen before;
-   once shown, those applicants count as seen.
-4. Search matches old name, new name (case-insensitive, any part) and application ID (ignoring spaces).
-5. Stage, source and batch filters combine (AND); the All tab means no stage filter.
-6. Each stage maps to the correct next action (Submitted → Pay).
-7. Only Ready to submit applicants can be selected for submission; "select all" selects exactly the
+1. Stage counts equal the number of applicants in each stage, for the selected batch or all.
+2. Opening tab: Needs fix when it has applicants, otherwise the first stage in order that has
+   applicants, otherwise Details entered.
+3. Search matches old name, new name (case-insensitive, any part) and application ID (ignoring spaces),
+   across all stages: a non-blank search ignores the selected stage.
+4. Stage, source and batch filters combine (AND).
+5. Each stage maps to the correct next action (Submitted → Pay; Needs fix → its fix action).
+6. Only Ready to submit applicants can be selected for submission; "select all" selects exactly the
    shown Ready to submit applicants; selections no longer shown or no longer ready are dropped.
-8. Batch naming: first submission on a date is `Batch <d Mon>`; later ones that day append ` (2)`, ` (3)`.
-9. Application IDs are formatted in groups (5-5-5-rest) for display and searchable with or without spaces.
+7. Batch naming: first submission on a date is `Batch <d Mon>`; later ones that day append ` (2)`, ` (3)`.
+8. Application IDs are formatted in groups (5-5-5-rest) for display and searchable with or without spaces.
 
 UI (component tests):
-10. Stage tabs render All, the five stages and Needs fix as "name (count)"; selecting one filters the list.
+9. Stage tabs render Needs fix first then the five stages as "name (count)", with no All tab; Needs fix
+   is selected on open; selecting a tab filters the list; arrow keys move between tabs.
+10. Needs fix rows show their reason and fix action; there is no separate Needs attention panel.
 11. Website hides desktop-only actions (submit, pay, link folder, receipts) and explains in place.
 12. Empty, connecting and unreachable states render the specified copy.
 13. Submit to portal: ticking shows "Submit to portal (n)"; it asks for confirmation, can't confirm while
     logged out, and only on confirm passes the selected applicants on.
-14. Needs attention is collapsed by default, expands automatically for newly seen Needs fix
-    applicants, and toggles with Show/Hide.
+14. Searching shows matches from every stage with "Searching all stages"; clearing returns to the tab.
 
 ## Out of scope (later)
 

@@ -5,6 +5,7 @@ import { roleLabel } from "@bc/core";
 import { AppShell, ApplicantPage, Button, Dashboard, PeoplePage, SessionProvider, useSession } from "@bc/ui";
 import templateUrl from "@bc/core/assets/forms/gazette-name-change/NameChangeAppFormEng.pdf?url";
 import "@bc/ui/tokens.css";
+import { DesktopSignIn } from "./DesktopSignIn";
 import { GoogleButton } from "./GoogleButton";
 import { webLocations } from "./locations";
 import { setWaking, useWaking } from "./waking";
@@ -26,10 +27,11 @@ const api: ApiClient = sampleMode
 const loadTemplate = async () => new Uint8Array(await (await fetch(templateUrl)).arrayBuffer());
 const notYet = (what: string) => () => window.alert(`${what} isn't built yet.`);
 
-type Route = { page: "dashboard" } | { page: "applicant"; id?: string } | { page: "people" };
+type Route = { page: "dashboard" } | { page: "applicant"; id?: string } | { page: "people" } | { page: "desktop-sign-in"; query: string };
 
 function readRoute(): Route {
   if (window.location.hash === "#/people") return { page: "people" };
+  if (window.location.hash.startsWith("#/desktop-sign-in?")) return { page: "desktop-sign-in", query: window.location.hash.slice("#/desktop-sign-in?".length) };
   const match = /^#\/applicants\/(.+)$/.exec(window.location.hash);
   if (!match) return { page: "dashboard" };
   return match[1] === "new" ? { page: "applicant" } : { page: "applicant", id: decodeURIComponent(match[1]!) };
@@ -74,6 +76,7 @@ function Pages() {
   }, [route]);
 
   const managesPeople = can("users.manage");
+  if (route.page === "desktop-sign-in") return <DesktopSignIn api={api} query={route.query} />;
   const page = route.page === "people" && !managesPeople ? { page: "dashboard" as const } : route;
 
   return (

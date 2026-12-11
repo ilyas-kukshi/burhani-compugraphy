@@ -1,0 +1,38 @@
+import type { SignatureBox, SignatureResult, SlotId } from "./documents.js";
+
+/**
+ * What the desktop app shows about a linked folder (spec 0004). Stays on the operator's computer:
+ * it's passed between the app's own processes and never sent to the server.
+ */
+export interface FolderSlot {
+  slot: SlotId;
+  /** The original file names, pages in order. */
+  files: string[];
+  /** The copy prepared for the portal, if it could be. */
+  prepared?: { type: "jpg" | "pdf"; bytes: number; pages: number; note?: string };
+  /** Why it couldn't be prepared. */
+  problem?: string;
+}
+
+export interface FolderProblem {
+  file?: string;
+  slot?: SlotId;
+  message: string;
+}
+
+export interface FolderView {
+  applicantId: string;
+  /** The linked folder on this computer. */
+  folder: string;
+  found: boolean;
+  slots: FolderSlot[];
+  /** Name problems: unknown names, duplicates, missing pages. */
+  problems: FolderProblem[];
+  signatures?: {
+    scan: string;
+    problem?: "no_form" | "wrong_shape" | "faint";
+    boxes: Partial<Record<SignatureBox, { result: SignatureResult; ink: number }>>;
+  };
+  /** ISO 8601. */
+  readAt: string;
+}

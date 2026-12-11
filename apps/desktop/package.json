@@ -1,11 +1,14 @@
 {
   "name": "@bc/desktop",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Desktop app (Electron) for Windows and macOS: everything the website does, plus local document folders and running portal automation.",
   "type": "module",
   "scripts": {
-    "build": "tsc -b"
+    "build": "tsc -b && tsc -b tsconfig.renderer.json",
+    "app": "node scripts/build.mjs",
+    "dist": "node scripts/build.mjs && electron-builder --config electron-builder.yml",
+    "start": "node scripts/build.mjs && electron app"
   },
   "dependencies": {
     "@bc/api-client": "*",
@@ -17,6 +20,12 @@
     "sharp": "^0.34.5"
   },
   "devDependencies": {
-    "@types/node": "^22.20.8"
+    "@types/node": "^22.20.8",
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ilyas-kukshi/burhani-compugraphy.git"
   }
 }

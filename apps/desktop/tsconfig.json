@@ -10,7 +10,8 @@
   },
   "include": [
     "src/main",
-    "src/preload.ts"
+    "src/preload.ts",
+    "src/bridge.ts"
   ],
   "references": [
     {

@@ -24,6 +24,9 @@
     },
     {
       "path": "apps/desktop"
+    },
+    {
+      "path": "apps/desktop/tsconfig.renderer.json"
     }
   ]
 }

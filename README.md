@@ -41,6 +41,21 @@ npm run dev:sample -w @bc/web      # the website on sample data, no backend need
 npm run dev -w @bc/web             # the website against a backend on :8080 (see apps/backend/.env.example)
 ```
 
+### Desktop app
+
+```bash
+npm run start -w @bc/desktop     # build and open the desktop app (BC_BACKEND_URL to use another backend)
+npm run dist -w @bc/desktop      # build an installer for this computer into apps/desktop/release/
+```
+
+Installers for Mac (`.dmg`, Apple Silicon and Intel) and Windows (`.exe`) are built by the **desktop**
+workflow on GitHub (Actions → desktop → a run → Artifacts). They're unsigned for now, so the first open
+shows a warning once:
+
+- **Mac:** open the app, click **Done** on the warning, then System Settings → Privacy & Security →
+  **Open Anyway** next to "Burhani Compugraphy", and confirm.
+- **Windows:** on "Windows protected your PC", click **More info → Run anyway**.
+
 Backend tests run on an in-memory store everywhere, and on a real MongoDB when `MONGODB_TEST_URI` is set
 (CI does this). Going live: [docs/going-live.md](docs/going-live.md).
 

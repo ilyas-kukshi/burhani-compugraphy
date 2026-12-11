@@ -146,6 +146,11 @@ export class HttpApiClient implements ApiClient {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/signature-marks`, mark);
   }
 
+  /** Token mode: use a sign-in obtained elsewhere (the desktop app's browser sign-in). */
+  useToken(token: string | undefined) {
+    this.setToken(token);
+  }
+
   private setToken(token: string | undefined) {
     if (this.options.auth !== "token") return;
     this.token = token;

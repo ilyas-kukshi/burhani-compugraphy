@@ -1,0 +1,35 @@
+# Installers for the desktop app (spec 0004). Unsigned for now: the first open shows the system's
+# warning (Mac: System Settings → Privacy & Security → Open Anyway; Windows: More info → Run anyway).
+appId: com.burhanicompugraphy.desktop
+electronVersion: 45.7.0
+productName: Burhani Compugraphy
+directories:
+  app: app
+  output: release
+files:
+  - main.cjs
+  - preload.cjs
+  - dist/renderer/**
+  - package.json
+  - node_modules/**
+# sharp's native files can't run from inside the app archive.
+asarUnpack:
+  - node_modules/sharp/**
+  - node_modules/@img/**
+npmRebuild: false
+mac:
+  category: public.app-category.business
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  identity: null
+dmg:
+  artifactName: Burhani-Compugraphy-${version}-mac-${arch}.dmg
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Burhani-Compugraphy-${version}-windows-setup.exe

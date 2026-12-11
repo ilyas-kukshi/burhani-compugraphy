@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@bc/api-client";
-import { roleLabel, type NextActionKind } from "@bc/core";
+import { fullName, roleLabel, type NextActionKind } from "@bc/core";
 import { useSession } from "../access/SessionContext";
 import { AppShell } from "../components/AppShell";
 import { Dashboard } from "../features/gazette-name-change/dashboard/Dashboard";
-import type { DesktopState } from "../features/gazette-name-change/dashboard/PortalSessionStrip";
+import type { Applicant, ApplicantSummary, Location } from "@bc/contracts";
+import type { DesktopPortal } from "../features/gazette-name-change/portal/adapter";
+import { CheckPortalDialog } from "../features/gazette-name-change/portal/CheckPortalDialog";
+import { JournalDialog } from "../features/gazette-name-change/portal/JournalDialog";
+import { SettingsPage } from "../settings/SettingsPage";
 import { ApplicantPage } from "../features/gazette-name-change/applicant/ApplicantPage";
 import type { LocationSource } from "../features/gazette-name-change/applicant/LocationPicker";
 import { DocumentsPage } from "../features/gazette-name-change/documents/DocumentsPage";
@@ -13,7 +17,8 @@ import { PeoplePage } from "../people/PeoplePage";
 
 /**
  * The signed-in app, shared by the website and the desktop app (specs 0001–0004). Hash routes:
- * #/ dashboard, #/applicants/new, #/applicants/<id>, #/applicants/<id>/documents (desktop), #/people (Owner).
+ * #/ dashboard, #/applicants/new, #/applicants/<id>, #/applicants/<id>/documents (desktop), #/people (Owner),
+ * #/settings.
  */
 export interface AppPagesProps {
   api: ApiClient;
@@ -21,15 +26,17 @@ export interface AppPagesProps {
   documents?: DesktopDocuments;
   /** Website preview of the desktop-only controls (sample mode). */
   previewDesktop?: boolean;
-  desktopState?: DesktopState;
+  /** Desktop app (or its preview): Aaple Sarkar and submitting (spec 0005). */
+  portal?: DesktopPortal;
   locations: LocationSource;
   loadTemplate: () => Promise<Uint8Array>;
 }
 
-type Route = { page: "dashboard" } | { page: "applicant"; id?: string } | { page: "documents"; id: string } | { page: "people" };
+type Route = { page: "dashboard" } | { page: "applicant"; id?: string } | { page: "documents"; id: string } | { page: "people" } | { page: "settings" };
 
 export function readRoute(hash: string): Route {
   if (hash === "#/people") return { page: "people" };
+  if (hash === "#/settings") return { page: "settings" };
   const documents = /^#\/applicants\/([^/]+)\/documents$/.exec(hash);
   if (documents) return { page: "documents", id: decodeURIComponent(documents[1]!) };
   const match = /^#\/applicants\/([^/]+)$/.exec(hash);
@@ -43,11 +50,15 @@ const go = (hash: string) => {
 
 const DOCUMENT_ACTIONS: NextActionKind[] = ["link_folder", "check_documents", "relink_folder", "replace_scan"];
 
-export function AppPages({ api, documents, previewDesktop = false, desktopState, locations, loadTemplate }: AppPagesProps) {
+type Open = { kind: "check_portal" | "journal"; applicant: ApplicantSummary } | undefined;
+
+export function AppPages({ api, documents, previewDesktop = false, portal, locations, loadTemplate }: AppPagesProps) {
   const { session, can, signOut } = useSession()!;
   const [route, setRoute] = useState<Route>(() => readRoute(window.location.hash));
   const [returnedFrom, setReturnedFrom] = useState<{ applicantId: string; message: string } | undefined>();
   const [linkedHere, setLinkedHere] = useState<ReadonlySet<string> | undefined>();
+  const [open, setOpen] = useState<Open>();
+  const [reloadKey, setReloadKey] = useState(0);
   const desktop = Boolean(documents) || previewDesktop;
 
   useEffect(() => {
@@ -67,6 +78,7 @@ export function AppPages({ api, documents, previewDesktop = false, desktopState,
 
   const managesPeople = can("users.manage");
   const page: Route = (route.page === "people" && !managesPeople) || (route.page === "documents" && !documents) ? { page: "dashboard" } : route;
+  const onDashboard = page.page !== "people" && page.page !== "settings";
 
   const onAction = (kind: NextActionKind, applicant: { id: string }) => {
     const id = encodeURIComponent(applicant.id);
@@ -74,33 +86,81 @@ export function AppPages({ api, documents, previewDesktop = false, desktopState,
     else if (documents && DOCUMENT_ACTIONS.includes(kind)) {
       if (kind === "link_folder" || kind === "relink_folder") void documents.link(applicant.id).then(() => go(`#/applicants/${id}/documents`));
       else go(`#/applicants/${id}/documents`);
-    } else window.alert(`"${kind}" isn't built yet.`);
+    } else if (kind === "choose_village") go(`#/applicants/${id}`);
+    else if (portal && kind === "retry_automation") void retry(applicant as ApplicantSummary);
+    else if (portal && kind === "check_portal") setOpen({ kind: "check_portal", applicant: applicant as ApplicantSummary });
+    else if (kind === "pay") window.alert("Payment comes next (spec 0006).");
+    else window.alert(`"${kind}" isn't built yet.`);
+  };
+
+  /** Retry keeps the applicant in its batch; it continues by its ID if one was saved. */
+  const retry = async (applicant: ApplicantSummary) => {
+    if (!portal) return;
+    if ((await portal.status()) !== "ready") return void portal.login();
+    const batchId = applicant.batchId ?? (await api.createBatch([applicant.id])).id;
+    await portal.submit(batchId, [applicant.id]);
+  };
+
+  /** Submit to portal, confirmed: save chosen locations, name the batch, start the run (spec 0005). */
+  const submitToPortal = async (applicants: Applicant[], chosen: Record<string, Location>) => {
+    if (!portal) throw new Error("Submitting needs the desktop app.");
+    for (const a of applicants) {
+      const location = chosen[a.id];
+      if (location) await api.updateApplicant(a.id, { ...a.details, location }, a.version);
+    }
+    const batch = await api.createBatch(applicants.map((a) => a.id));
+    await portal.submit(batch.id, applicants.map((a) => a.id));
   };
 
   return (
     <LinkedHereContext.Provider value={linkedHere}>
       <AppShell
-        automations={[{ id: "gazette-name-change", label: "Gazette: change of name", current: page.page !== "people", onSelect: () => go("#/") }]}
-        pages={managesPeople ? [{ id: "people", label: "People", current: page.page === "people", onSelect: () => go("#/people") }] : []}
+        automations={[{ id: "gazette-name-change", label: "Gazette: change of name", current: onDashboard, onSelect: () => go("#/") }]}
+        pages={[
+          ...(managesPeople ? [{ id: "people", label: "People", current: page.page === "people", onSelect: () => go("#/people") }] : []),
+          { id: "settings", label: "Settings", current: page.page === "settings", onSelect: () => go("#/settings") },
+        ]}
         account={{ name: session.person.name ?? session.person.email, role: roleLabel(session.person.role), onSignOut: () => void signOut().then(() => go("#/")) }}
       >
         {page.page === "people" ? (
           <PeoplePage api={api} />
+        ) : page.page === "settings" ? (
+          <SettingsPage
+            api={api}
+            {...(portal
+              ? {
+                  refreshLists: async (onProgress: (done: number, total: number) => void) => {
+                    const stop = portal.onRefreshProgress(onProgress);
+                    try {
+                      await portal.refreshLists();
+                    } finally {
+                      stop();
+                    }
+                  },
+                }
+              : {})}
+          />
         ) : page.page === "documents" ? (
           <DocumentsPage key={page.id} api={api} applicantId={page.id} documents={documents!} onBack={() => go("#/")} />
         ) : page.page === "dashboard" ? (
           <Dashboard
-            key={returnedFrom?.applicantId ?? "dashboard"}
+            key={`${returnedFrom?.applicantId ?? "dashboard"}:${reloadKey}`}
             api={api}
             capabilities={{ desktop }}
-            {...(desktopState ? { desktop: desktopState } : {})}
+            {...(portal ? { portal } : {})}
+            locations={locations}
+            onSecondary={(kind, applicant) => {
+              if (!portal) return;
+              if (kind === "what_happened") setOpen({ kind: "journal", applicant });
+              else void portal.openSaved(applicant.id);
+            }}
             {...(returnedFrom ? { returnedFrom } : {})}
             onAction={onAction}
             onNewApplicant={() => {
               setReturnedFrom(undefined);
               go("#/applicants/new");
             }}
-            onSubmitToPortal={() => window.alert("Submitting to the portal comes next (spec 0005).")}
+            onSubmitToPortal={submitToPortal}
           />
         ) : (
           <ApplicantPage
@@ -120,6 +180,30 @@ export function AppPages({ api, documents, previewDesktop = false, desktopState,
           />
         )}
       </AppShell>
+      {open?.kind === "journal" && portal && (
+        <JournalDialog name={fullName(open.applicant.newName)} load={() => portal.journal(open.applicant.id)} onClose={() => setOpen(undefined)} />
+      )}
+      {open?.kind === "check_portal" && portal && (
+        <CheckPortalDialog
+          name={fullName(open.applicant.newName)}
+          onOpenHistory={() => void portal.openHistory()}
+          onClose={() => {
+            setOpen(undefined);
+            setReloadKey((k) => k + 1);
+          }}
+          onFound={async (applicationId) => {
+            const full = await api.getApplicant(open.applicant.id);
+            const districtId = full.details.location.district?.id;
+            if (!districtId) throw new Error("Choose the district first (Edit details), then enter the ID.");
+            await api.reportSubmission(full.id, { type: "created", applicationId, districtId, byHand: true });
+            await retry({ ...open.applicant, stage: "ready_to_submit" });
+          }}
+          onNotCreated={async () => {
+            await api.reportSubmission(open.applicant.id, { type: "not_created" });
+            await retry({ ...open.applicant, stage: "ready_to_submit" });
+          }}
+        />
+      )}
     </LinkedHereContext.Provider>
   );
 }

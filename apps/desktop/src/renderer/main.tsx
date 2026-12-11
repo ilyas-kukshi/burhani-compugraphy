@@ -5,7 +5,7 @@ import { AppPages, Button, SessionProvider, type DesktopDocuments } from "@bc/ui
 import templateUrl from "@bc/core/assets/forms/gazette-name-change/NameChangeAppFormEng.pdf?url";
 import "@bc/ui/tokens.css";
 import type { DesktopBridge } from "../bridge";
-import { desktopLocations } from "./locations";
+import { withLiveLists } from "./locations";
 
 /**
  * The desktop app's screens (spec 0004): the website's pages with the desktop parts switched on,
@@ -21,6 +21,8 @@ const bridge = window.desktop;
 const saved = await bridge.token();
 const api = new HttpApiClient({ baseUrl: bridge.backendUrl, auth: "token", ...(saved ? { token: saved } : {}), onToken: (t) => void bridge.saveToken(t) });
 const documents: DesktopDocuments = bridge.documents;
+const portal = bridge.portal;
+const locations = withLiveLists(() => bridge.portal.liveLists());
 const loadTemplate = async () => new Uint8Array(await (await fetch(templateUrl)).arrayBuffer());
 
 function SignInButton() {
@@ -57,7 +59,7 @@ function SignInButton() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <SessionProvider api={api} signInButton={() => <SignInButton />}>
-      <AppPages api={api} documents={documents} locations={desktopLocations} loadTemplate={loadTemplate} />
+      <AppPages api={api} documents={documents} portal={portal} locations={locations} loadTemplate={loadTemplate} />
     </SessionProvider>
   </StrictMode>,
 );

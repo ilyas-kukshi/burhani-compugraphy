@@ -11,6 +11,7 @@ export function checklistFor(details: ApplicantDetails, documents: PreparingChec
   return {
     detailsMissing: validateDetails(details).missing.length,
     ...(details.source === "generated_form" ? { formGenerated } : {}),
+    ...(locationComplete(details.location) ? {} : { locationNeeded: true }),
     documents,
   };
 }

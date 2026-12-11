@@ -41,7 +41,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
 };
 
 export interface ChecklistItem {
-  item: "details" | "form" | "documents";
+  item: "details" | "location" | "form" | "documents";
   label: string;
   done: boolean;
   status: string;
@@ -65,6 +65,16 @@ export function checklistItems(applicant: ApplicantSummary): ChecklistItem[] {
     status: detailsDone ? "Complete" : `${c.detailsMissing} missing`,
     ...(detailsDone ? {} : { action: { kind: "edit_details", label: "Edit details" } as NextAction }),
   });
+
+  if (c.locationNeeded) {
+    items.push({
+      item: "location",
+      label: "District, taluka, village",
+      done: false,
+      status: "Needed before submitting",
+      action: { kind: "edit_details", label: "Choose" },
+    });
+  }
 
   if (c.formGenerated !== undefined) {
     items.push({

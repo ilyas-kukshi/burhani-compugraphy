@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiSignInRequired, type ApiClient } from "@bc/api-client";
-import type { ApplicantSummary, Batch, Source, Stage } from "@bc/contracts";
+import type { Applicant, ApplicantSummary, Batch, Location, Source, Stage } from "@bc/contracts";
 import {
   countByStage,
   filterApplicants,
@@ -16,8 +16,11 @@ import { Button } from "../../../components/Button";
 import { useCan, useSession } from "../../../access/SessionContext";
 import { ApplicantList } from "./ApplicantList";
 import { BatchSelector } from "./BatchSelector";
-import { ConfirmSubmitDialog } from "./ConfirmSubmitDialog";
-import { PortalSessionStrip, type DesktopState } from "./PortalSessionStrip";
+import { SubmitDialog } from "./SubmitDialog";
+import type { LocationSource } from "../applicant/LocationPicker";
+import type { DesktopPortal } from "../portal/adapter";
+import { PortalStrip } from "../portal/PortalStrip";
+import { usePortal } from "../portal/usePortal";
 import { StageTabs } from "./StageTabs";
 import { Connecting, NoApplicants, Unreachable } from "./states";
 import styles from "./Dashboard.module.css";
@@ -30,21 +33,30 @@ export interface Capabilities {
 export interface DashboardProps {
   api: ApiClient;
   capabilities: Capabilities;
-  /** Desktop only: portal session and run progress. */
-  desktop?: DesktopState;
+  /** Desktop only: Aaple Sarkar and submitting (spec 0005). */
+  portal?: DesktopPortal;
+  /** District / taluka / village lists, for applicants missing them when submitting. */
+  locations?: LocationSource;
   onAction: (kind: NextActionKind, applicant: ApplicantSummary) => void;
+  /** Secondary actions on a row (desktop): what happened on the portal, open a submitted one there. */
+  onSecondary?: (kind: SecondaryAction, applicant: ApplicantSummary) => void;
   onNewApplicant: () => void;
-  /** Called after the operator confirms, with the applicants to submit to the portal. */
-  onSubmitToPortal: (applicants: ApplicantSummary[]) => void;
+  /**
+   * Called when the operator confirms Submit: saves any locations chosen in the dialog, creates the
+   * batch and starts the run. Rejects with a message to show in the dialog.
+   */
+  onSubmitToPortal: (applicants: Applicant[], chosen: Record<string, Location>) => Promise<void>;
   /** Just saved on the applicant page: open on that applicant's tab and show the message. */
   returnedFrom?: { applicantId: string; message: string };
 }
+
+export type SecondaryAction = "what_happened" | "open_on_portal";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; applicants: ApplicantSummary[]; batches: Batch[] };
 
 const LIST_ID = "gazette-applicants";
 
-export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant, onSubmitToPortal, returnedFrom }: DashboardProps) {
+export function Dashboard({ api, capabilities, portal, locations, onAction, onSecondary, onNewApplicant, onSubmitToPortal, returnedFrom }: DashboardProps) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [scope, setScope] = useState<BatchScope>("all");
   const [stage, setStage] = useState<Stage>("needs_fix");
@@ -80,6 +92,21 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
     void fetchAll();
   }, [fetchAll]);
 
+  // While submitting, the list follows the run without flashing "Connecting…".
+  const reloadQuietly = useCallback(async () => {
+    try {
+      const [applicants, batches] = await Promise.all([api.listApplicants(), api.listBatches()]);
+      setLoad((current) => (current.status === "ready" ? { status: "ready", applicants, batches } : current));
+    } catch {
+      // The next change tries again.
+    }
+  }, [api]);
+  const view = usePortal(capabilities.desktop ? portal : undefined);
+  const runKey = view?.run ? `${view.run.progress?.index}:${view.run.progress?.step}:${Boolean(view.run.result)}` : "";
+  useEffect(() => {
+    if (runKey) void reloadQuietly();
+  }, [runKey, reloadQuietly]);
+
   const all = load.status === "ready" ? load.applicants : [];
   const scoped = useMemo(() => inBatch(all, scope), [all, scope]);
   const counts = useMemo(() => countByStage(scoped), [scoped]);
@@ -99,7 +126,7 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
     <header className={styles.header}>
       <div className={styles.heading}>
         <h1 className={styles.title}>Gazette: change of name</h1>
-        {capabilities.desktop && desktop && <PortalSessionStrip {...desktop} />}
+        {capabilities.desktop && portal && view && <PortalStrip portal={portal} view={view} />}
       </div>
       {/* The empty state has its own New applicant button; one clear action is enough. */}
       {!isEmpty && can("applicants.create") && (
@@ -172,22 +199,26 @@ export function Dashboard({ api, capabilities, desktop, onAction, onNewApplicant
         }}
         desktop={capabilities.desktop}
         onAction={onAction}
+        {...(onSecondary ? { onSecondary } : {})}
         selected={effectiveSelection}
         onToggleSelected={(a) => setSelected(toggleSelected(effectiveSelection, a))}
         onSelectAll={(on) => setSelected(on ? selectAllShown(visible) : new Set())}
         onSubmit={() => setConfirming(true)}
         onClearSelection={() => setSelected(new Set())}
       />
-      {confirming && (
-        <ConfirmSubmitDialog
+      {confirming && portal && view && locations && (
+        <SubmitDialog
+          api={api}
           applicants={selectedApplicants}
-          loggedIn={desktop?.session.loggedIn ?? false}
-          onLogin={desktop?.onLogin}
+          status={view.status}
+          locations={locations}
+          onLogin={() => void portal.login()}
           onCancel={() => setConfirming(false)}
-          onConfirm={() => {
+          onSubmit={async (applicants, chosen) => {
+            await onSubmitToPortal(applicants, chosen);
             setConfirming(false);
             setSelected(new Set());
-            onSubmitToPortal(selectedApplicants);
+            void reloadQuietly();
           }}
         />
       )}

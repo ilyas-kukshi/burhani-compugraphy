@@ -29,6 +29,7 @@ interface Props {
   onClearAll: () => void;
   desktop: boolean;
   onAction: (kind: NextActionKind, applicant: ApplicantSummary) => void;
+  onSecondary?: (kind: "what_happened" | "open_on_portal", applicant: ApplicantSummary) => void;
   selected: ReadonlySet<string>;
   onToggleSelected: (applicant: ApplicantSummary) => void;
   onSelectAll: (all: boolean) => void;
@@ -47,7 +48,7 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 }
 
 export function ApplicantList(props: Props) {
-  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
+  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
   const can = useCan();
   // Selecting for submission is a desktop action, and only for roles that may submit.
   const desktop = onDesktop && can("applicants.submit");
@@ -157,6 +158,16 @@ export function ApplicantList(props: Props) {
                         </Button>
                       ) : (
                         <span className={styles.elsewhere}>In the desktop app</span>
+                      )}
+                      {onDesktop && onSecondary && a.stage === "needs_fix" && a.batchId && (
+                        <Button variant="quiet" onClick={() => onSecondary("what_happened", a)}>
+                          What happened
+                        </Button>
+                      )}
+                      {onDesktop && onSecondary && a.stage === "submitted" && a.applicationId && can("applicants.submit", a) && (
+                        <Button variant="quiet" onClick={() => onSecondary("open_on_portal", a)}>
+                          Open on portal
+                        </Button>
                       )}
                     </td>
                   </tr>

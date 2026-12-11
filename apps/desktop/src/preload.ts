@@ -29,6 +29,7 @@ const bridge: DesktopBridge = {
   },
   portal: {
     status: () => ipcRenderer.invoke(CHANNELS.portalStatus),
+    recheck: () => ipcRenderer.invoke(CHANNELS.portalRecheck),
     onStatus: (listener) => on(CHANNELS.portalStatusChanged, listener),
     login: () => ipcRenderer.invoke(CHANNELS.portalLogin),
     logout: () => ipcRenderer.invoke(CHANNELS.portalLogout),

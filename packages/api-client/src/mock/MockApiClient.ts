@@ -106,6 +106,7 @@ export class MockBackend {
     this.people = empty ? [] : clone(SAMPLE_PEOPLE);
     this.applicants = empty ? [] : clone(SAMPLE_APPLICANTS).map(sampleApplicant);
     this.batches = empty ? [] : clone(SAMPLE_BATCHES);
+    this.portalAccount = empty ? undefined : { username: "burhani", salutation: "MR", dateOfBirth: "01/01/1970", gender: "M", email: "owner@example.com" };
   }
 
   id(prefix: string) {

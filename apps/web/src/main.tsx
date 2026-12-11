@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { HttpApiClient, MockApiClient, SAMPLE_OWNER_EMAIL, type ApiClient, type MockApiClientOptions } from "@bc/api-client";
-import { AppPages, Button, SessionProvider } from "@bc/ui";
+import { AppPages, Button, samplePortal, SessionProvider } from "@bc/ui";
 import templateUrl from "@bc/core/assets/forms/gazette-name-change/NameChangeAppFormEng.pdf?url";
 import "@bc/ui/tokens.css";
 import { DesktopSignIn } from "./DesktopSignIn";
@@ -20,6 +20,8 @@ import { setWaking, useWaking } from "./waking";
 const params = new URLSearchParams(window.location.search);
 const sampleMode = import.meta.env.MODE === "sample";
 const previewDesktop = params.get("desktop") === "1";
+/** ?desktop=1 shows the desktop-only controls with a stand-in portal window (for review). */
+const previewPortal = samplePortal("ready");
 const api: ApiClient = sampleMode
   ? new MockApiClient({ scenario: (params.get("scenario") ?? "default") as NonNullable<MockApiClientOptions["scenario"]>, delayMs: 300 })
   : new HttpApiClient({ onWaking: setWaking });
@@ -59,7 +61,7 @@ function Pages() {
     <AppPages
       api={api}
       previewDesktop={previewDesktop}
-      {...(previewDesktop ? { desktopState: { session: { loggedIn: true } } } : {})}
+      {...(previewDesktop ? { portal: previewPortal } : {})}
       locations={webLocations}
       loadTemplate={loadTemplate}
     />

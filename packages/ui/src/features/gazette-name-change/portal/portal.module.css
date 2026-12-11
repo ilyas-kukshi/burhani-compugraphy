@@ -1,0 +1,70 @@
+.text {
+  margin: 0;
+  color: var(--ink-2);
+  max-width: 62ch;
+}
+
+.field {
+  display: grid;
+  gap: var(--s1, 4px);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.input {
+  font: inherit;
+  font-size: var(--text-md, 1rem);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--rule-strong, var(--rule));
+  border-radius: var(--radius-control);
+  color: var(--ink);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  margin: 0;
+  color: var(--amber-text);
+  font-size: var(--text-sm);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+.steps {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0 0 0 var(--s5);
+  font-size: var(--text-sm);
+}
+
+.steps li[data-failed] .what {
+  color: var(--amber-text);
+  font-weight: 600;
+}
+
+.when {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.what {
+  color: var(--ink);
+}
+
+.note {
+  color: var(--ink-2);
+}
+
+.shot {
+  display: block;
+  max-width: 100%;
+  margin-top: var(--s2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+}

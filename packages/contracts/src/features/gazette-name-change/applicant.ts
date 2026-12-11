@@ -59,6 +59,8 @@ export interface PreparingChecklist {
   detailsMissing: number;
   /** Only for applicants whose form is generated here; undefined for handwritten / agent forms. */
   formGenerated?: boolean;
+  /** True while district, taluka and village aren't all chosen: needed before submitting (spec 0005). */
+  locationNeeded?: boolean;
   documents: {
     /** A local documents folder has been linked (desktop). */
     linked: boolean;

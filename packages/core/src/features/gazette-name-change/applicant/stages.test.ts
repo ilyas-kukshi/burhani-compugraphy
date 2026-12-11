@@ -21,8 +21,14 @@ const applicant = (overrides: Partial<Applicant> = {}): Applicant => {
 describe("checklistFor", () => {
   it("counts missing details and adds the form item only for forms generated here", () => {
     const docs = { linked: false, checked: 0, total: 5 };
-    expect(checklistFor(makeDetails({ reason: "", pincode: "" }), docs, false)).toEqual({ detailsMissing: 2, formGenerated: false, documents: docs });
-    expect(checklistFor(makeDetails({ source: "handwritten_form" }), docs, false)).toEqual({ detailsMissing: 0, documents: docs });
+    expect(checklistFor(makeDetails({ reason: "", pincode: "" }), docs, false)).toEqual({ detailsMissing: 2, formGenerated: false, locationNeeded: true, documents: docs });
+    expect(checklistFor(makeDetails({ source: "handwritten_form" }), docs, false)).toEqual({ detailsMissing: 0, locationNeeded: true, documents: docs });
+  });
+
+  it("notes a missing district, taluka or village (needed before submitting)", () => {
+    const docs = { linked: false, checked: 0, total: 5 };
+    const location = { district: { id: "1", name: "Thane" }, taluka: { id: "2", name: "Thane" }, village: { id: "3", name: "Airoli" } };
+    expect(checklistFor(makeDetails({ source: "handwritten_form", location }), docs, false)).toEqual({ detailsMissing: 0, documents: docs });
   });
 });
 

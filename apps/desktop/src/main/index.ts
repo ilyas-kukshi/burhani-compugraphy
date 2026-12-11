@@ -130,7 +130,10 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.linkedHere, async () => Object.keys(await links.all()));
 
   // Aaple Sarkar and submitting (spec 0005).
-  portal = new PortalWindow();
+  // BC_PORTAL_AAPLE / BC_PORTAL_GAZETTE point the app at a stand-in portal (reviews and tests only).
+  const aaple = process.env.BC_PORTAL_AAPLE;
+  const gazette = process.env.BC_PORTAL_GAZETTE;
+  portal = new PortalWindow(aaple && gazette ? { aapleSarkar: aaple, gazette } : undefined);
   const journal = new Journal(join(data(), "journal"));
   void journal.prune();
   const locations = new LocationsStore(join(data(), "live-lists.json"));
@@ -148,6 +151,7 @@ app.whenReady().then(async () => {
   submissions.onChange((run) => send(CHANNELS.portalRunChanged, run));
   const p = portal;
   ipcMain.handle(CHANNELS.portalStatus, () => (p.status === "checking" ? p.check() : p.status));
+  ipcMain.handle(CHANNELS.portalRecheck, () => p.check());
   ipcMain.handle(CHANNELS.portalLogin, () => p.login());
   ipcMain.handle(CHANNELS.portalLogout, () => p.logout());
   ipcMain.handle(CHANNELS.portalShow, () => p.show());

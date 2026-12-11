@@ -25,6 +25,8 @@ export interface DesktopBridge {
   /** Aaple Sarkar and submitting (spec 0005). */
   portal: {
     status(): Promise<PortalState>;
+    /** Asks the portal again (Try again). */
+    recheck(): Promise<PortalState>;
     onStatus(listener: (state: PortalState) => void): () => void;
     /** Shows the portal window on Aaple Sarkar for the operator to log in. */
     login(): Promise<void>;
@@ -63,6 +65,7 @@ export const CHANNELS = {
   linkedHere: "documents:linked-here",
   changed: "documents:changed",
   portalStatus: "portal:status",
+  portalRecheck: "portal:recheck",
   portalStatusChanged: "portal:status-changed",
   portalLogin: "portal:login",
   portalLogout: "portal:logout",

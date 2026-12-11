@@ -1,6 +1,9 @@
 import type { Applicant, ApplicantDetails, ApplicantSummary } from "@bc/contracts";
 import { formFingerprint } from "@bc/core";
+import { SAMPLE_PEOPLE } from "./samplePeople.js";
 
+const OWNER = { id: SAMPLE_PEOPLE[0]!.id, name: SAMPLE_PEOPLE[0]!.name! };
+const HUZAIFA = { id: SAMPLE_PEOPLE[1]!.id, name: SAMPLE_PEOPLE[1]!.name! };
 
 const ADDRESSES = [
   "FLAT 12, SAI KRUPA CHS, SECTOR 8, AIROLI, NAVI MUMBAI",
@@ -26,5 +29,14 @@ export function sampleApplicant(summary: ApplicantSummary, index: number): Appli
     location: {},
   };
   const generated = summary.checklist?.formGenerated === true || (summary.source === "generated_form" && summary.stage !== "preparing");
-  return { ...summary, details, ...(generated ? { formFingerprint: formFingerprint(details) } : {}) };
+  const by = index % 3 === 1 ? HUZAIFA : OWNER;
+  return {
+    ...summary,
+    details,
+    ...(generated ? { formFingerprint: formFingerprint(details) } : {}),
+    version: 1,
+    createdAt: summary.updatedAt,
+    createdBy: by,
+    updatedBy: by,
+  };
 }

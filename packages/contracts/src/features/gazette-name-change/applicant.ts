@@ -1,3 +1,5 @@
+import type { PersonRef } from "../../access.js";
+
 /**
  * Applicant data for the Gazette change-of-name feature, as exchanged between
  * the backend and its clients. See docs/specs/0001-dashboard.md and 0002-new-applicant.md.
@@ -102,6 +104,13 @@ export interface ApplicantDetails {
 /** Full applicant record. */
 export interface Applicant extends ApplicantSummary {
   details: ApplicantDetails;
+  /** Goes up by one on every save; an update must name the version it started from (spec 0003). */
+  version: number;
+  /** ISO 8601. */
+  createdAt: string;
+  /** Who added it; decides "own" for roles scoped to their own applicants. */
+  createdBy: PersonRef;
+  updatedBy: PersonRef;
   /**
    * Fingerprint of the printed fields when the form was last generated, to tell whether
    * a later edit means the printed form no longer matches. Undefined if never generated.
@@ -116,4 +125,14 @@ export interface Batch {
   name: string;
   /** ISO 8601 timestamp. */
   createdAt: string;
+}
+
+/** Saving edited details: names the version the edit started from. */
+export interface UpdateApplicantRequest {
+  details: ApplicantDetails;
+  version: number;
+}
+
+export interface FormGeneratedRequest {
+  fingerprint: string;
 }

@@ -11,5 +11,7 @@
  * - No Node-only or browser-only APIs.
  * - One folder per feature: src/features/<feature-id>/ (e.g. gazette-name-change).
  */
+export * from "./access.js";
+export * from "./api.js";
 export * from "./features/gazette-name-change/applicant.js";
 export * from "./features/gazette-name-change/locations.js";

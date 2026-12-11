@@ -1,6 +1,6 @@
 # Spec 0004: Desktop app, document folders and checks
 
-Status: **draft** (2026-12-12)
+Status: **approved** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Depends on: specs 0001–0003. Feature notes: `docs/features/gazette-name-change.md` (file names, slots,
 rules). Portal facts: `docs/portals/gazette-name-change.md` (upload limits).
@@ -187,14 +187,9 @@ Build:
 - Code signing and automatic updates (see Questions).
 - Picking district/taluka/village from the pincode automatically (today it's picked by hand).
 
-## Questions
+## Decided
 
-1. **Signing the installers:** fine to ship **unsigned** for now (each person clicks past a one-time
-   warning)? Signing for Mac needs an Apple Developer account (about $99 a year); for Windows a
-   code-signing certificate. Both can be added later without changing the app.
-2. **Which computers first?** Mac, Windows, or both from day one? (Both are built either way; this
-   decides which I test hands-on with you first.)
-3. **Sample scans:** can you put a few real, signed application-form scans (blank, signed, a minor's
-   with a guardian signature, a skewed one) somewhere I can read, with customer details you're happy
-   for me to see? They're needed to tune the signature check and stay out of the repo; I'd make
-   synthetic ones for the tests.
+- Installers ship **unsigned** for now; signing and automatic updates later.
+- **Mac first** for hands-on testing; Windows is built too.
+- **Real signed scans come later.** The signature check is built and tested on synthetic scans; it
+  answers "unclear" whenever it isn't confident, and is tuned on real scans once they're shared.

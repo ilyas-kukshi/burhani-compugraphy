@@ -1,0 +1,58 @@
+.page {
+  display: grid;
+  gap: var(--s6);
+  width: 100%;
+  max-width: 80rem;
+  padding: var(--s6) var(--s6) var(--s7);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-bottom: calc(var(--s4) * -1); /* batch selector sits close under the title */
+}
+
+.heading {
+  display: grid;
+  gap: var(--s2);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 620;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(15rem, 1fr);
+  gap: var(--s6);
+  align-items: start;
+}
+
+.notice {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border-left: 3px solid var(--amber);
+  background: var(--amber-wash);
+  color: var(--amber-text);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 960px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .page {
+    padding: var(--s4) var(--s4) var(--s6);
+    gap: var(--s5);
+  }
+}

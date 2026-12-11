@@ -1,0 +1,38 @@
+.pair {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--s2);
+  row-gap: 0.1rem;
+  min-width: 0;
+}
+
+.label {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+  font-weight: 420;
+  letter-spacing: 0.01em;
+}
+
+.name {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  letter-spacing: 0.035em;
+  font-stretch: 100%;
+}
+
+/* The old name recedes; the new name is the one being published. */
+.old {
+  font-size: var(--text-sm);
+  font-weight: 430;
+  color: var(--ink-2);
+}
+
+.new {
+  font-size: var(--text-md);
+  font-weight: 640;
+  color: var(--ink);
+}

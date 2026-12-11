@@ -12,6 +12,7 @@
     "@bc/automation": "*",
     "@bc/contracts": "*",
     "@bc/core": "*",
-    "@bc/ui": "*"
+    "@bc/ui": "*",
+    "sharp": "^0.34.5"
   }
 }

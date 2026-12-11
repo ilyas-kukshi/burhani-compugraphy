@@ -5,7 +5,8 @@ Automation platform for Burhani Compugraphy. The first feature automates **Mahar
 form, run the portal filling and document uploads in batches, then review, edit and pay each
 application. More automations will be added as separate features.
 
-> Status: project skeleton only. No feature code yet.
+> Status: dashboard, new applicant with form generation, and the backend with Google sign-in and
+> people/roles are built (specs 0001–0003). Desktop app and portal automation are next.
 
 ## Layout
 
@@ -25,6 +26,8 @@ docs/
   portals/gazette-name-change.md   How the portal behaves (URLs, fields, upload slots, recovery)
 scripts/
   check-boundaries.mjs             Enforces docs/decoupling.md
+tests/contract/                    Shared suites: the backend and the sample client must behave the same
+render.yaml                        Render Blueprint: one free service for website + API
 ```
 
 ## Getting started
@@ -33,8 +36,13 @@ Requires Node 22 (`.nvmrc`).
 
 ```bash
 npm install
-npm run check        # dependency-boundary check + TypeScript build of all workspaces
+npm run check                      # boundaries + TypeScript build + all tests
+npm run dev:sample -w @bc/web      # the website on sample data, no backend needed
+npm run dev -w @bc/web             # the website against a backend on :8080 (see apps/backend/.env.example)
 ```
+
+Backend tests run on an in-memory store everywhere, and on a real MongoDB when `MONGODB_TEST_URI` is set
+(CI does this). Going live: [docs/going-live.md](docs/going-live.md).
 
 ## Ground rules
 

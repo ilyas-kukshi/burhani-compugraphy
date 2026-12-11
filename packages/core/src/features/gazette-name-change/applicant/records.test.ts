@@ -41,6 +41,6 @@ describe("applicant records", () => {
   });
 
   it("keeps the list view free of details and audit fields", () => {
-    expect(Object.keys(summaryOf(created())).sort()).toEqual(["checklist", "id", "newName", "oldName", "source", "stage", "updatedAt"]);
+    expect(Object.keys(summaryOf(created())).sort()).toEqual(["checklist", "createdBy", "id", "newName", "oldName", "source", "stage", "updatedAt"]);
   });
 });

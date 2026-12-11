@@ -1,0 +1,65 @@
+.page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--s5);
+  background: var(--paper);
+}
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--s5);
+  background: rgb(29 37 53 / 0.45);
+}
+
+.card {
+  display: grid;
+  gap: var(--s4);
+  width: min(100%, 24rem);
+  padding: var(--s6) var(--s5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.wordmark {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.wordmark span {
+  display: block;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.button {
+  min-height: 2.75rem;
+}
+
+.problem {
+  margin: 0;
+  padding: var(--s3);
+  border-left: 3px solid var(--amber);
+  background: var(--amber-wash);
+  color: var(--amber-text);
+  font-size: var(--text-sm);
+}
+
+.note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-3);
+}

@@ -7,7 +7,11 @@ const src = (pkg: string) => fileURLToPath(new URL(`../../packages/${pkg}/src/in
 export default defineConfig({
   plugins: [react()],
   // The location lists and template live in packages/core; allow the dev server to read them.
-  server: { fs: { allow: ["../.."] } },
+  server: {
+    fs: { allow: ["../.."] },
+    // In development the backend runs on :8080; the website calls it on the same address, as in production.
+    proxy: { "/api": "http://localhost:8080" },
+  },
   resolve: {
     alias: {
       "@bc/contracts": src("contracts"),

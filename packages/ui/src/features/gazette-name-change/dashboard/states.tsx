@@ -21,7 +21,14 @@ export function Unreachable({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-export function NoApplicants({ onNewApplicant }: { onNewApplicant: () => void }) {
+export function NoApplicants({ onNewApplicant }: { onNewApplicant?: () => void }) {
+  if (!onNewApplicant) {
+    return (
+      <div className={styles.state}>
+        <p className={styles.headline}>No applicants yet</p>
+      </div>
+    );
+  }
   return (
     <div className={styles.state}>
       <p className={styles.headline}>Add your first applicant</p>

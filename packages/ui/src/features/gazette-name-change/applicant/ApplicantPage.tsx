@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { ApiConflictError, ApiForbiddenError, ApiValidationError, type ApiClient } from "@bc/api-client";
+import { ApiConflictError, ApiForbiddenError, ApiSignInRequired, ApiValidationError, type ApiClient } from "@bc/api-client";
 import { SOURCES, type Applicant, type ApplicantDetails, type ApplicantSummary, type PersonName, type Source } from "@bc/contracts";
 import {
   ADDRESS_MAX,
@@ -15,6 +15,7 @@ import {
   type DetailField,
 } from "@bc/core";
 import { Button } from "../../../components/Button";
+import { useCan, useSession } from "../../../access/SessionContext";
 import { LocationPicker, type LocationSource } from "./LocationPicker";
 import { FormReady } from "./FormReady";
 import styles from "./ApplicantPage.module.css";
@@ -60,6 +61,8 @@ const blank = (): ApplicantDetails => ({
 type Loaded = { details: ApplicantDetails; applicant?: Applicant; existing: ApplicantSummary[] };
 type Ready = { applicant: Applicant; bytes: Uint8Array; fileName: string };
 
+const changedAt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
 const nameOf = (a: Applicant) => fullName(a.newName) || fullName(a.oldName) || "the applicant";
 
 export function ApplicantPage({ api, applicantId, locations, loadTemplate, confirmDiscard = () => window.confirm("Discard your changes?"), onDone, onCancel }: ApplicantPageProps) {
@@ -73,6 +76,8 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
   const [savedId, setSavedId] = useState<string | undefined>(applicantId);
   /** The version this edit started from (spec 0003): saving over a newer one is refused. */
   const [version, setVersion] = useState<number | undefined>();
+  const can = useCan();
+  const session = useSession();
   const [ready, setReady] = useState<Ready | undefined>();
 
   useEffect(() => {
@@ -132,6 +137,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
   }
 
   const editing = Boolean(loaded.applicant);
+  const mayEdit = loaded.applicant ? can("applicants.edit", loaded.applicant) : can("applicants.create");
   const dirty = JSON.stringify(details) !== JSON.stringify(loaded.details);
   const duplicate = findDuplicate(details, loaded.existing, savedId);
   const formStale = loaded.applicant && details.source === "generated_form" && formNoLongerMatches(loaded.applicant, details);
@@ -140,7 +146,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
     if (!dirty || confirmDiscard()) onCancel();
   };
 
-  const save = async (generate: boolean) => {
+  const save = async (generate: boolean, afterSignIn = false): Promise<void> => {
     setSubmitted(true);
     setProblem(undefined);
     if (!isValid(check)) return;
@@ -166,6 +172,12 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
       setVersion(marked.version);
       setReady({ applicant: marked, bytes: result.bytes, fileName: result.fileName });
     } catch (e) {
+      // The sign-in ended: sign in again over the page, then save what was typed.
+      if (e instanceof ApiSignInRequired && session && !afterSignIn) {
+        setSaving(false);
+        await session.reauthenticate();
+        return save(generate, true);
+      }
       if (e instanceof ApiValidationError) setFieldOverrides(e.errors as Partial<Record<DetailField, string>>);
       // Conflicts and refusals carry their own message; anything else is a connection problem.
       setProblem(e instanceof ApiConflictError || e instanceof ApiForbiddenError ? e.message : "Couldn't save. Check the connection and try again.");
@@ -214,7 +226,13 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
           ← Dashboard
         </Button>
         <h1 className={styles.title}>{editing ? "Edit applicant" : "New applicant"}</h1>
-        {loaded.applicant && <p className={styles.muted}>Stage: {STAGE_LABELS[loaded.applicant.stage]}</p>}
+        {loaded.applicant && (
+          <p className={styles.muted}>
+            Stage: {STAGE_LABELS[loaded.applicant.stage]}
+            <br />
+            Last changed by {loaded.applicant.updatedBy.name}, {changedAt.format(new Date(loaded.applicant.updatedAt))}
+          </p>
+        )}
       </div>
 
       <form
@@ -314,10 +332,12 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
           <Button variant="quiet" onClick={cancel}>
             Cancel
           </Button>
-          <Button type="submit" variant={details.source === "generated_form" ? "secondary" : "primary"} disabled={saving}>
-            {saving ? "Saving…" : "Save"}
-          </Button>
-          {details.source === "generated_form" && (
+          {mayEdit && (
+            <Button type="submit" variant={details.source === "generated_form" ? "secondary" : "primary"} disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          )}
+          {mayEdit && details.source === "generated_form" && can("applicants.generateForm", loaded.applicant) && (
             <Button variant="primary" disabled={saving} onClick={() => void save(true)}>
               Save and generate form
             </Button>

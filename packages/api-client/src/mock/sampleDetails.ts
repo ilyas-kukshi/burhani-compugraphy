@@ -16,7 +16,7 @@ const ADDRESSES = [
 const TOO_LONG = "FLAT NO 1204, B WING, SAI KRUPA CO OPERATIVE HOUSING SOCIETY, PLOT NO 23, SECTOR 8, AIROLI, NAVI MUMBAI";
 
 /** Sample details for a sample applicant, consistent with its summary. */
-export function sampleApplicant(summary: ApplicantSummary, index: number): Applicant {
+export function sampleApplicant(summary: Omit<ApplicantSummary, "createdBy">, index: number): Applicant {
   const details: ApplicantDetails = {
     source: summary.source,
     oldName: summary.oldName,

@@ -1,4 +1,4 @@
-import { PERMISSION_NAMES, type PermissionName, type RoleId, type Scope } from "@bc/contracts";
+import { PERMISSION_NAMES, type PermissionName, type RoleId, type Scope, type Session } from "@bc/contracts";
 
 /**
  * Roles and what they may do (spec 0003, RBAC). The backend checks `can` on every request; screens use
@@ -44,4 +44,15 @@ export function can(actor: Actor, action: PermissionName, target?: Owned, roles:
   if (!scope) return false;
   if (!target || scope === "all") return true;
   return target.createdBy.id === actor.id;
+}
+
+/**
+ * The same answer as `can`, from a Session (what the backend sent), so screens follow whatever roles
+ * the backend has, without knowing them.
+ */
+export function sessionCan(session: Session, action: PermissionName, target?: Owned): boolean {
+  if (!session.person.active) return false;
+  const scope = session.permissions[action];
+  if (!scope) return false;
+  return !target || scope === "all" || target.createdBy.id === session.person.id;
 }

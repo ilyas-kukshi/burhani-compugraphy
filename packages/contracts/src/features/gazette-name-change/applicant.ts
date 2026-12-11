@@ -80,6 +80,8 @@ export interface ApplicantSummary {
   batchId?: string;
   /** ISO 8601 timestamp. */
   updatedAt: string;
+  /** Who added it; decides "own" for roles scoped to their own applicants (spec 0003). */
+  createdBy: PersonRef;
 }
 
 /** Everything entered on the New applicant page (spec 0002). Values are stored normalised (block letters). */
@@ -108,8 +110,6 @@ export interface Applicant extends ApplicantSummary {
   version: number;
   /** ISO 8601. */
   createdAt: string;
-  /** Who added it; decides "own" for roles scoped to their own applicants. */
-  createdBy: PersonRef;
   updatedBy: PersonRef;
   /**
    * Fingerprint of the printed fields when the form was last generated, to tell whether

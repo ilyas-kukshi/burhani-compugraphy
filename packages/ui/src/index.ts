@@ -2,9 +2,13 @@
  * @bc/ui: React components shared by the website and the desktop app.
  * Import "@bc/ui/tokens.css" once at the app root.
  */
-export { AppShell, type ShellNavItem } from "./components/AppShell";
+export { AppShell, type AppShellProps, type ShellAccount, type ShellNavItem } from "./components/AppShell";
 export { Button } from "./components/Button";
 export { Dashboard, type DashboardProps, type Capabilities } from "./features/gazette-name-change/dashboard/Dashboard";
 export type { DesktopState } from "./features/gazette-name-change/dashboard/PortalSessionStrip";
 export { ApplicantPage, type ApplicantPageProps } from "./features/gazette-name-change/applicant/ApplicantPage";
 export { type LocationSource } from "./features/gazette-name-change/applicant/LocationPicker";
+export { SessionProvider, type SessionProviderProps } from "./access/SessionProvider";
+export { useSession, useCan, type SessionValue } from "./access/SessionContext";
+export { SignInPage } from "./access/SignInPage";
+export { PeoplePage, type PeoplePageProps } from "./people/PeoplePage";

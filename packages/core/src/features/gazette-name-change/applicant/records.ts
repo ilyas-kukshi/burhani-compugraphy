@@ -87,6 +87,6 @@ export function formGeneratedRecord(current: Applicant, fingerprint: string, { b
 
 /** The list view of an applicant. */
 export function summaryOf(applicant: Applicant): ApplicantSummary {
-  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, createdBy: _cb, updatedBy: _ub, ...summary } = applicant;
+  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, updatedBy: _ub, ...summary } = applicant;
   return summary;
 }

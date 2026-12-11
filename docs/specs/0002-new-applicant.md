@@ -23,8 +23,7 @@ Usable on the website and the desktop app. Saves through the `ApiClient` (mock u
 | Address | Corresponding address, Address | Required, **up to 100 characters** (portal limit). English characters only. |
 | Pincode | Corresponding address, Pincode | Required, 6 digits starting with 4 (Maharashtra). |
 | Mobile No (printed on the form) | Corresponding address, Mobile No | Pre-filled from settings, editable per applicant. 10 digits. **Only printed on the form**: on the portal the mobile is always the logged-in account's locked number. |
-| Minor | Guardian signature line | Tick if the applicant is under 18. |
-| Date of birth (minors only) | n/a (portal only) | Required when Minor is ticked: at least 1 and under 18 years old (portal rule). Adults use the fixed date of birth from settings. |
+| Minor | Guardian signature line | Tick if the applicant is under 18. **Recorded only**: it changes nothing on the portal (see below); the document rules use it (spec 0004). |
 | District, Taluka, Village (optional) | n/a (portal only) | Chosen from the **same lists as Aaple Sarkar**, each list depending on the one before (district → taluka → village), with type-to-search. Optional here; the automation needs them, so if left empty they're asked for before submitting (spec 0005). |
 
 Printed but not entered:
@@ -37,9 +36,11 @@ Signatures are never verified as belonging to anyone. The document checks (spec 
 signature is **present** in each required place: old-name and new-name signatures, plus the guardian's
 for minors.
 
-Fixed portal values (salutation Mr., gender Male, email, adult date of birth, Open category) are not on
-this form. They live in settings and are used by the automation (spec 0005). For a minor, the portal's
-Minor box is ticked and the entered date of birth is used instead.
+**On the portal, the applicant details always belong to the account holder** (Burhani Compugraphy), never
+the person whose name is changing. Category is always Open, and the date of birth, salutation, gender,
+email and mobile are always the account holder's, from settings. This holds for every applicant,
+including minors and any caste. Only the **old and new names, reason, address, pincode and
+district/taluka/village** come from the applicant. The automation (spec 0005) uses exactly this split.
 
 ## Location lists (district, taluka, village)
 
@@ -95,7 +96,7 @@ Entry conveniences:
 │            │ Reason     [                                            ]    │
 │            │ Address    [                                     ] 64/100    │
 │            │ Pincode    [      ]   Mobile on form [9xxxxxxxxx]            │
-│            │ ☐ Minor    (Date of birth [  /  /    ])                      │
+│            │ ☐ Applicant is a minor                                       │
 │            │ Location (optional)  District ▾  Taluka ▾  Village ▾         │
 │            │                                                              │
 │            │        [Cancel]  [Save]  [Save and generate form]            │
@@ -119,7 +120,7 @@ Entry conveniences:
 Logic (`@bc/core`, pure):
 1. Normalising: uppercase, trims, collapses inner spaces; applies to names, reason and address.
 2. Validation returns a message per field for every rule in *What is entered* (names: letters and spaces
-   only; minor's date of birth 1 to under 18; mobile 10 digits), and none for valid input.
+   only; mobile 10 digits), and none for valid input.
 3. Old and new name identical (after normalising) is an error on the new name.
 4. Stage after save follows *Stages after saving*, for each source and for edits.
 5. Duplicate check flags an existing applicant with the same old and new name (ignoring the one being edited).
@@ -145,5 +146,8 @@ UI:
 - Suggesting district / taluka / village from the pincode and address: with the automation (spec 0005).
 - Refreshing the saved location lists from the portal: desktop app (spec 0004 or 0005).
 - Checking signatures are present on the scan (including the guardian's): document checks (spec 0004).
+- Document rules that use these details, e.g. minor → birth certificate required, middle name changed →
+  affidavit required. These **warn and need confirming rather than block** (spec 0004; see
+  `docs/features/gazette-name-change.md`).
 - Reading details from typed agent forms (OCR): later spec.
 - Marathi version of the form.

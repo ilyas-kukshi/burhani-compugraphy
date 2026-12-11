@@ -5,7 +5,7 @@ import { can } from "./permissions.js";
 export const PEOPLE_MESSAGES = {
   invalidEmail: "Enter a valid email address.",
   alreadyAdded: "This email has already been added.",
-  fixedOwner: "Set in Render: this account is always the Owner.",
+  fixedOwner: "Set in Vercel: this account is always the Owner.",
   self: "You can't change your own role or turn yourself off.",
   lastOwner: "There must always be at least one active Owner.",
   forbidden: API_MESSAGES.forbidden,

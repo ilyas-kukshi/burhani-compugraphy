@@ -67,7 +67,7 @@ export function PeoplePage({ api, confirm = (m) => window.confirm(m) }: PeoplePa
   /** Why this row's controls are off, if they are (the same rules the server applies). */
   const blocked = (person: Person): string | undefined => {
     if (!me) return undefined;
-    if (person.fixedOwner) return "Set in Render";
+    if (person.fixedOwner) return "Set in Vercel";
     if (person.id === me.id) return "That's you";
     return undefined;
   };

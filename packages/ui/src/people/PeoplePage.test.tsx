@@ -79,7 +79,7 @@ describe("People page", () => {
   it("shows the OWNER_EMAIL account as set in Render, with no controls", async () => {
     setup();
     const owner = await rowOf("Ilyas Kukshiwala");
-    expect(owner).toHaveTextContent("Set in Render");
+    expect(owner).toHaveTextContent("Set in Vercel");
     expect(within(owner).queryByRole("button")).not.toBeInTheDocument();
     expect(within(owner).queryByRole("combobox")).not.toBeInTheDocument();
   });

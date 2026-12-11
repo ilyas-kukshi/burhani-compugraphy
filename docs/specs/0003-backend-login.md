@@ -83,7 +83,7 @@ not changing every screen and endpoint.
 Someone has to be able to sign in before anyone can be added. The Google account in the `OWNER_EMAIL`
 setting is always allowed in as **Owner**: the first time it signs in, its account is created with your
 Google name. It can't be turned off or lose the Owner role from the website, so the business can never
-be locked out. Changing who that is means changing the setting in Render.
+be locked out. Changing who that is means changing the setting in Vercel.
 
 ## People page
 
@@ -107,7 +107,7 @@ People                                                     [ Add person ]
   applicants stay as they are.
 - **Rules:** nobody can change their own role or turn themselves off, and there must always be at least
   one active Owner, so the last Owner can't be changed or turned off. The `OWNER_EMAIL` account is shown
-  with "Set in Render" instead of these controls.
+  with "Set in Vercel" instead of these controls.
 - People are never deleted, only turned off, so "added by" and "changed by" keep their names.
 
 ## What the backend stores and does
@@ -231,6 +231,12 @@ and tested before Google sign-in uses them, and the People page comes right afte
 signed-in Owner). The plan sets the exact steps.
 
 ## Decided
+
+- **Hosting changed to Vercel Hobby** (2026-12-11, after approval): the Render workspace's free hours are
+  already used by FootieVerse's API. The website is served as static files and the API as one Vercel
+  function, still from one address, so sign-in still uses a same-site cookie. No keep-alive is needed
+  there (AC 21 applies when the backend runs as a long-lived server). This is a proof of concept with no
+  revenue; Vercel Hobby is for non-commercial use, so it moves to a paid plan before paid customer work.
 
 - Address: `burhani-compugraphy.onrender.com` (if the name is free on Render).
 - Sign-in lasts 30 days on a browser.

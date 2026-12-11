@@ -5,7 +5,7 @@
 export interface Config {
   mongodbUri: string;
   jwtSecret: string;
-  /** e.g. https://burhani-compugraphy.onrender.com; the keep-alive calls PUBLIC_URL/api/health. */
+  /** e.g. https://burhani-compugraphy.vercel.app. Decides whether the cookie is Secure; a long-running server also calls PUBLIC_URL/api/health to keep awake. */
   publicUrl: string;
   googleClientId: string;
   /** Always allowed in as Owner, and can't be turned off from the website. Lowercased. */
@@ -19,7 +19,7 @@ export const REQUIRED_SETTINGS = ["MONGODB_URI", "JWT_SECRET", "PUBLIC_URL", "GO
 
 export class ConfigError extends Error {
   constructor(readonly missing: string[]) {
-    super(`Missing settings: ${missing.join(", ")}. Set them in the environment (Render: Environment).`);
+    super(`Missing settings: ${missing.join(", ")}. Set them in the environment (Vercel: Project Settings, Environment Variables).`);
     this.name = "ConfigError";
   }
 }

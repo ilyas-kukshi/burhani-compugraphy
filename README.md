@@ -12,7 +12,7 @@ application. More automations will be added as separate features.
 
 ```
 apps/
-  backend/      Express 5 + MongoDB REST API (Render). Details and statuses only, no files.
+  backend/      Express 5 + MongoDB REST API (a Vercel function). Details and statuses only, no files.
   web/          React website: enter details, generate forms, review statuses.
   desktop/      Electron app (Windows + macOS): the website's screens plus local folders and automation.
 packages/
@@ -27,7 +27,7 @@ docs/
 scripts/
   check-boundaries.mjs             Enforces docs/decoupling.md
 tests/contract/                    Shared suites: the backend and the sample client must behave the same
-render.yaml                        Render Blueprint: one free service for website + API
+vercel.json, api/                  Vercel: website as static files, the API as one function
 ```
 
 ## Getting started
@@ -49,6 +49,6 @@ Backend tests run on an in-memory store everywhere, and on a real MongoDB when `
 - **No applicant data or documents in the repo or on the server.** Documents stay in local folders on
   the operator's computer.
 - **No secrets in the repo.** Each app has a `.env.example`; real values go in `.env` (git-ignored) or
-  the Render dashboard.
+  the Vercel project settings.
 - **Automation never enters passwords, solves CAPTCHAs or completes payments.** The operator does those.
 - Keep parts decoupled. `npm run check:boundaries` must pass (see [docs/decoupling.md](docs/decoupling.md)).

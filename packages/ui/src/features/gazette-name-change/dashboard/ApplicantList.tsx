@@ -144,7 +144,7 @@ export function ApplicantList(props: Props) {
                     <td data-label="Updated" className={styles.meta}>
                       {updated.format(new Date(a.updatedAt))}
                     </td>
-                    <td className={styles.actions}>
+                    <td className={a.stage === "preparing" ? styles.checklistCell : styles.actions}>
                       {a.stage === "preparing" ? (
                         <PreparingChecklist applicant={a} desktop={desktop} onAction={onAction} />
                       ) : selectable && desktop ? null : isAvailable(action.kind, desktop) ? (

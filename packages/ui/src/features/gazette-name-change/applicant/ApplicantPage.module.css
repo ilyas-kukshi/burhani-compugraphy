@@ -85,6 +85,7 @@
 .pair {
   display: grid;
   grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  align-items: start;
   gap: var(--s4);
 }
 
@@ -104,6 +105,7 @@
 
 .field {
   display: grid;
+  align-content: start; /* don't stretch the box when a neighbour shows a message */
   gap: var(--s1);
   min-width: 0;
 }

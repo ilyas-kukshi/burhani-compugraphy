@@ -7,9 +7,10 @@
   text-align: left;
 }
 
+/* One line per item: tick · label · status · action, aligned across items. */
 .item {
   display: grid;
-  grid-template-columns: 1rem 7.5rem minmax(0, auto) auto;
+  grid-template-columns: 0.8rem 7.25rem 6.5rem auto;
   align-items: center;
   column-gap: var(--s2);
   font-size: var(--text-sm);
@@ -19,6 +20,7 @@
 /* Done items get a tick; open ones an empty ring. */
 .item::before {
   content: "";
+  flex: none;
   width: 0.8rem;
   height: 0.8rem;
   border: 1.5px solid var(--rule-strong);
@@ -46,6 +48,7 @@
 
 .action {
   min-height: 1.75rem;
+  padding: 0 var(--s1);
   justify-self: start;
 }
 

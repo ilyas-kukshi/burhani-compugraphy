@@ -188,6 +188,11 @@
   white-space: nowrap;
 }
 
+/* Preparing rows: the checklist needs room for label, status and action side by side. */
+.checklistCell {
+  min-width: 25rem;
+}
+
 .none {
   display: flex;
   align-items: center;
@@ -272,6 +277,11 @@
 
   .actions:empty {
     display: none !important;
+  }
+
+  .checklistCell {
+    min-width: 0;
+    padding-top: var(--s2) !important;
   }
 
   .actions {

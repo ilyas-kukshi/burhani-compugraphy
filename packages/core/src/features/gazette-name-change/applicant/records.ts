@@ -1,4 +1,5 @@
-import type { Applicant, ApplicantDetails, ApplicantSummary, PersonRef } from "@bc/contracts";
+import type { Applicant, ApplicantDetails, ApplicantSummary, ConfirmWarningRequest, DocumentReport, MarkSignatureRequest, PersonRef } from "@bc/contracts";
+import { reconcileStage } from "../documents/readiness.js";
 import { normalizeDetails } from "./normalize.js";
 import { checklistFor, formNoLongerMatches, stageAfterEdit, STAGE_FOR_NEW_APPLICANT } from "./stages.js";
 import { isValid, validateDetails } from "./validate.js";
@@ -57,7 +58,7 @@ export function editedApplicantRecord(current: Applicant, input: ApplicantDetail
   const { needsFix: _needsFix, checklist: _checklist, ...rest } = current;
   return {
     ok: true,
-    applicant: {
+    applicant: reconcileStage({
       ...rest,
       oldName: details.oldName,
       newName: details.newName,
@@ -69,24 +70,52 @@ export function editedApplicantRecord(current: Applicant, input: ApplicantDetail
       version: current.version + 1,
       updatedAt: now,
       updatedBy: by,
-    },
+    }),
   };
 }
 
 /** The form was generated: remember what was printed. */
 export function formGeneratedRecord(current: Applicant, fingerprint: string, { by, now }: ChangeContext): Applicant {
-  return {
+  return reconcileStage({
     ...current,
     formFingerprint: fingerprint,
     ...(current.checklist ? { checklist: { ...current.checklist, formGenerated: true } } : {}),
     version: current.version + 1,
     updatedAt: now,
     updatedBy: by,
-  };
+  });
+}
+
+const documentsOf = (a: Applicant) => a.documents ?? { confirmations: [], signatureMarks: [] };
+
+/**
+ * The desktop app reported what's in the linked folder (spec 0004). Doesn't change `version`: reports
+ * arrive in the background and mustn't make someone's open edit look out of date.
+ */
+export function documentsReportedRecord(current: Applicant, report: DocumentReport, { now }: Pick<ChangeContext, "now">): Applicant {
+  return reconcileStage({ ...current, documents: { ...documentsOf(current), report, reportedAt: now } });
+}
+
+/** The operator confirmed a warning; replaces any earlier confirmation of the same rule. */
+export function warningConfirmedRecord(current: Applicant, { rule, fingerprint }: ConfirmWarningRequest, { by, now }: ChangeContext): Applicant {
+  const docs = documentsOf(current);
+  return reconcileStage({
+    ...current,
+    documents: { ...docs, confirmations: [...docs.confirmations.filter((c) => c.rule !== rule), { rule, fingerprint, by, at: now }] },
+  });
+}
+
+/** The operator marked an unclear signature box on a scan. */
+export function signatureMarkedRecord(current: Applicant, { box, scan, signed }: MarkSignatureRequest, { by, now }: ChangeContext): Applicant {
+  const docs = documentsOf(current);
+  return reconcileStage({
+    ...current,
+    documents: { ...docs, signatureMarks: [...docs.signatureMarks.filter((m) => !(m.box === box && m.scan === scan)), { box, scan, signed, by, at: now }] },
+  });
 }
 
 /** The list view of an applicant. */
 export function summaryOf(applicant: Applicant): ApplicantSummary {
-  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, updatedBy: _ub, ...summary } = applicant;
+  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, updatedBy: _ub, documents: _docs, ...summary } = applicant;
   return summary;
 }

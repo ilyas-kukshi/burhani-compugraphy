@@ -1,6 +1,6 @@
 # Plan 0004: Desktop app, document folders and checks
 
-Implements [spec 0004](../specs/0004-desktop-app.md). Status: **draft, awaiting approval**.
+Implements [spec 0004](../specs/0004-desktop-app.md). Status: **approved** (2026-12-12).
 
 ## New dependencies
 

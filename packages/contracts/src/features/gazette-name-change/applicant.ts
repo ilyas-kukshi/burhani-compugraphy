@@ -1,4 +1,5 @@
 import type { PersonRef } from "../../access.js";
+import type { ApplicantDocuments } from "./documents.js";
 
 /**
  * Applicant data for the Gazette change-of-name feature, as exchanged between
@@ -111,6 +112,8 @@ export interface Applicant extends ApplicantSummary {
   /** ISO 8601. */
   createdAt: string;
   updatedBy: PersonRef;
+  /** Documents as reported by the desktop app, and the operator's confirmations (spec 0004). */
+  documents?: ApplicantDocuments;
   /**
    * Fingerprint of the printed fields when the form was last generated, to tell whether
    * a later edit means the printed form no longer matches. Undefined if never generated.

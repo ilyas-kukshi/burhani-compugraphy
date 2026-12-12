@@ -241,7 +241,10 @@ export class FakePortal {
       const head = ["Sr.No", "Application ID", "Service Name", "Payment Date", "Current Status", "Pending User Action", "Payment Receipt", "Department Dashboard"].map((h) => `<th>${h}</th>`).join("");
       const rows =
         `<tr>${head}</tr>` +
+        // Like the real list (seen 12 Dec 2026): only the 5 newest applications, newest first.
         [...this.applications.values()]
+          .reverse()
+          .slice(0, 5)
           .map(
             (a, i) =>
               `<tr><td>${i + 1}</td><td>${a.id}</td><td>Gazzette Part 2 for Change in Name</td><td>${a.paidOn ?? ""}</td><td>${a.paidOn ? "Under Scrutiny" : "Payment Pending"}</td><td></td><td><a href="/en/PaymentReceipt/Receipt?str=R${a.id}">Download</a></td><td><a href="#">Go To Department Dashboard</a></td></tr>`,
@@ -311,6 +314,12 @@ export class FakePortal {
       return res.end(`%PDF-1.4\n% Receipt for application ${app.id}, paid ${app.paidOn}, Rs 500\n%%EOF\n`);
     }
     if (url.pathname.startsWith("/PGREQ/") || url.pathname.startsWith("/billdesk/")) return this.gateway(req, res, url);
+    // "Go To Department Dashboard" on the list: a gazette address for one application (GET, JSON).
+    if (url.pathname === "/en/Department/GridCallService") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      const appid = url.searchParams.get("Appid") ?? "";
+      return res.end(JSON.stringify(this.applications.has(appid) ? `${this.urls.gazette.replace(/^https:/, "http:")}/Home/DHome?str=${this.loginToken}&ns=2239&ULBID=NA&ULBDistrict=NA&Appid=${appid}` : ""));
+    }
     if (req.method === "POST" && url.pathname === "/en/Department/CallService") {
       const form = await body();
       const fromOperator = req.headers["x-from-page"] === "1";
@@ -400,6 +409,22 @@ export class FakePortal {
     const handedOver = this.loginToken !== undefined && cookies(req).ASP_GAZ === this.loginToken;
     if (!handedOver) return this.html(res, page("Session expired", "<h1>Your session has expired. Please login again through Aaple Sarkar.</h1>"));
 
+    // The gazette's Pay Slip (seen 12 Dec 2026): any application by ID; the transaction number and date
+    // are filled only once it's paid. Without a DistrictId the page comes back empty.
+    if (path === "/MakePayment/ViewPayementRecipt") {
+      const app = url.searchParams.get("DistrictId") ? this.applications.get(url.searchParams.get("ApplicationId") ?? "") : undefined;
+      const txn = app?.paidOn ? `2612122239${app.id.slice(-8)}` : "";
+      return this.html(
+        res,
+        page(
+          "Pay Slip",
+          `<p>पोचपावती</p><p>रोख ज्ञाप</p>
+          <p>अर्ज क्रमांक : ${app?.id ?? ""}</p><p>अर्जाची तारीख : 12/12/2026</p>
+          <p>व्यवहार क्रमांक : ${txn}</p><p>व्यवहार तारीख : ${app?.paidOn ?? ""}</p>
+          <p>अर्जाचे नाव : Gazette Advertizement (Change Of Name)</p><p>विभाग फी : 500.00</p>`,
+        ),
+      );
+    }
     if (path === "/Home") {
       const str = url.searchParams.get("str") ?? "";
       return this.html(

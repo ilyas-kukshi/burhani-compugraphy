@@ -1,9 +1,9 @@
 import type { SummaryLinks } from "./summaryLinks.js";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import type { ApiClient } from "@bc/api-client";
-import { readAllLists, readPaymentList, runBatch, type Prepared, type PreparedFile, type RunResult } from "@bc/automation";
+import { readAllLists, readPaySlip, runBatch, type Prepared, type PreparedFile, type RunResult } from "@bc/automation";
 import type { Applicant, InterruptedRun, Place, RunView } from "@bc/contracts";
-import { missingPlaceReason, paymentFor, type LocationLevel } from "@bc/core";
+import { missingPlaceReason, type LocationLevel } from "@bc/core";
 import type { FolderKeeper } from "./documents.js";
 import type { Journal } from "./journal.js";
 import type { LocationsStore } from "./locationsStore.js";
@@ -118,9 +118,9 @@ export class Submissions {
           summaryLink: (id, url) => this.deps.summaryLinks.set(id, url),
           // Spec 0010: never change an application the portal shows paid; record the payment instead.
           alreadyPaid: async (applicant) => {
-            const row = paymentFor(await readPaymentList(portal.readerPage(), portal.urls), applicant.portal!.applicationId);
-            if (!row) return false;
-            await api.recordPayment(applicant.id, { paidOn: row.paidOn! });
+            const slip = await readPaySlip(portal.readerPage(), portal.urls, applicant.portal!);
+            if (!slip.transactionNo || !slip.paidOn) return false;
+            await api.recordPayment(applicant.id, { paidOn: slip.paidOn, reference: slip.transactionNo });
             this.deps.changed(applicant.id);
             return true;
           },

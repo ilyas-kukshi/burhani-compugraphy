@@ -159,6 +159,21 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
 - The gazette site's Transaction History grid has "Pay Slip" (paid) and "View Application" links; its
   data request failed for this account earlier. Possibly the real receipt; not yet checked.
 
+### Paid or not, for every application (seen 12 Dec 2026, late)
+
+- Aaple Sarkar's logged-in list shows only the **5 newest** applications (hidden fields: PageSize 5,
+  TotalRecords 6191 for this account). Its hidden paging/search posts **log the session out**; don't use
+  them.
+- The gazette **Pay Slip** answers for any of the account's applications by ID, with plain GETs:
+  `GET /en/Department/GridCallService?Serviceid=2239&UlbId=NA&ULBDistrict1=NA&Appid=<id>` (Aaple Sarkar,
+  JSON) → gazette `DHome?…&Appid=<id>` (logs the gazette site in) →
+  `GET /MakePayment/ViewPayementRecipt?ApplicationId=<id>&IsOld=False&DistrictId=<any>&ServiceId=2239`.
+  Paid: "व्यवहार क्रमांक : <transaction no.>" and "व्यवहार तारीख : dd/mm/yyyy"; unpaid: both empty.
+  Without DistrictId the page is empty. It's the real receipt (fees, applicant, address): the app saves
+  it as `receipt-<id>.pdf`.
+- The gazette Transaction History data (`/TransactionHist/GetData?SelectedValue=2239&IsOld=false&UserName=…`)
+  still returns an error page for this account.
+
 ## Still to confirm
 
 On the first real payment: the receipt link's address and what it returns (PDF or page), the words on

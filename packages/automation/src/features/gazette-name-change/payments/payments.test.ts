@@ -10,7 +10,7 @@ import { launchChrome, logInLikeTheOperator, playwrightPage } from "../../../tes
 import type { PortalPage } from "../../../page.js";
 import { runBatch } from "../run.js";
 import { readPaymentList } from "./history.js";
-import { backOnPortal, goToQr } from "./pay.js";
+import { backOnPortal, openPaymentSummary, goToQr } from "./pay.js";
 import { downloadReceipt } from "./receipt.js";
 
 /** Spec 0006 AC 3-5, 8 against the fake portal and its payment site, with real Chrome. */
@@ -93,13 +93,21 @@ async function submitted() {
       journal: () => undefined,
       waitForLogin: async () => undefined,
       stopRequested: () => false,
+      summaryLink: (id, url) => summaryLinks.set(id, url),
     },
   );
   expect(a.stage).toBe("submitted");
   return { username: OPERATOR.username, applicationId: a.portal!.applicationId, districtId: a.portal!.districtId };
 }
 
+const summaryLinks = new Map<string, string>();
+
 describe("paying (spec 0006)", () => {
+  it("a submission keeps the payment summary's address", async () => {
+    const saved = await submitted();
+    expect(summaryLinks.get(saved.applicationId)).toBe(`${portal.urls.gazette}/MakePayment/Summary?str=${saved.applicationId}`);
+  }, 90_000);
+
   it("goes from the payment summary through the payment site to the QR, and stops there", async () => {
     const saved = await submitted();
     expect(await goToQr(page, portal.urls, saved)).toEqual({ step: "qr" });
@@ -147,4 +155,29 @@ describe("paying (spec 0006)", () => {
     await raw.waitForURL(/\/en\/Forms\/Home/, { timeout: 10_000 });
     expect(backOnPortal(await page.url(), portal.urls)).toBe(true);
   }, 90_000);
+
+  it("opens a saved payment-summary address directly, skipping the form", async () => {
+    const saved = await submitted();
+    const summaryUrl = `${portal.urls.gazette}/MakePayment/Summary?str=${saved.applicationId}`;
+    const before = portal.reopened;
+    expect(await openPaymentSummary(page, portal.urls, saved, { summaryUrl })).toBe("link");
+    expect(await goToQr(page, portal.urls, saved, { summaryUrl })).toEqual({ step: "qr" });
+    expect(portal.reopened).toBe(before); // the form was never opened
+  }, 90_000);
+
+  it("goes the long way when the saved address no longer works, and keeps the new one", async () => {
+    const saved = await submitted();
+    portal.failures.add("summary_link_expired");
+    const kept: string[] = [];
+    const how = await openPaymentSummary(page, portal.urls, saved, { summaryUrl: `${portal.urls.gazette}/MakePayment/Summary?str=${saved.applicationId}`, onSummary: (u) => kept.push(u) });
+    expect(how).toBe("form");
+    expect(portal.reopened).toBeGreaterThan(0);
+    expect(kept).toEqual([`${portal.urls.gazette}/MakePayment/Summary?str=${saved.applicationId}`]);
+  }, 90_000);
+
+  it("a saved address showing another application isn't used", async () => {
+    const other = await submitted();
+    const saved = await submitted();
+    expect(await openPaymentSummary(page, portal.urls, saved, { summaryUrl: `${portal.urls.gazette}/MakePayment/Summary?str=${other.applicationId}` })).toBe("form");
+  }, 120_000);
 });

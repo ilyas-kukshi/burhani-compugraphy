@@ -26,7 +26,31 @@ const GATEWAY: Array<{ name: string; click: RegExp; then?: RegExp }> = [
 ];
 
 /** Reopens the saved application and goes to its payment summary; checks the ID and the fee there. */
-export async function openPaymentSummary(page: PortalPage, urls: PortalUrls, saved: SavedApplication): Promise<void> {
+/** Where the payment summary was last seen (saved on this computer), and a place to keep a new one. */
+export interface SummaryLinks {
+  summaryUrl?: string;
+  onSummary?(url: string): void;
+}
+
+const showsSummary = async (page: PortalPage, applicationId: string) => {
+  if (!(await page.url()).includes("/MakePayment/Summary")) return false;
+  const text = await pageText(page);
+  return text.replace(/\s/g, "").includes(applicationId) && /500/.test(text);
+};
+
+/**
+ * The payment summary for a saved application. Straight to its saved address when there is one and it
+ * still shows this application; otherwise the long way: reopen the form → Proceed → attached documents →
+ * Continue.
+ */
+export async function openPaymentSummary(page: PortalPage, urls: PortalUrls, saved: SavedApplication, links: SummaryLinks = {}): Promise<"link" | "form"> {
+  if (links.summaryUrl) {
+    const direct = await page
+      .goto(links.summaryUrl, 60_000)
+      .then(() => showsSummary(page, saved.applicationId))
+      .catch(() => false);
+    if (direct) return "link";
+  }
   await openSavedForm(page, urls, saved);
   await tick(page, sel.declaration, true);
   page.takeDialogs();
@@ -35,16 +59,16 @@ export async function openPaymentSummary(page: PortalPage, urls: PortalUrls, sav
   while (Date.now() < until && (await page.url()).includes("/Name/ChangeInName")) await new Promise((r) => setTimeout(r, 250));
   if ((await page.url()).includes("/Name/ChangeInName")) await page.click(sel.proceed, { navigation: true, timeoutMs: 120_000 }).catch(() => undefined);
   if ((await page.url()).includes("PressAttach")) await page.click(sel.pressAttachContinue, { navigation: true, timeoutMs: 120_000 }).catch(() => undefined);
-  const url = await page.url();
-  const text = url.includes("/MakePayment/Summary") ? await pageText(page) : "";
-  if (!text.replace(/\s/g, "").includes(saved.applicationId) || !/500/.test(text)) {
+  if (!(await showsSummary(page, saved.applicationId))) {
     throw new SubmissionStopped({ kind: "after_create", applicationId: saved.applicationId, detail: "the payment summary didn't show this application" });
   }
+  links.onSummary?.(await page.url());
+  return "form";
 }
 
 /** Pay (spec 0006): payment summary → Proceed To Payment → … → Show QR. */
-export async function goToQr(page: PortalPage, urls: PortalUrls, saved: SavedApplication): Promise<PayStep> {
-  await openPaymentSummary(page, urls, saved);
+export async function goToQr(page: PortalPage, urls: PortalUrls, saved: SavedApplication, links: SummaryLinks = {}): Promise<PayStep> {
+  await openPaymentSummary(page, urls, saved, links);
   if (!(await clickText(page, /^proceed\s*to\s*payment$/i, 15_000))) return { step: "manual", stoppedAt: "Proceed To Payment" };
   for (const step of GATEWAY) {
     if (!(await clickText(page, step.click, 30_000))) return { step: "manual", stoppedAt: step.name };

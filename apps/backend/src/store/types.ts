@@ -1,4 +1,4 @@
-import type { Applicant, Person } from "@bc/contracts";
+import type { Applicant, Batch, Person, PortalAccount } from "@bc/contracts";
 
 /** A stored person. `fixedOwner` isn't stored: it's worked out from OWNER_EMAIL when read. */
 export type StoredPerson = Omit<Person, "fixedOwner">;
@@ -35,9 +35,23 @@ export interface DesktopCodeStore {
   take(code: string): Promise<DesktopCode | undefined>;
 }
 
+export interface BatchStore {
+  /** Newest first. */
+  list(): Promise<Batch[]>;
+  insert(batch: Omit<Batch, "id">): Promise<Batch>;
+}
+
+/** Settings kept once for the whole business (spec 0005: the Portal account). */
+export interface SettingsStore {
+  portalAccount(): Promise<PortalAccount | undefined>;
+  savePortalAccount(account: PortalAccount): Promise<void>;
+}
+
 /** Everything the backend keeps. MongoDB in production; in memory for fast tests. */
 export interface Store {
   people: PeopleStore;
   applicants: ApplicantStore;
   desktopCodes: DesktopCodeStore;
+  batches: BatchStore;
+  settings: SettingsStore;
 }

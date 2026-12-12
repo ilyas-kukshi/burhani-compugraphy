@@ -1,4 +1,4 @@
-import type { FolderView, SignatureBox, SlotId } from "@bc/contracts";
+import type { FolderView, InterruptedRun, JournalLine, LiveLists, PortalState, RunView, SignatureBox, SlotId } from "@bc/contracts";
 
 /**
  * The only things the app's screens can ask of the computer (spec 0004), exposed by the preload script
@@ -22,6 +22,34 @@ export interface DesktopBridge {
     /** Returns a function that stops listening. */
     onChange(listener: (applicantId: string) => void): () => void;
   };
+  /** Aaple Sarkar and submitting (spec 0005). */
+  portal: {
+    status(): Promise<PortalState>;
+    /** Asks the portal again (Try again). */
+    recheck(): Promise<PortalState>;
+    onStatus(listener: (state: PortalState) => void): () => void;
+    /** Shows the portal window on Aaple Sarkar for the operator to log in. */
+    login(): Promise<void>;
+    logout(): Promise<void>;
+    /** Shows the portal window (Watch / Open portal). */
+    show(): Promise<void>;
+    hide(): Promise<void>;
+    submit(batchId: string, applicantIds: string[]): Promise<void>;
+    stop(): Promise<void>;
+    run(): Promise<RunView | undefined>;
+    onRun(listener: (run: RunView | undefined) => void): () => void;
+    interrupted(): Promise<InterruptedRun | undefined>;
+    continueInterrupted(): Promise<void>;
+    dropInterrupted(): Promise<void>;
+    journal(applicantId: string): Promise<JournalLine[]>;
+    /** Reopens a saved application in the portal window. False if it couldn't be opened. */
+    openSaved(applicantId: string): Promise<boolean>;
+    /** The portal's list of applications, for checking whether one was created. */
+    openHistory(): Promise<void>;
+    refreshLists(): Promise<void>;
+    onRefreshProgress(listener: (done: number, total: number) => void): () => void;
+    liveLists(): Promise<LiveLists>;
+  };
 }
 
 export const CHANNELS = {
@@ -36,4 +64,24 @@ export const CHANNELS = {
   signatureImage: "documents:signature-image",
   linkedHere: "documents:linked-here",
   changed: "documents:changed",
+  portalStatus: "portal:status",
+  portalRecheck: "portal:recheck",
+  portalStatusChanged: "portal:status-changed",
+  portalLogin: "portal:login",
+  portalLogout: "portal:logout",
+  portalShow: "portal:show",
+  portalHide: "portal:hide",
+  portalSubmit: "portal:submit",
+  portalStop: "portal:stop",
+  portalRun: "portal:run",
+  portalRunChanged: "portal:run-changed",
+  portalInterrupted: "portal:interrupted",
+  portalContinue: "portal:continue",
+  portalDrop: "portal:drop",
+  portalJournal: "portal:journal",
+  portalOpenSaved: "portal:open-saved",
+  portalHistory: "portal:history",
+  portalRefresh: "portal:refresh-lists",
+  portalRefreshProgress: "portal:refresh-progress",
+  portalLiveLists: "portal:live-lists",
 } as const;

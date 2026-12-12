@@ -77,3 +77,18 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
   **same ApplicationID**.
 - Therefore store **applicationId + districtId + serviceId** for every application at creation time.
   The payment-summary URL is a convenient shortcut (it reopened fine ~30 min later) but not essential.
+
+## To confirm on the real portal (spec 0005, first real submission)
+
+The automation follows these notes; the fake portal used by the tests copies them. Not yet seen on the
+real site, so the first real submission checks them (each lives in one place in
+`packages/automation/src/features/gazette-name-change/`):
+
+- **Logged-in check**: a logout link on `aaplesarkar.mahaonline.gov.in/en` (`portal.ts`, `sel.aapleLoggedIn`).
+- **Hand-off**: the body `CallService` expects (sent as `ServiceId=2239`, `session.ts`). If the answer has
+  no gazette address, the app asks the operator to open the service in the portal window and carries on.
+- **Preview**: after the first Proceed, the page shows the new name as text (`submit.ts`, `preview`).
+- **Salutation options**: matched by text (Mr. / Mrs. / Ms. / Dr.).
+- **Upload page and PressAttach**: the slot ids above, and "View" links counting uploaded documents.
+- **History** for "Check portal": `/TransactionHist` (it errored for this account in December; Aaple
+  Sarkar's own history is the fallback).

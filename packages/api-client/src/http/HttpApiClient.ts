@@ -10,9 +10,12 @@ import type {
   DocumentReport,
   MarkSignatureRequest,
   Person,
+  PortalAccount,
+  PortalAccountInput,
   PublicConfig,
   Session,
   SignInResponse,
+  SubmissionEvent,
   UpdatePersonRequest,
 } from "@bc/contracts";
 import {
@@ -144,6 +147,22 @@ export class HttpApiClient implements ApiClient {
 
   markSignature(id: string, mark: MarkSignatureRequest) {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/signature-marks`, mark);
+  }
+
+  createBatch(applicantIds: string[]) {
+    return this.request<Batch>("POST", "/api/gazette-name-change/batches", { applicantIds });
+  }
+
+  reportSubmission(id: string, event: SubmissionEvent) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/submission-events`, event);
+  }
+
+  async getPortalAccount() {
+    return (await this.request<PortalAccount | null>("GET", "/api/settings/portal-account")) ?? undefined;
+  }
+
+  savePortalAccount(input: PortalAccountInput) {
+    return this.request<PortalAccount>("PUT", "/api/settings/portal-account", input);
   }
 
   /** Token mode: use a sign-in obtained elsewhere (the desktop app's browser sign-in). */

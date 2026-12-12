@@ -3,12 +3,14 @@ import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MockApiClient, type ApiClient } from "@bc/api-client";
 import { Dashboard, type DashboardProps } from "./Dashboard";
+import { samplePortal } from "../portal/testing";
+import { testLocations } from "../applicant/testing";
 
 function setup(props: Partial<DashboardProps> = {}) {
   const user = userEvent.setup();
   const onAction = vi.fn();
   const onNewApplicant = vi.fn();
-  const onSubmitToPortal = vi.fn();
+  const onSubmitToPortal = vi.fn(async () => undefined);
   const utils = render(
     <Dashboard
       api={new MockApiClient()}
@@ -22,9 +24,10 @@ function setup(props: Partial<DashboardProps> = {}) {
   return { user, onAction, onNewApplicant, onSubmitToPortal, ...utils };
 }
 
-const desktop = (loggedIn = true): Partial<DashboardProps> => ({
+const desktop = (loggedIn = true, portal = samplePortal(loggedIn ? "ready" : "logged_out")): Partial<DashboardProps> & { portal: ReturnType<typeof samplePortal> } => ({
   capabilities: { desktop: true },
-  desktop: { session: { loggedIn }, onLogin: vi.fn() },
+  portal,
+  locations: testLocations,
 });
 
 const loaded = () => screen.findByRole("tablist", { name: "Stage" });
@@ -38,7 +41,7 @@ describe("stage tabs", () => {
     setup();
     await loaded();
     expect(tabs().getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "Needs fix (6)",
+      "Needs fix (7)",
       "Preparing (7)",
       "Ready to submit (2)",
       "Submitted (6)",
@@ -49,8 +52,8 @@ describe("stage tabs", () => {
   it("opens on Needs fix, showing only those applicants", async () => {
     setup();
     await loaded();
-    expect(tabs().getByRole("tab", { name: "Needs fix (6)" })).toHaveAttribute("aria-selected", "true");
-    expect(rows()).toHaveLength(6);
+    expect(tabs().getByRole("tab", { name: "Needs fix (7)" })).toHaveAttribute("aria-selected", "true");
+    expect(rows()).toHaveLength(7);
   });
 
   it("filters the list to the selected stage", async () => {
@@ -66,7 +69,7 @@ describe("stage tabs", () => {
   it("moves between tabs with the arrow keys", async () => {
     const { user } = setup();
     await loaded();
-    tabs().getByRole("tab", { name: "Needs fix (6)" }).focus();
+    tabs().getByRole("tab", { name: "Needs fix (7)" }).focus();
     await user.keyboard("{ArrowRight}");
     expect(tabs().getByRole("tab", { name: "Preparing (7)" })).toHaveFocus();
     expect(rows()).toHaveLength(7);
@@ -115,13 +118,21 @@ describe("website vs desktop", () => {
     const ravi = screen.getByRole("row", { name: /RAVI KUMAR SHARMA/ });
     await user.click(within(ravi).getByRole("button", { name: "Pay" }));
     expect(onAction).toHaveBeenCalledWith("pay", expect.objectContaining({ id: "ap-10" }));
-    expect(within(screen.getByRole("region", { name: "Portal session" })).getByText("Not logged in")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Aaple Sarkar" })).getByText("Not logged in to Aaple Sarkar")).toBeInTheDocument();
   });
 
-  it("shows progress on the desktop while a submission is running", async () => {
-    setup({ capabilities: { desktop: true }, desktop: { session: { loggedIn: true }, run: { done: 7, total: 12 } } });
+  it("shows progress on the desktop while a submission is running, with Watch and Stop", async () => {
+    const props = desktop(true);
+    props.portal.setRun({ batchId: "b", total: 12, progress: { index: 7, total: 12, applicantId: "ap-08", step: "upload" }, name: "ROHIT PATIL", stopping: false, paused: false });
+    const { user } = setup(props);
     await loaded();
-    expect(screen.getByText("Filling 7 of 12")).toBeInTheDocument();
+    const strip = within(screen.getByRole("region", { name: "Aaple Sarkar" }));
+    expect(strip.getByText("Submitting 7 of 12 · ROHIT PATIL · Uploading documents")).toBeInTheDocument();
+    await user.click(strip.getByRole("button", { name: "Watch" }));
+    expect(props.portal.calls).toContainEqual(["show"]);
+    expect(strip.getByRole("button", { name: "Hide" })).toBeInTheDocument();
+    await user.click(strip.getByRole("button", { name: "Stop" }));
+    expect(props.portal.calls).toContainEqual(["stop"]);
   });
 
   it("has no approval tick and no Ready to pay panel", async () => {
@@ -155,7 +166,7 @@ describe("submit to portal", () => {
     expect(screen.getByRole("button", { name: "Submit to portal (2)" })).toBeInTheDocument();
   });
 
-  it("asks for confirmation and passes the selection on only when confirmed", async () => {
+  it("asks for confirmation, and for any missing district/taluka/village, before submitting", async () => {
     const { user, onSubmitToPortal } = setup(desktop(true));
     await loaded();
     await openTab(user, "Ready to submit (2)");
@@ -163,10 +174,24 @@ describe("submit to portal", () => {
     await user.click(screen.getByRole("button", { name: "Submit to portal (2)" }));
     const dialog = within(screen.getByRole("dialog", { name: "Submit 2 applicants to the portal?" }));
     expect(dialog.getByText("ROHIT SANJAY PATIL")).toBeInTheDocument();
+    // ap-09 has no location yet: Submit waits until it's chosen.
+    expect(await dialog.findByText("Choose the district, taluka and village to submit.")).toBeInTheDocument();
+    const submit = dialog.getByRole("button", { name: "Submit 2 to portal" });
+    expect(submit).toBeDisabled();
+    await user.click(dialog.getByRole("combobox", { name: "District" }));
+    await user.click(await screen.findByRole("option", { name: "Thane" }));
+    await user.click(dialog.getByRole("combobox", { name: "Taluka" }));
+    await user.click(await screen.findByRole("option", { name: "Kalyan" }));
+    await user.click(dialog.getByRole("combobox", { name: "Village" }));
+    await user.click(await screen.findByRole("option", { name: "Titwala" }));
+    await waitFor(() => expect(submit).toBeEnabled());
     expect(onSubmitToPortal).not.toHaveBeenCalled();
-    await user.click(dialog.getByRole("button", { name: "Submit 2 to portal" }));
-    expect(onSubmitToPortal).toHaveBeenCalledWith([expect.objectContaining({ id: "ap-08" }), expect.objectContaining({ id: "ap-09" })]);
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(submit);
+    await waitFor(() => expect(onSubmitToPortal).toHaveBeenCalled());
+    const [applicants, chosen] = onSubmitToPortal.mock.calls[0] as unknown as [Array<{ id: string }>, Record<string, unknown>];
+    expect(applicants.map((a) => a.id)).toEqual(["ap-08", "ap-09"]);
+    expect(chosen).toEqual({ "ap-09": { district: { id: "517", name: "Thane" }, taluka: { id: "4202", name: "Kalyan" }, village: { id: "4", name: "Titwala" } } });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("cancelling the confirmation submits nothing and keeps the selection", async () => {
@@ -191,7 +216,57 @@ describe("submit to portal", () => {
     const dialog = within(screen.getByRole("dialog"));
     expect(dialog.getByRole("button", { name: "Submit 1 to portal" })).toBeDisabled();
     await user.click(dialog.getByRole("button", { name: "Log in" }));
-    expect(props.desktop!.onLogin).toHaveBeenCalled();
+    expect(props.portal.calls).toContainEqual(["login"]);
+  });
+
+  it("can't be confirmed until the Portal account details are in Settings", async () => {
+    const api = new MockApiClient();
+    api.backend.portalAccount = undefined;
+    const { user } = setup({ ...desktop(true), api });
+    await loaded();
+    await openTab(user, "Ready to submit (2)");
+    await user.click(screen.getByRole("checkbox", { name: "Select ROHAN SANJAY PATIL for submission" }));
+    await user.click(screen.getByRole("button", { name: "Submit to portal (1)" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(await dialog.findByText("Add the portal account details in Settings first.")).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Submit 1 to portal" })).toBeDisabled();
+  });
+
+  it("shows a message from a failed start in the dialog", async () => {
+    const props = { ...desktop(true), onSubmitToPortal: vi.fn(async () => Promise.reject(new Error("Couldn't name the batch."))) };
+    const { user } = setup(props);
+    await loaded();
+    await openTab(user, "Ready to submit (2)");
+    await user.click(screen.getByRole("checkbox", { name: "Select ROHAN SANJAY PATIL for submission" }));
+    await user.click(screen.getByRole("button", { name: "Submit to portal (1)" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Submit 1 to portal" })).toBeEnabled());
+    await user.click(dialog.getByRole("button", { name: "Submit 1 to portal" }));
+    expect(await dialog.findByRole("alert")).toHaveTextContent("Couldn't name the batch.");
+  });
+});
+
+describe("after submitting (desktop)", () => {
+  it("offers What happened on submission problems and Open on portal for submitted applicants", async () => {
+    const onSecondary = vi.fn();
+    const { user } = setup({ ...desktop(true), onSecondary });
+    await loaded();
+    const swati = screen.getByRole("row", { name: /SWATI ANIL BHOSALE/ });
+    await user.click(within(swati).getByRole("button", { name: "What happened" }));
+    expect(onSecondary).toHaveBeenCalledWith("what_happened", expect.objectContaining({ id: "ap-23" }));
+    await openTab(user, "Submitted (6)");
+    const ravi = screen.getByRole("row", { name: /RAVI KUMAR SHARMA/ });
+    await user.click(within(ravi).getByRole("button", { name: "Open on portal" }));
+    expect(onSecondary).toHaveBeenCalledWith("open_on_portal", expect.objectContaining({ id: "ap-10" }));
+  });
+
+  it("offers Check portal for one that may have been created", async () => {
+    const { user, onAction } = setup(desktop(true));
+    await loaded();
+    const sadiq = screen.getByRole("row", { name: /SADIQ HUSAIN PATEL/ });
+    expect(within(sadiq).getByText("May have been created on the portal; check before retrying.")).toBeInTheDocument();
+    await user.click(within(sadiq).getByRole("button", { name: "Check portal" }));
+    expect(onAction).toHaveBeenCalledWith("check_portal", expect.objectContaining({ id: "ap-26" }));
   });
 });
 
@@ -255,7 +330,7 @@ describe("returning from the applicant page", () => {
   it("opens as usual if the applicant isn't found", async () => {
     setup({ returnedFrom: { applicantId: "gone", message: "Saved." } });
     await loaded();
-    expect(tabs().getByRole("tab", { name: "Needs fix (6)" })).toHaveAttribute("aria-selected", "true");
+    expect(tabs().getByRole("tab", { name: "Needs fix (7)" })).toHaveAttribute("aria-selected", "true");
   });
 });
 
@@ -308,7 +383,7 @@ describe("batches and search", () => {
     expect(rows()).toHaveLength(1);
     await user.clear(search);
     expect(screen.queryByText("Searching all stages")).not.toBeInTheDocument();
-    expect(rows()).toHaveLength(6);
+    expect(rows()).toHaveLength(7);
   });
 
   it("starts a new applicant from the header", async () => {

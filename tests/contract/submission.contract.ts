@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import { ApiConflictError, ApiForbiddenError, ApiValidationError } from "@bc/api-client";
+import type { DocumentReport } from "@bc/contracts";
+import { formFingerprint } from "@bc/core";
+import { details } from "./fixtures.js";
+import type { MakeWorld } from "./world.js";
+
+const location = { district: { id: "517", name: "Thane" }, taluka: { id: "4201", name: "Thane" }, village: { id: "5501", name: "Airoli" } };
+const complete: DocumentReport = {
+  folderFound: true,
+  slots: ["photo", "photo_proof:aadhaar", "address_proof:aadhaar", "application_form", "legal:affidavit"],
+  fileProblems: 0,
+  signatures: { scan: "0123456789abcdef", boxes: { old_name: "signed", new_name: "signed" } },
+};
+const account = { username: "burhani", salutation: "MR" as const, dateOfBirth: "25/05/1967", gender: "M" as const, email: "Owner@Example.com" };
+
+// Spec 0005 AC 13 (server side), for any backend.
+export function submissionContract(name: string, makeWorld: MakeWorld) {
+  describe(`${name}: submitting`, () => {
+    async function ready() {
+      const world = await makeWorld();
+      const api = await world.as(world.ownerEmail, "owner", "Ilyas");
+      const created = await api.createApplicant(details({ location }));
+      await api.markFormGenerated(created.id, formFingerprint(created.details));
+      const applicant = await api.reportDocuments(created.id, complete);
+      expect(applicant.stage).toBe("ready_to_submit");
+      return { world, api, applicant };
+    }
+
+    it("creates named batches and lists them newest first", async () => {
+      const { api, applicant } = await ready();
+      const first = await api.createBatch([applicant.id]);
+      const second = await api.createBatch([applicant.id]);
+      expect(first.name).toMatch(/^Batch \d{1,2} [A-Z][a-z]{2}$/);
+      expect(second.name).toBe(`${first.name} (2)`);
+      expect(first.createdBy?.name).toBe("Ilyas");
+      expect((await api.listBatches()).map((b) => b.id)).toEqual([second.id, first.id]);
+    });
+
+    it("takes an applicant through to Submitted, keeping its batch and ID", async () => {
+      const { api, applicant } = await ready();
+      const batch = await api.createBatch([applicant.id]);
+      await api.reportSubmission(applicant.id, { type: "started", batchId: batch.id });
+      await api.reportSubmission(applicant.id, { type: "creating" });
+      await api.reportSubmission(applicant.id, { type: "created", applicationId: "1234567", districtId: "517" });
+      const done = await api.reportSubmission(applicant.id, { type: "submitted" });
+      expect(done).toMatchObject({ stage: "submitted", batchId: batch.id, applicationId: "1234567", portal: { districtId: "517", serviceId: "2239" } });
+      expect(done.version).toBe(applicant.version);
+      const listed = (await api.listApplicants()).find((a) => a.id === applicant.id)!;
+      expect(listed).toMatchObject({ stage: "submitted", batchId: batch.id, applicationId: "1234567" });
+      expect(listed).not.toHaveProperty("portal");
+    });
+
+    it("refuses a second, different application ID", async () => {
+      const { api, applicant } = await ready();
+      const batch = await api.createBatch([applicant.id]);
+      await api.reportSubmission(applicant.id, { type: "started", batchId: batch.id });
+      await api.reportSubmission(applicant.id, { type: "creating" });
+      await api.reportSubmission(applicant.id, { type: "created", applicationId: "111", districtId: "517" });
+      await expect(api.reportSubmission(applicant.id, { type: "created", applicationId: "222", districtId: "517" })).rejects.toBeInstanceOf(ApiConflictError);
+    });
+
+    it("sends failures to Needs fix and won't retry one that may exist", async () => {
+      const { api, applicant } = await ready();
+      const batch = await api.createBatch([applicant.id]);
+      await api.reportSubmission(applicant.id, { type: "started", batchId: batch.id });
+      await api.reportSubmission(applicant.id, { type: "creating" });
+      const unsure = await api.reportSubmission(applicant.id, { type: "failed", reason: "May have been created on the portal; check before retrying.", action: "check_portal" });
+      expect(unsure).toMatchObject({ stage: "needs_fix", needsFix: { action: "check_portal" } });
+      await expect(api.reportSubmission(applicant.id, { type: "started", batchId: batch.id })).rejects.toBeInstanceOf(ApiValidationError);
+      const cleared = await api.reportSubmission(applicant.id, { type: "not_created" });
+      expect(cleared.stage).toBe("ready_to_submit");
+    });
+
+    it("rejects malformed events", async () => {
+      const { api, applicant } = await ready();
+      await expect(api.reportSubmission(applicant.id, { type: "created", applicationId: "1", districtId: "2", path: "/x" } as never)).rejects.toBeInstanceOf(ApiValidationError);
+    });
+
+    it("needs the submit permission", async () => {
+      const { world, applicant } = await ready();
+      const viewerWorld = world;
+      const staff = await viewerWorld.as("staff@example.com", "staff");
+      // Staff may submit by default; a role without it may not (checked with a custom role below).
+      await expect(staff.createBatch([applicant.id])).resolves.toBeTruthy();
+      const limited = await makeWorld({ roles: { owner: { label: "Owner", permissions: { "applicants.view": "all", "applicants.create": "all", "users.manage": "all", "settings.manage": "all" } }, staff: { label: "Viewer", permissions: { "applicants.view": "all" } } } });
+      const owner = await limited.as(limited.ownerEmail);
+      const created = await owner.createApplicant(details());
+      await expect(owner.createBatch([created.id])).rejects.toBeInstanceOf(ApiForbiddenError);
+    });
+  });
+
+  describe(`${name}: Portal account settings`, () => {
+    it("is empty until an Owner saves it, then everyone can read it", async () => {
+      const world = await makeWorld();
+      const owner = await world.as(world.ownerEmail, "owner", "Ilyas");
+      expect(await owner.getPortalAccount()).toBeUndefined();
+      const saved = await owner.savePortalAccount(account);
+      expect(saved).toMatchObject({ ...account, email: "owner@example.com", updatedBy: { name: "Ilyas" } });
+      const staff = await world.as("staff@example.com", "staff");
+      expect(await staff.getPortalAccount()).toMatchObject({ username: "burhani", dateOfBirth: "25/05/1967" });
+    });
+
+    it("only an Owner may change it", async () => {
+      const world = await makeWorld();
+      const staff = await world.as("staff@example.com", "staff");
+      await expect(staff.savePortalAccount(account)).rejects.toBeInstanceOf(ApiForbiddenError);
+    });
+
+    it("explains invalid details per field", async () => {
+      const world = await makeWorld();
+      const owner = await world.as(world.ownerEmail);
+      const error = await owner.savePortalAccount({ ...account, dateOfBirth: "1967-05-25", email: "nope" }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ApiValidationError);
+      expect(Object.keys((error as ApiValidationError).errors).sort()).toEqual(["dateOfBirth", "email"]);
+    });
+  });
+}

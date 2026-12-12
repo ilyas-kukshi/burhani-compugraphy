@@ -14,11 +14,12 @@ describe("roles", () => {
     }
   });
 
-  it("lets Staff do everything on every applicant, except manage people", () => {
-    for (const p of PERMISSION_NAMES.filter((x) => x !== "users.manage")) {
+  it("lets Staff do everything on every applicant, except manage people and settings", () => {
+    for (const p of PERMISSION_NAMES.filter((x) => x !== "users.manage" && x !== "settings.manage")) {
       expect(can(person("staff"), p, applicantBy("someone-else")), p).toBe(true);
     }
     expect(can(person("staff"), "users.manage")).toBe(false);
+    expect(can(person("staff"), "settings.manage")).toBe(false);
   });
 
   it("lets a turned-off person do nothing", () => {

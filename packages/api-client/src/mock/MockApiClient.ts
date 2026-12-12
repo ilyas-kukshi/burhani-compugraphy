@@ -11,6 +11,9 @@ import {
   type PermissionName,
   type Person,
   type PersonRef,
+  type PortalAccount,
+  type PortalAccountInput,
+  type SubmissionEvent,
   type PublicConfig,
   type RoleId,
   type Session,
@@ -29,6 +32,11 @@ import {
   signatureMarkProblem,
   signatureMarkedRecord,
   warningConfirmedRecord,
+  applySubmissionEvent,
+  batchNameFor,
+  indiaDayMonth,
+  portalAccountProblems,
+  submissionEventProblem,
   editedApplicantRecord,
   formGeneratedRecord,
   newApplicantRecord,
@@ -86,6 +94,8 @@ export class MockBackend {
   readonly now: () => string;
   private nextId = 1;
   /** Desktop sign-in codes: code → who, the PKCE challenge, and when it expires (ms). */
+  /** Settings → Portal account (spec 0005). */
+  portalAccount: PortalAccount | undefined;
   readonly desktopCodes = new Map<string, { personId: string; challenge: string; expires: number }>();
 
   constructor(options: MockBackendOptions = {}) {
@@ -96,6 +106,7 @@ export class MockBackend {
     this.people = empty ? [] : clone(SAMPLE_PEOPLE);
     this.applicants = empty ? [] : clone(SAMPLE_APPLICANTS).map(sampleApplicant);
     this.batches = empty ? [] : clone(SAMPLE_BATCHES);
+    this.portalAccount = empty ? undefined : { username: "burhani", salutation: "MR", dateOfBirth: "01/01/1970", gender: "M", email: "owner@example.com" };
   }
 
   id(prefix: string) {
@@ -231,7 +242,7 @@ export class MockApiClient implements ApiClient {
   async listBatches(): Promise<Batch[]> {
     await this.respond();
     this.allowed("applicants.view");
-    return clone(this.backend.batches).sort((a: Batch, b: Batch) => b.createdAt.localeCompare(a.createdAt));
+    return clone(this.backend.batches).reverse().sort((a: Batch, b: Batch) => b.createdAt.localeCompare(a.createdAt));
   }
 
   async getApplicant(id: string): Promise<Applicant> {
@@ -292,6 +303,45 @@ export class MockApiClient implements ApiClient {
     const updated = signatureMarkedRecord(current, mark, { by: refOf(this.me()), now: this.backend.now() });
     this.replace(updated);
     return clone(updated);
+  }
+
+  async createBatch(applicantIds: string[]): Promise<Batch> {
+    await this.respond();
+    const me = this.allowed("applicants.submit");
+    if (!Array.isArray(applicantIds) || applicantIds.length === 0) throw new ApiValidationError({ applicantIds: "Choose the applicants to submit." });
+    for (const id of applicantIds) this.applicantFor(id, "applicants.submit");
+    const createdAt = this.backend.now();
+    const { day, monthIndex } = indiaDayMonth(createdAt);
+    const batch: Batch = { id: this.backend.id("b"), name: batchNameFor(day, monthIndex, this.backend.batches.map((b) => b.name)), createdAt, createdBy: refOf(me) };
+    this.backend.batches.push(batch);
+    return clone(batch);
+  }
+
+  async reportSubmission(id: string, event: SubmissionEvent): Promise<Applicant> {
+    await this.respond();
+    const problem = submissionEventProblem(event);
+    if (problem) throw new ApiValidationError({ event: problem }, problem);
+    const current = this.applicantFor(id, "applicants.submit");
+    const result = applySubmissionEvent(current, event, { by: refOf(this.me()), now: this.backend.now() });
+    if (!result.ok) throw result.code === "conflict" ? new ApiConflictError(result.message) : new ApiValidationError({ event: result.message }, result.message);
+    this.replace(result.applicant);
+    return clone(result.applicant);
+  }
+
+  async getPortalAccount(): Promise<PortalAccount | undefined> {
+    await this.respond();
+    this.me();
+    return this.backend.portalAccount ? clone(this.backend.portalAccount) : undefined;
+  }
+
+  async savePortalAccount(input: PortalAccountInput): Promise<PortalAccount> {
+    await this.respond();
+    const me = this.allowed("settings.manage");
+    const clean: PortalAccountInput = { ...input, username: input.username.trim(), email: input.email.trim().toLowerCase(), dateOfBirth: input.dateOfBirth.trim() };
+    const problems = portalAccountProblems(clean, new Date(this.backend.now()));
+    if (Object.keys(problems).length) throw new ApiValidationError(problems);
+    this.backend.portalAccount = { ...clean, updatedAt: this.backend.now(), updatedBy: refOf(me) };
+    return clone(this.backend.portalAccount);
   }
 
   private me(): Person {

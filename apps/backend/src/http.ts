@@ -17,7 +17,7 @@ export const unauthenticated = (message: string = API_MESSAGES.unauthenticated) 
 export const forbidden = (message: string = API_MESSAGES.forbidden) => new HttpError(403, "forbidden", message);
 export const notFound = (message: string = API_MESSAGES.notFound) => new HttpError(404, "not_found", message);
 export const invalid = (fields: Record<string, string>, message: string = API_MESSAGES.invalid) => new HttpError(422, "invalid", message, fields);
-export const conflict = () => new HttpError(409, "conflict", API_MESSAGES.conflict);
+export const conflict = (message: string = API_MESSAGES.conflict) => new HttpError(409, "conflict", message);
 
 const body = (code: ApiErrorCode, message: string, fields?: Record<string, string>): ApiErrorBody => ({ error: { code, message, ...(fields ? { fields } : {}) } });
 

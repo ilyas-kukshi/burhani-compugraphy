@@ -2,7 +2,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2) var(--s4);
+  gap: var(--s2) var(--s3);
   font-size: var(--text-sm);
   color: var(--ink-2);
 }
@@ -15,26 +15,28 @@
 
 .status::before {
   content: "";
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--amber);
 }
 
-.status[data-ok]::before {
+.status[data-tone="ok"]::before {
   background: var(--green);
 }
 
-.run {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
+.status[data-tone="busy"] {
   color: var(--ink);
   font-weight: 560;
 }
 
+.status[data-tone="busy"]::before {
+  background: var(--stamp);
+}
+
 .progress {
-  width: 7rem;
+  width: 6rem;
   height: 6px;
   accent-color: var(--stamp);
 }

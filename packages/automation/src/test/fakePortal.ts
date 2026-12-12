@@ -1,0 +1,370 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { Readable } from "node:stream";
+import type { PortalUrls } from "../features/gazette-name-change/portal.js";
+
+/**
+ * A small copy of Aaple Sarkar and the gazette site, built from docs/portals/gazette-name-change.md, so
+ * the automation is tested without touching the real portal. Same field ids, the same login → hand-off
+ * → form → preview → second click → upload → payment summary → recovery route, and switches to make
+ * each step fail or the login end.
+ *
+ * Aaple Sarkar runs on 127.0.0.1 and the gazette site on localhost, so each keeps its own cookies, as
+ * on the real portal.
+ */
+
+export const OPERATOR = { username: "burhani", password: "secret-typed-by-operator", captcha: "7KQ2" };
+
+export type Failure =
+  /** The change-of-name form answers with a server error. */
+  | "form"
+  /** The portal's own form check refuses the email (as with an unknown email ending). */
+  | "reject_email"
+  /** The creating click goes through but the next page has no application ID. */
+  | "no_id"
+  /** The upload page answers with a server error. */
+  | "upload_page"
+  /** Sending the documents answers with a server error. */
+  | "upload_submit"
+  /** The payment summary answers with a server error. */
+  | "summary"
+  /** CallService doesn't give the gazette address (the operator must open the service). */
+  | "call_service";
+
+export interface FakeApplication {
+  id: string;
+  fields: Record<string, string>;
+  /** File input name → uploaded file. */
+  files: Record<string, { name: string; size: number }>;
+  /** How many times the creating POST ran for it (must stay 1). */
+  saves: number;
+}
+
+const DISTRICTS = [
+  { Value: "517", Text: "Thane" },
+  { Value: "518", Text: "Pune" },
+];
+const TALUKAS: Record<string, Array<{ Value: string; Text: string }>> = {
+  "517": [
+    { Value: "4201", Text: "Thane" },
+    { Value: "4202", Text: "Kalyan" },
+  ],
+  "518": [{ Value: "4301", Text: "Haveli" }],
+};
+const VILLAGES: Record<string, Array<{ Value: string; Text: string }>> = {
+  "4201": [
+    { Value: "5500", Text: "Ghansoli" },
+    { Value: "5501", Text: "Airoli" },
+  ],
+  "4202": [{ Value: "5600", Text: "Titwala" }],
+  "4301": [{ Value: "5700", Text: "Wagholi" }],
+};
+
+const UPLOAD_SLOTS: Array<[group: number, id: number, label: string]> = [
+  [1, 2606, "Driving licence"], [1, 2608, "PAN"], [1, 2610, "Election card"], [1, 2612, "Passport"], [1, 2756, "Aadhaar"],
+  [2, 1586, "Ration card"], [2, 1587, "Electricity bill"], [2, 2614, "Aadhaar"],
+  [4, 2616, "Birth certificate"], [4, 2618, "LC / Bonafide"],
+  [9, 1611, "Affidavit"], [9, 2936, "Leaving certificate"], [9, 2938, "Birth certificate"], [9, 2762, "Marriage certificate"],
+  [10, 2622, "Downloaded application form"],
+];
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+function cookies(req: IncomingMessage): Record<string, string> {
+  return Object.fromEntries((req.headers.cookie ?? "").split(";").map((c) => c.trim().split("=")).filter((p) => p[0]).map(([k, ...v]) => [k!, v.join("=")]));
+}
+
+async function formData(req: IncomingMessage, url: string): Promise<FormData> {
+  const request = new Request(url, { method: "POST", headers: req.headers as HeadersInit, body: Readable.toWeb(req) as ReadableStream, duplex: "half" } as RequestInit);
+  return request.formData();
+}
+
+const page = (title: string, body: string) =>
+  `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title></head><body>${body}</body></html>`;
+
+export class FakePortal {
+  readonly failures = new Set<Failure>();
+  readonly applications = new Map<string, FakeApplication>();
+  /** Villages removed from the live list since the app's copy was taken. */
+  readonly removedVillages = new Set<string>();
+  private loginToken: string | undefined;
+  private nextId = 1;
+  private aapleServer: Server | undefined;
+  private gazetteServer: Server | undefined;
+  urls: PortalUrls = { aapleSarkar: "", gazette: "" };
+
+  async start(): Promise<PortalUrls> {
+    this.aapleServer = createServer((req, res) => void this.aaple(req, res).catch((e) => this.crash(res, e)));
+    this.gazetteServer = createServer((req, res) => void this.gazette(req, res).catch((e) => this.crash(res, e)));
+    const listen = (s: Server) => new Promise<number>((r) => s.listen(0, "127.0.0.1", () => r((s.address() as AddressInfo).port)));
+    const [a, g] = await Promise.all([listen(this.aapleServer), listen(this.gazetteServer)]);
+    this.urls = { aapleSarkar: `http://127.0.0.1:${a}`, gazette: `http://localhost:${g}` };
+    return this.urls;
+  }
+
+  async stop() {
+    await Promise.all([this.aapleServer, this.gazetteServer].map((s) => new Promise((r) => (s ? s.close(r) : r(undefined)))));
+  }
+
+  /** The Aaple Sarkar login ends (timeout, or logged in elsewhere). */
+  endLogin() {
+    this.loginToken = undefined;
+  }
+
+  get loggedIn() {
+    return this.loginToken !== undefined;
+  }
+
+  private crash(res: ServerResponse, e: unknown) {
+    console.error(e);
+    if (!res.headersSent) res.writeHead(500, { "Content-Type": "text/html" });
+    res.end(page("Error", "<h1>Server Error in '/' Application.</h1>"));
+  }
+
+  private html(res: ServerResponse, html: string, status = 200, headers: Record<string, string | string[]> = {}) {
+    res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", ...headers });
+    res.end(html);
+  }
+
+  private redirect(res: ServerResponse, to: string, headers: Record<string, string | string[]> = {}) {
+    res.writeHead(302, { Location: to, ...headers });
+    res.end();
+  }
+
+  private serverError(res: ServerResponse) {
+    this.html(res, page("Runtime Error", "<h1>Server Error in '/' Application.</h1><p>Runtime Error</p>"), 500);
+  }
+
+  // ---------------------------------------------------------------- Aaple Sarkar
+
+  private async aaple(req: IncomingMessage, res: ServerResponse) {
+    const url = new URL(req.url ?? "/", this.urls.aapleSarkar);
+    const session = cookies(req).ASP_AAPLE;
+    const loggedIn = this.loginToken !== undefined && session === this.loginToken;
+
+    if (req.method === "GET" && (url.pathname === "/en" || url.pathname === "/")) {
+      if (loggedIn) {
+        return this.html(
+          res,
+          page("Aaple Sarkar", `<header>Welcome, BURHANI COMPUGRAPHY <a href="/en/Logout">Logout</a></header><main><h1>Dashboard</h1><p>Industries, Energy and Labour Department → DGPS → Gazzette Part 2 for Change in Name</p></main>`),
+        );
+      }
+      return this.html(res, page("Aaple Sarkar: Login", this.loginForm()));
+    }
+    if (req.method === "POST" && url.pathname === "/en/Login") {
+      const body = new URLSearchParams(await new Response(Readable.toWeb(req) as ReadableStream).text());
+      if (body.get("UserName") !== OPERATOR.username || body.get("Password") !== OPERATOR.password || body.get("Captcha") !== OPERATOR.captcha) {
+        return this.html(res, page("Aaple Sarkar: Login", `<p class="error">Invalid username, password or captcha.</p>${this.loginForm()}`));
+      }
+      this.loginToken = `T${Math.random().toString(36).slice(2)}`;
+      return this.redirect(res, "/en", { "Set-Cookie": `ASP_AAPLE=${this.loginToken}; Path=/; HttpOnly` });
+    }
+    if (url.pathname === "/en/Logout") {
+      this.loginToken = undefined;
+      return this.redirect(res, "/en", { "Set-Cookie": "ASP_AAPLE=; Path=/; Max-Age=0" });
+    }
+    if (req.method === "POST" && url.pathname === "/en/Department/CallService") {
+      await new Response(Readable.toWeb(req) as ReadableStream).text();
+      if (!loggedIn) return this.html(res, page("Login", this.loginForm()), 401);
+      if (this.failures.has("call_service")) return this.html(res, JSON.stringify("Error"), 200, { "Content-Type": "application/json" });
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify(`${this.urls.gazette.replace("http://", "http://")}/Home/DHome?str=${this.loginToken}&ns=2239&lang=en`));
+    }
+    this.html(res, page("Not found", "<h1>404</h1>"), 404);
+  }
+
+  private loginForm() {
+    return `<form id="frmLogin" method="post" action="/en/Login">
+      <label>Username <input id="UserName" name="UserName"></label>
+      <label>Password <input id="Password" name="Password" type="password"></label>
+      <label>Captcha <span id="captchaImage">${OPERATOR.captcha}</span> <input id="Captcha" name="Captcha"></label>
+      <label>District <select id="District" name="District"><option value="517">Thane</option></select></label>
+      <button id="btnLogin" type="submit">Login</button>
+    </form>`;
+  }
+
+  // ---------------------------------------------------------------- Gazette site
+
+  private async gazette(req: IncomingMessage, res: ServerResponse) {
+    const url = new URL(req.url ?? "/", this.urls.gazette);
+    const path = url.pathname;
+
+    if (path === "/Home/DHome") {
+      const token = url.searchParams.get("str");
+      if (!token || token !== this.loginToken) return this.html(res, page("Session expired", "<h1>Your session has expired. Please login again through Aaple Sarkar.</h1>"));
+      return this.redirect(res, "/Name", { "Set-Cookie": `ASP_GAZ=${token}; Path=/; HttpOnly` });
+    }
+    const handedOver = this.loginToken !== undefined && cookies(req).ASP_GAZ === this.loginToken;
+    if (!handedOver) return this.html(res, page("Session expired", "<h1>Your session has expired. Please login again through Aaple Sarkar.</h1>"));
+
+    if (path === "/Name" && req.method === "GET") {
+      return this.html(res, page("Change in Name", `<p>Download Form</p><label><input type="checkbox" id="accept"> I accept above conditions</label><a href="/Name/ChangeInName?LangID=1">Next</a>`));
+    }
+    if (path === "/Religion/FillDropDownList") {
+      const id = url.searchParams.get("id") ?? "";
+      const key = url.searchParams.get("key");
+      await new Promise((r) => setTimeout(r, 150));
+      const list = key === "SubDistrict" ? (TALUKAS[id] ?? []) : key === "Village" ? (VILLAGES[id] ?? []).filter((v) => !this.removedVillages.has(v.Value)) : [];
+      res.writeHead(200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify(list));
+    }
+    if (path === "/Name/ChangeInName" && req.method === "GET") {
+      if (this.failures.has("form")) return this.serverError(res);
+      const appId = url.searchParams.get("Appid");
+      if (appId) {
+        const app = this.applications.get(appId);
+        if (!app || url.searchParams.get("LoginName") !== OPERATOR.username || url.searchParams.get("Dist") !== app.fields.DistrictId) {
+          return this.html(res, page("Error", "<h1>Application not found.</h1>"));
+        }
+        return this.html(res, page("Change in Name", this.form(app)));
+      }
+      return this.html(res, page("Change in Name", this.form()));
+    }
+    if (path === "/Name/ChangeInName" && req.method === "POST") {
+      const data = await formData(req, url.href);
+      const fields = Object.fromEntries([...data.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
+      const existing = fields.Appid ? this.applications.get(fields.Appid) : undefined;
+      if (existing) {
+        Object.assign(existing.fields, fields);
+        const next = Object.keys(existing.files).length ? `/Aspx/PressAttach.aspx?str=${existing.id}` : `/Document?str=${existing.id}`;
+        return this.redirect(res, next);
+      }
+      const id = `2651${String(Date.now()).slice(-8)}${String(this.nextId++).padStart(10, "0")}`;
+      this.applications.set(id, { id, fields, files: {}, saves: 1 });
+      if (this.failures.has("no_id")) return this.html(res, page("Upload", "<p>Please wait…</p>"));
+      return this.redirect(res, `/Document?str=${id}`);
+    }
+    if (path === "/Document" && req.method === "GET") {
+      if (this.failures.has("upload_page")) return this.serverError(res);
+      const app = this.applications.get(url.searchParams.get("str") ?? "");
+      if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
+      return this.html(res, page("Upload documents", this.uploadPage(app)));
+    }
+    if (path === "/Document" && req.method === "POST") {
+      const data = await formData(req, url.href);
+      if (this.failures.has("upload_submit")) return this.serverError(res);
+      const app = this.applications.get(String(data.get("ApplicationID") ?? ""));
+      if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
+      for (const [name, value] of data.entries()) {
+        if (typeof value !== "string" && value.size > 0) app.files[name] = { name: value.name, size: value.size };
+      }
+      return this.redirect(res, `/MakePayment/Summary?str=${app.id}`);
+    }
+    if (path === "/Aspx/PressAttach.aspx") {
+      const app = this.applications.get(url.searchParams.get("str") ?? "");
+      if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
+      const rows = Object.entries(app.files).map(([k, f]) => `<tr><td>${esc(k)}</td><td>${esc(f.name)}</td><td><a href="#">View</a> <a href="#">Delete</a></td></tr>`).join("");
+      return this.html(res, page("Attached documents", `<table>${rows}</table><a href="#">Add</a> <form method="get" action="/MakePayment/Summary"><input type="hidden" name="str" value="${app.id}"><button id="btnContinue" type="submit">Continue</button></form>`));
+    }
+    if (path === "/MakePayment/Summary") {
+      if (this.failures.has("summary")) return this.serverError(res);
+      const app = this.applications.get(url.searchParams.get("str") ?? "");
+      if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
+      return this.html(
+        res,
+        page("Payment summary", `<table><tr><td>Application ID</td><td>${app.id}</td></tr><tr><td>Applicant</td><td>BURHANI COMPUGRAPHY</td></tr><tr><td>Department fee</td><td>₹ 500.00</td></tr></table><button>Proceed To Payment</button>`),
+      );
+    }
+    if (path === "/TransactionHist") {
+      const rows = [...this.applications.values()].map((a) => `<tr><td>${a.id}</td><td>${esc(a.fields.ToFrtName ?? "")} ${esc(a.fields.ToLastName ?? "")}</td><td>Payment Pending</td></tr>`).join("");
+      return this.html(res, page("History", `<table>${rows}</table>`));
+    }
+    this.html(res, page("Not found", "<h1>404</h1>"), 404);
+  }
+
+  private form(app?: FakeApplication) {
+    const v = (id: string) => esc(app?.fields[id] ?? "");
+    const text = (id: string, label: string, extra = "") => `<label>${label} <input id="${id}" name="${id}" value="${v(id)}" ${extra}></label>`;
+    const options = (list: Array<{ Value: string; Text: string }>, selected?: string) =>
+      `<option value="">--Select One--</option>${list.map((o) => `<option value="${o.Value}"${o.Value === selected ? " selected" : ""}>${o.Text}</option>`).join("")}`;
+    const d = app?.fields.DistrictId;
+    const t = app?.fields.TalukaId;
+    return `<form id="frmName" method="post" enctype="multipart/form-data" action="/Name/ChangeInName">
+      ${app ? `<input type="hidden" name="Appid" value="${app.id}">` : ""}
+      <fieldset><legend>Category</legend>
+        <label><input type="checkbox" id="OpenCategory" name="OpenCategory" value="true"${app ? " checked" : ""}> Open</label>
+        <label><input type="checkbox" id="IsBackward" name="IsBackward" value="true"> Backward</label>
+        <label><input type="checkbox" id="OBCCategory" name="OBCCategory" value="true"> OBC</label>
+        <label><input type="checkbox" id="isMinor" name="isMinor" value="true"> Minor</label>
+      </fieldset>
+      <label>Salutation <select id="ddSalutation" name="ddSalutation" onchange="changeSalutation()"><option value="">--Select--</option><option value="1"${v("ddSalutation") === "1" ? " selected" : ""}>Mr.</option><option value="2">Mrs.</option><option value="3">Ms.</option><option value="4">Dr.</option></select></label>
+      <label>Full name <input id="FullName" name="FullName" value="BURHANI COMPUGRAPHY" disabled></label>
+      <label>Mobile <input id="Mobile" name="Mobile" value="9822000000" disabled></label>
+      <label>Birth date <input id="DOB" name="DOB" value="${v("DOB")}" readonly onblur="DOBlur()"></label> <span id="Age"></span>
+      <label>Gender <select id="Gender" name="Gender"><option value="">--Select--</option><option value="M"${v("Gender") === "M" ? " selected" : ""}>Male</option><option value="F">Female</option><option value="T">Transgender</option></select></label>
+      ${text("LandLine", "Landline", 'maxlength="11"')}
+      ${text("Address", "Address", 'maxlength="100"')}
+      ${text("EmailID", "Email")}
+      ${text("Uid", "Aadhaar")}
+      <label>District <select id="DistrictId" name="DistrictId" onchange="loadList(this.value, 'SubDistrict', 'TalukaId'); clearList('VillageId')">${options(DISTRICTS, d)}</select></label>
+      <label>Taluka <select id="TalukaId" name="TalukaId" onchange="loadList(this.value, 'Village', 'VillageId')">${options(d ? (TALUKAS[d] ?? []) : [], t)}</select></label>
+      <label>Village <select id="VillageId" name="VillageId">${options(t ? (VILLAGES[t] ?? []) : [], app?.fields.VillageId)}</select></label>
+      ${text("PinCode", "Pincode")}
+      ${text("FrmFirstName", "Old first name")} ${text("FrmMiddleName", "Old middle name")} ${text("FrmLastName", "Old last name")}
+      ${text("ToFrtName", "New first name")} ${text("ToMiddleName", "New middle name")} ${text("ToLastName", "New last name")}
+      ${text("Reasion", "Reason", 'maxlength="500"')}
+      <label><input type="checkbox" id="ChkAccept" onchange="document.getElementById('btnProceed').disabled = !this.checked"> I solemnly declare…</label>
+      <button type="button" id="btnProceed" disabled onclick="ValidateData()">Proceed</button>
+      <div id="divPreview" style="display:none"></div>
+    </form>
+    <script>
+      var previewed = false;
+      var rejectEmail = ${this.failures.has("reject_email")};
+      function changeSalutation() { var s = document.getElementById("ddSalutation").value; if (s === "1") document.getElementById("Gender").value = "M"; }
+      function clearList(id) { document.getElementById(id).innerHTML = '<option value="">--Select One--</option>'; }
+      function loadList(parent, key, target) {
+        clearList(target);
+        fetch("/Religion/FillDropDownList?id=" + parent + "&key=" + key).then(function (r) { return r.json(); }).then(function (list) {
+          var el = document.getElementById(target);
+          list.forEach(function (o) { var opt = document.createElement("option"); opt.value = o.Value; opt.text = o.Text; el.appendChild(opt); });
+        });
+      }
+      function DOBlur() {
+        var p = document.getElementById("DOB").value.split("/");
+        var age = Math.floor((Date.now() - new Date(+p[2], +p[1] - 1, +p[0]).getTime()) / 31557600000);
+        document.getElementById("Age").innerText = isNaN(age) ? "" : age;
+        return age;
+      }
+      function val(id) { return (document.getElementById(id).value || "").trim(); }
+      function ValidateData() {
+        var e = "";
+        if (!document.getElementById("OpenCategory").checked && !document.getElementById("IsBackward").checked && !document.getElementById("OBCCategory").checked) e = "Please select category";
+        else if (!val("ddSalutation")) e = "Please select salutation";
+        else if (!val("DOB") || !(DOBlur() >= 18)) e = "Applicant age should be 18 years or above";
+        else if (!val("Gender")) e = "Please select gender";
+        else if (!val("Address") || val("Address").length > 100) e = "Please enter address";
+        else if (rejectEmail || !/^[^@\\s]+@[^@\\s]+\\.(com|in|org|net|co\\.in|gov\\.in)$/i.test(val("EmailID"))) e = "Enter valid Email ID";
+        else if (!val("DistrictId") || !val("TalukaId") || !val("VillageId")) e = "Please select district, taluka and village";
+        else if (!/^4\\d{5}$/.test(val("PinCode"))) e = "Please enter valid pincode";
+        else if (!val("FrmFirstName") || !val("ToFrtName")) e = "Please enter first name";
+        else if (!val("Reasion")) e = "Please enter reason";
+        if (e) { alert(e); return; }
+        if (!previewed) {
+          previewed = true;
+          var p = document.getElementById("divPreview");
+          p.innerText = "Preview\\nOld name: " + [val("FrmFirstName"), val("FrmMiddleName"), val("FrmLastName")].join(" ") + "\\nNew name: " + [val("ToFrtName"), val("ToMiddleName"), val("ToLastName")].join(" ") + "\\nClick Proceed again to submit.";
+          p.style.display = "block";
+          return;
+        }
+        document.getElementById("frmName").submit();
+      }
+    </script>`;
+  }
+
+  private uploadPage(app: FakeApplication) {
+    const slots = UPLOAD_SLOTS.map(([g, id, label]) => `<div><label><input type="checkbox" id="chk_${g}_${id}" name="chk_${g}_${id}"> ${label}</label> <input type="file" id="file_${g}_${id}" name="file_${g}_${id}"></div>`).join("");
+    return `<form id="frmDocument" method="post" enctype="multipart/form-data" action="/Document">
+      <input type="hidden" name="ApplicationID" id="ApplicationID" value="${app.id}">
+      <p>Application ID ${app.id}</p>
+      <div><label>Photo <input type="file" id="Photoupload" name="Photoupload"></label></div>
+      ${slots}
+      <button type="button" id="btnDocuments" onclick="validate_final()">Submit</button>
+    </form>
+    <script>
+      function validate_final() {
+        if (!document.getElementById("Photoupload").files.length) { alert("Please upload photo"); return; }
+        if (confirm("Are you sure you want to submit the documents?")) document.getElementById("frmDocument").submit();
+      }
+    </script>`;
+  }
+}

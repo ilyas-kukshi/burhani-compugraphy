@@ -6,6 +6,11 @@ import { CHANNELS } from "../bridge.js";
 import { signInThroughBrowser, TokenStore } from "./auth.js";
 import { FolderKeeper } from "./documents.js";
 import { LinkStore } from "./links.js";
+import { openSaved, paths, PortalLoggedOut } from "@bc/automation";
+import { Journal } from "./journal.js";
+import { LocationsStore } from "./locationsStore.js";
+import { PortalWindow } from "./portalWindow.js";
+import { Submissions } from "./submissions.js";
 
 /**
  * The desktop app's main process (spec 0004): the window, signing in, and local folders.
@@ -17,6 +22,7 @@ const smokeTest = process.argv.includes("--smoke-test");
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let window: BrowserWindow | undefined;
+let portal: PortalWindow | undefined;
 let api: HttpApiClient | undefined;
 
 const data = () => app.getPath("userData");
@@ -42,6 +48,8 @@ function createWindow() {
     show: !smokeTest,
     webPreferences: { preload: join(__dirname, "preload.cjs"), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
+  // The hidden portal window must not keep the app running once this one is closed.
+  window.on("closed", () => app.quit());
   // Links open in the person's browser, never inside the app.
   window.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url);
@@ -121,6 +129,70 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.signatureImage, (_e, id: string, box: SignatureBox) => keeper.signatureImage(id, box));
   ipcMain.handle(CHANNELS.linkedHere, async () => Object.keys(await links.all()));
 
+  // Aaple Sarkar and submitting (spec 0005).
+  // BC_PORTAL_AAPLE / BC_PORTAL_GAZETTE point the app at a stand-in portal (reviews and tests only).
+  const aaple = process.env.BC_PORTAL_AAPLE;
+  const gazette = process.env.BC_PORTAL_GAZETTE;
+  portal = new PortalWindow(aaple && gazette ? { aapleSarkar: aaple, gazette } : undefined);
+  const journal = new Journal(join(data(), "journal"));
+  void journal.prune();
+  const locations = new LocationsStore(join(data(), "live-lists.json"));
+  const send = (channel: string, ...args: unknown[]) => window?.webContents.send(channel, ...args);
+  const submissions = new Submissions({
+    api: () => api,
+    portal,
+    keeper,
+    journal,
+    locations,
+    runFile: join(data(), "run.json"),
+    changed: (id) => send(CHANNELS.changed, id),
+  });
+  portal.onStatus((state) => send(CHANNELS.portalStatusChanged, state));
+  submissions.onChange((run) => send(CHANNELS.portalRunChanged, run));
+  const p = portal;
+  ipcMain.handle(CHANNELS.portalStatus, () => (p.status === "checking" ? p.check() : p.status));
+  ipcMain.handle(CHANNELS.portalRecheck, () => p.check());
+  ipcMain.handle(CHANNELS.portalLogin, () => p.login());
+  ipcMain.handle(CHANNELS.portalLogout, () => p.logout());
+  ipcMain.handle(CHANNELS.portalShow, () => p.show());
+  ipcMain.handle(CHANNELS.portalHide, () => p.hide());
+  ipcMain.handle(CHANNELS.portalSubmit, (_e, batchId: string, ids: string[]) => submissions.start(batchId, ids));
+  ipcMain.handle(CHANNELS.portalStop, () => submissions.requestStop());
+  ipcMain.handle(CHANNELS.portalRun, () => submissions.current);
+  ipcMain.handle(CHANNELS.portalInterrupted, () => submissions.interrupted());
+  ipcMain.handle(CHANNELS.portalContinue, async () => {
+    const run = await submissions.interrupted();
+    if (run) submissions.start(run.batchId, run.applicantIds, Math.max(0, run.reached - 1));
+  });
+  ipcMain.handle(CHANNELS.portalDrop, () => submissions.dropInterrupted());
+  ipcMain.handle(CHANNELS.portalJournal, (_e, id: string) => journal.read(id));
+  ipcMain.handle(CHANNELS.portalOpenSaved, async (_e, id: string) => {
+    const client = api;
+    if (!client) return false;
+    const [applicant, account] = await Promise.all([client.getApplicant(id), client.getPortalAccount()]);
+    if (!applicant.portal || !account) return false;
+    p.show();
+    p.busy = true;
+    try {
+      return await openSaved(p.page(), p.urls, { username: account.username, applicationId: applicant.portal.applicationId, districtId: applicant.portal.districtId });
+    } catch (e) {
+      if (e instanceof PortalLoggedOut) await p.login();
+      return false;
+    } finally {
+      p.busy = false;
+    }
+  });
+  ipcMain.handle(CHANNELS.portalHistory, async () => {
+    p.show();
+    await p.window().loadURL(p.urls.gazette + paths.history).catch(() => undefined);
+  });
+  ipcMain.handle(CHANNELS.portalRefresh, () => submissions.refreshLists((done, total) => send(CHANNELS.portalRefreshProgress, done, total)));
+  ipcMain.handle(CHANNELS.portalLiveLists, () => locations.all());
+  if (!smokeTest) {
+    void p.check();
+    p.startRechecks();
+  }
+
   createWindow();
   if (api) void keeper.start();
 });
@@ -129,4 +201,6 @@ app.on("second-instance", () => {
   if (window?.isMinimized()) window.restore();
   window?.focus();
 });
+app.on("before-quit", () => portal?.destroy());
+// The main window closing ends the app (the hidden portal window doesn't keep it open).
 app.on("window-all-closed", () => app.quit());

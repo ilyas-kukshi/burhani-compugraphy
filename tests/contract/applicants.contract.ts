@@ -14,7 +14,7 @@ export function applicantsContract(name: string, makeWorld: MakeWorld) {
       const created = await api.createApplicant(details());
       expect(created).toMatchObject({ stage: "preparing", version: 1, createdBy: { name: "Ilyas Kukshiwala" }, updatedBy: { name: "Ilyas Kukshiwala" } });
       expect(created.details.newName).toEqual({ first: "ANITA", middle: "SURESH", last: "PATIL" });
-      expect(created.checklist).toEqual({ detailsMissing: 0, formGenerated: false, documents: { linked: false, checked: 0, total: 0 } });
+      expect(created.checklist).toEqual({ detailsMissing: 0, formGenerated: false, locationNeeded: true, documents: { linked: false, checked: 0, total: 0 } });
       const listed = await api.listApplicants();
       expect(listed.map((a) => a.id)).toContain(created.id);
       expect(listed.find((a) => a.id === created.id)).not.toHaveProperty("details");
@@ -24,7 +24,7 @@ export function applicantsContract(name: string, makeWorld: MakeWorld) {
       const world = await makeWorld();
       const api = await world.as(world.ownerEmail);
       const created = await api.createApplicant(details({ source: "handwritten_form", reason: "", pincode: "" }));
-      expect(created.checklist).toEqual({ detailsMissing: 2, documents: { linked: false, checked: 0, total: 0 } });
+      expect(created.checklist).toEqual({ detailsMissing: 2, locationNeeded: true, documents: { linked: false, checked: 0, total: 0 } });
     });
 
     it("refuses invalid details with a message per field", async () => {

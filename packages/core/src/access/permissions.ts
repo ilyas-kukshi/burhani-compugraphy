@@ -15,7 +15,7 @@ const everything = (except: PermissionName[] = []): Partial<Record<PermissionNam
 
 export const ROLES: Record<RoleId, RoleDefinition> = {
   owner: { label: "Owner", permissions: everything() },
-  staff: { label: "Staff", permissions: everything(["users.manage"]) },
+  staff: { label: "Staff", permissions: everything(["users.manage", "settings.manage"]) },
 };
 
 /** The parts of a person the rules need. */

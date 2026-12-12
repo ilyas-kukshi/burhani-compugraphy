@@ -1,5 +1,5 @@
 import mongoose, { Schema, Types } from "mongoose";
-import type { Applicant } from "@bc/contracts";
+import type { Applicant, Batch, PortalAccount } from "@bc/contracts";
 import type { DesktopCode, Store, StoredPerson } from "./types.js";
 
 /**
@@ -40,6 +40,19 @@ const DesktopCodeSchema = new Schema(
   { versionKey: false },
 );
 
+/** Batches of applicants submitted together (spec 0005). */
+const BatchSchema = new Schema(
+  {
+    name: { type: String, required: true },
+    createdAt: { type: String, required: true, index: true },
+    createdBy: { id: String, name: String },
+  },
+  { versionKey: false },
+);
+
+/** One document per setting, keyed by name. */
+const SettingSchema = new Schema({ _id: { type: String }, value: { type: Schema.Types.Mixed } }, { versionKey: false, minimize: false });
+
 type Doc = Record<string, unknown> & { _id: Types.ObjectId };
 
 const toPerson = (d: Doc | null): StoredPerson | undefined => {
@@ -60,7 +73,29 @@ export function mongoStore(connection: mongoose.Connection): Store {
   const People = connection.model("Person", PersonSchema, "people");
   const Applicants = connection.model("Applicant", ApplicantSchema, "gazette_name_change_applicants");
   const Codes = connection.model("DesktopCode", DesktopCodeSchema, "desktop_sign_in_codes");
+  const Batches = connection.model("Batch", BatchSchema, "gazette_name_change_batches");
+  const Settings = connection.model("Setting", SettingSchema, "settings");
   return {
+    batches: {
+      async list() {
+        const docs = await Batches.find().sort({ createdAt: -1, _id: -1 }).lean<Array<Doc & { name: string; createdAt: string; createdBy?: { id: string; name: string } }>>();
+        return docs.map(({ _id, ...rest }) => ({ ...rest, id: String(_id) }) as Batch);
+      },
+      async insert(batch) {
+        const created = await Batches.create(batch);
+        const { _id, ...rest } = created.toObject() as Doc;
+        return { ...(rest as Omit<Batch, "id">), id: String(_id) };
+      },
+    },
+    settings: {
+      async portalAccount() {
+        const found = await Settings.findById("portal_account").lean<{ value?: PortalAccount }>();
+        return found?.value ?? undefined;
+      },
+      async savePortalAccount(account) {
+        await Settings.updateOne({ _id: "portal_account" }, { $set: { value: account } }, { upsert: true });
+      },
+    },
     desktopCodes: {
       async put(code, entry) {
         await Codes.create({ _id: code, personId: entry.personId, challenge: entry.challenge, expiresAt: new Date(entry.expiresAt) });

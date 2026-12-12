@@ -10,6 +10,9 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./testing": {
+      "import": "./src/test/index.ts"
     }
   },
   "scripts": {
@@ -18,5 +21,8 @@
   "dependencies": {
     "@bc/contracts": "*",
     "@bc/core": "*"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
   }
 }

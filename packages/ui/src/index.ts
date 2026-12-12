@@ -5,7 +5,9 @@
 export { AppShell, type AppShellProps, type ShellAccount, type ShellNavItem } from "./components/AppShell";
 export { Button } from "./components/Button";
 export { Dashboard, type DashboardProps, type Capabilities } from "./features/gazette-name-change/dashboard/Dashboard";
-export type { DesktopState } from "./features/gazette-name-change/dashboard/PortalSessionStrip";
+export type { DesktopPortal } from "./features/gazette-name-change/portal/adapter";
+export { samplePortal, type SamplePortal } from "./features/gazette-name-change/portal/testing";
+export { SettingsPage, type SettingsPageProps } from "./settings/SettingsPage";
 export { ApplicantPage, type ApplicantPageProps } from "./features/gazette-name-change/applicant/ApplicantPage";
 export { type LocationSource } from "./features/gazette-name-change/applicant/LocationPicker";
 export { SessionProvider, type SessionProviderProps } from "./access/SessionProvider";

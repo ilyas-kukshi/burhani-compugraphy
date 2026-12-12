@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Applicant } from "@bc/contracts";
+import type { Applicant, Batch, PortalAccount } from "@bc/contracts";
 import type { DesktopCode, Store, StoredPerson } from "./types.js";
 
 const objectIdLike = () => randomBytes(12).toString("hex");
@@ -10,7 +10,27 @@ export function memoryStore(): Store {
   const people: StoredPerson[] = [];
   const applicants: Applicant[] = [];
   const codes = new Map<string, DesktopCode>();
+  const batches: Batch[] = [];
+  let portalAccount: PortalAccount | undefined;
   return {
+    batches: {
+      async list() {
+        return copy(batches).reverse().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      },
+      async insert(batch) {
+        const stored = { ...copy(batch), id: objectIdLike() };
+        batches.push(stored);
+        return copy(stored);
+      },
+    },
+    settings: {
+      async portalAccount() {
+        return copy(portalAccount);
+      },
+      async savePortalAccount(account) {
+        portalAccount = copy(account);
+      },
+    },
     desktopCodes: {
       async put(code, entry) {
         codes.set(code, { ...entry });

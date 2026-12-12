@@ -15,6 +15,9 @@ const ADDRESSES = [
 /** The address that is too long for the portal (applicant ap-21 in Needs fix). */
 const TOO_LONG = "FLAT NO 1204, B WING, SAI KRUPA CO OPERATIVE HOUSING SOCIETY, PLOT NO 23, SECTOR 8, AIROLI, NAVI MUMBAI";
 
+/** A real place from the bundled Aaple Sarkar lists. */
+const AIROLI = { district: { id: "517", name: "Thane" }, taluka: { id: "4165", name: "Thane" }, village: { id: "901204", name: "Airoli" } };
+
 /** Sample details for a sample applicant, consistent with its summary. */
 export function sampleApplicant(summary: Omit<ApplicantSummary, "createdBy">, index: number): Applicant {
   const details: ApplicantDetails = {
@@ -26,7 +29,8 @@ export function sampleApplicant(summary: Omit<ApplicantSummary, "createdBy">, in
     pincode: summary.id === "ap-02" ? "" : "400708",
     formMobile: "",
     minor: false,
-    location: {},
+    // Past Preparing they have a location, except ap-09, which shows the confirmation asking for one.
+    location: summary.stage === "preparing" || summary.id === "ap-09" ? {} : AIROLI,
   };
   const generated = summary.checklist?.formGenerated === true || (summary.source === "generated_form" && summary.stage !== "preparing");
   const by = index % 3 === 1 ? HUZAIFA : OWNER;

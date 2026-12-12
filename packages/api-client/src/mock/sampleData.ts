@@ -153,4 +153,10 @@ export const SAMPLE_APPLICANTS: Array<Omit<ApplicantSummary, "createdBy">> = [
     oldName: { first: "RUKHSANA", middle: "ABBAS", last: "LOKHANDWALA" },
     newName: { first: "RUKHSANA", middle: "SAJID", last: "RANGWALA" },
   },
+  {
+    id: "ap-26", source: "handwritten_form", stage: "needs_fix", batchId: B11, updatedAt: "2026-12-11T07:05:00.000Z",
+    needsFix: { reason: "May have been created on the portal; check before retrying.", action: "check_portal", fromStage: "ready_to_submit" },
+    oldName: { first: "SADIQ", middle: "HUSAIN", last: "PATEL" },
+    newName: { first: "SADIQ", middle: "HUSAIN", last: "PATELWALA" },
+  },
 ];

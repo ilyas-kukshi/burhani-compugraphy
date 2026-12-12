@@ -40,6 +40,14 @@ export class PortalWindow {
     return Boolean(this.win?.isVisible());
   }
 
+  private closedListeners = new Set<() => void>();
+
+  /** The operator closed the portal window (it hides; the login stays). */
+  onClosedByOperator(listener: () => void) {
+    this.closedListeners.add(listener);
+    return () => this.closedListeners.delete(listener);
+  }
+
   onStatus(listener: (state: PortalState) => void) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -76,6 +84,7 @@ export class PortalWindow {
       e.preventDefault();
       win.hide();
       this.stopLoginWatch();
+      this.closedListeners.forEach((l) => l());
       void this.check();
     });
     this.win = win;

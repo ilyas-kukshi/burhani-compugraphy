@@ -124,6 +124,19 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
 - The receipt link is fetched in the logged-in window: a PDF is saved as-is, a page is printed to PDF.
   Saved as `receipt-<application ID>.pdf` in the applicant's folder.
 
+### Seen on the real portal, 12 Dec 2026 evening (logged in)
+
+- The list has 14 columns: Sr.No, Application ID, Service Name, Payment Date (`dd/mm/yyyy`, empty until
+  paid), Current Status ("Payment Pending" → "Under Scrutiny" once paid), Pending User Action, Payment
+  Receipt, Department Dashboard, Maximum Days For Issuing Certificate, Expected Service Delivery Date,
+  Actual Service Delivery Date, Appeal, Rejection Status, Download Certificate.
+- **Payment Receipt → Download** (`/en/PaymentReceipt/Receipt?str=…`, on every row, paid or not) opens
+  the **same empty page for every application**: blank boxes and the "Use the Application Id to track…"
+  note, no ID or amount (checked for payments of 11 and 12 Dec). So the app records Paid from the list
+  and saves a receipt only if the page shows that application ID; otherwise it says no receipt was shown.
+- A payment made outside Pay (Open on portal) appears in the list right away; the app now checks the
+  list when the portal window is closed, when the login is confirmed, and every 5 minutes.
+
 ## Still to confirm
 
 On the first real payment: the receipt link's address and what it returns (PDF or page), the words on

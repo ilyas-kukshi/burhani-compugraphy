@@ -11,7 +11,7 @@ import type { PortalPage } from "../../../page.js";
 import { runBatch } from "../run.js";
 import { readPaymentList } from "./history.js";
 import { backOnPortal, openPaymentSummary, goToQr } from "./pay.js";
-import { downloadReceipt } from "./receipt.js";
+import { downloadReceipt, ReceiptNotAvailable } from "./receipt.js";
 
 /** Spec 0006 AC 3-5, 8 against the fake portal and its payment site, with real Chrome. */
 const ilyas = { id: "u1", name: "Ilyas" };
@@ -140,11 +140,20 @@ describe("paying (spec 0006)", () => {
     const after = await readPaymentList(page, portal.urls);
     const row = after.find((r) => r.applicationId === saved.applicationId)!;
     expect(row).toMatchObject({ paidOn: "12/12/2026", status: "Under Scrutiny" });
-    expect(row.receiptUrl).toMatch(/\/en\/Payment\/Receipt\?app=/);
+    expect(row.receiptUrl).toMatch(/\/en\/PaymentReceipt\/Receipt\?str=/);
 
-    const receipt = await downloadReceipt(page, portal.urls, row.receiptUrl!);
+    const receipt = await downloadReceipt(page, portal.urls, row.receiptUrl!, saved.applicationId);
     expect(receipt.ext).toBe("pdf");
     expect(Buffer.from(receipt.bytes).toString()).toContain(saved.applicationId);
+  }, 90_000);
+
+  it("won't save Aaple Sarkar's empty receipt page as a receipt", async () => {
+    const saved = await submitted();
+    portal.failures.add("receipt_empty");
+    portal.approvePayment(saved.applicationId, "12/12/2026");
+    const row = (await readPaymentList(page, portal.urls)).find((r) => r.applicationId === saved.applicationId)!;
+    expect(row.paidOn).toBe("12/12/2026");
+    await expect(downloadReceipt(page, portal.urls, row.receiptUrl!, saved.applicationId)).rejects.toBeInstanceOf(ReceiptNotAvailable);
   }, 90_000);
 
   it("the payment site sends the window back to the portal once paid", async () => {

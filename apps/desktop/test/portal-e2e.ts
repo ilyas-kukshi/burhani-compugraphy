@@ -112,7 +112,7 @@ async function main() {
   portal.approvePayment(paying.applicationId, "12/12/2026");
   const row = (await readPaymentList(reader, urls)).find((r) => r.applicationId === paying.applicationId);
   if (row?.paidOn !== "12/12/2026" || !row.receiptUrl) fail(`list: ${JSON.stringify(row)}`);
-  const receipt = await downloadReceipt(reader, urls, row!.receiptUrl!);
+  const receipt = await downloadReceipt(reader, urls, row!.receiptUrl!, paying.applicationId);
   if (receipt.ext !== "pdf" || !Buffer.from(receipt.bytes).toString().includes(paying.applicationId)) fail("receipt");
   console.log("  payment: paid on the portal's list, receipt downloaded");
   await portal.stop();

@@ -30,6 +30,8 @@ export type Failure =
   | "upload_submit"
   /** The payment summary answers with a server error. */
   | "summary"
+  /** Aaple Sarkar's receipt page is empty for every application (as on the real portal, 12 Dec 2026). */
+  | "receipt_empty"
   /** A saved payment-summary address no longer works when opened directly (only by following the portal's own links). */
   | "summary_link_expired"
   /** CallService doesn't give the gazette address (the operator must open the service). */
@@ -200,7 +202,7 @@ export class FakePortal {
         [...this.applications.values()]
           .map(
             (a, i) =>
-              `<tr><td>${i + 1}</td><td>${a.id}</td><td>Gazzette Part 2 for Change in Name</td><td>${a.paidOn ?? ""}</td><td>${a.paidOn ? "Under Scrutiny" : "Payment Pending"}</td><td></td><td>${a.paidOn ? `<a href="/en/Payment/Receipt?app=${a.id}">Download</a>` : ""}</td><td><a href="#">Go To Department Dashboard</a></td></tr>`,
+              `<tr><td>${i + 1}</td><td>${a.id}</td><td>Gazzette Part 2 for Change in Name</td><td>${a.paidOn ?? ""}</td><td>${a.paidOn ? "Under Scrutiny" : "Payment Pending"}</td><td></td><td><a href="/en/PaymentReceipt/Receipt?str=R${a.id}">Download</a></td><td><a href="#">Go To Department Dashboard</a></td></tr>`,
           )
           .join("");
       return this.html(
@@ -258,9 +260,11 @@ export class FakePortal {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify(list));
     }
-    if (url.pathname === "/en/Payment/Receipt") {
-      const app = this.applications.get(url.searchParams.get("app") ?? "");
-      if (!app?.paidOn) return this.html(res, page("Receipt", "<p>No receipt.</p>"), 404);
+    if (url.pathname === "/en/PaymentReceipt/Receipt") {
+      // As seen 12 Dec 2026 (receipt_empty): the same page with blank boxes for every application.
+      if (this.failures.has("receipt_empty")) return this.html(res, page("Receipt", `<input class="form-control"><input class="form-control"><p>Use the Application Id to track the current status of your application.</p>`));
+      const app = this.applications.get((url.searchParams.get("str") ?? "").slice(1));
+      if (!app?.paidOn) return this.html(res, page("Receipt", `<input class="form-control"><p>Use the Application Id to track the current status of your application.</p>`));
       res.writeHead(200, { "Content-Type": "application/pdf" });
       return res.end(`%PDF-1.4\n% Receipt for application ${app.id}, paid ${app.paidOn}, Rs 500\n%%EOF\n`);
     }

@@ -109,6 +109,6 @@ describe("paying from the dashboard (desktop)", () => {
     const { user } = setup(portal);
     await openTab(user, /^Submitted/);
     await user.click(screen.getByRole("button", { name: "Check payments" }));
-    expect(await screen.findByText("2 moved to Paid. 1 receipt couldn't be downloaded yet.")).toBeInTheDocument();
+    expect(await screen.findByText("2 moved to Paid. Aaple Sarkar showed no receipt for 1.")).toBeInTheDocument();
   });
 });

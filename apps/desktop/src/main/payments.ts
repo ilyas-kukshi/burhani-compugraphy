@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { shell } from "electron";
 import type { ApiClient } from "@bc/api-client";
-import { backOnPortal, downloadReceipt, goToQr, PortalLoggedOut, readPaymentList, type SavedApplication } from "@bc/automation";
+import { backOnPortal, downloadReceipt, ReceiptNotAvailable, goToQr, PortalLoggedOut, readPaymentList, type SavedApplication } from "@bc/automation";
 import type { Applicant, PayView, PortalPaymentRow } from "@bc/contracts";
 import { paymentFor } from "@bc/core";
 import type { FolderKeeper } from "./documents.js";
@@ -27,6 +27,7 @@ export class Payments {
   private watch: ReturnType<typeof setInterval> | undefined;
   private lastListCheck = 0;
   private checking = false;
+  private quietRunning = false;
 
   constructor(
     private readonly deps: {
@@ -73,7 +74,11 @@ export class Payments {
 
   /** Pay on a Submitted row. */
   async pay(applicantId: string): Promise<void> {
-    if (this.view && !["paid", "failed"].includes(this.view.step)) throw new Error("Finish or cancel the payment that's open first.");
+    // Pay again (or for someone else) replaces whatever payment was open: nothing is paid until the
+    // operator approves on their phone, and an unpaid attempt blocks nothing on the portal.
+    if (this.view && this.checking) throw new Error("Checking the portal; try again in a moment.");
+    this.stopWatching();
+    this.set(undefined);
     if (this.deps.submissionRunning()) throw new Error("Wait for the submission to finish.");
     const api = this.api();
     const applicant = await api.getApplicant(applicantId);
@@ -103,9 +108,11 @@ export class Payments {
     try {
       const saved = this.saved!;
       const summaryUrl = this.deps.summaryLinks.get(saved.applicationId);
+      this.deps.summaryLinks.note(saved.applicationId, summaryUrl ? "Pay: trying the saved link" : "Pay: no saved link, reopening the form");
       const result = await goToQr(portal.page(), portal.urls, saved, {
         ...(summaryUrl ? { summaryUrl } : {}),
         onSummary: (url) => this.deps.summaryLinks.set(saved.applicationId, url),
+        onDirectFailed: (landed, why) => this.deps.summaryLinks.note(saved.applicationId, `saved link refused: landed on ${landed}: ${why}`),
       });
       if (!this.view) return; // cancelled meanwhile
       if (result.step === "qr") this.update({ step: "qr", message: undefined, qrExpiresAt: new Date(Date.now() + QR_MINUTES * 60_000).toISOString() });
@@ -138,6 +145,29 @@ export class Payments {
       this.failed(e);
     } finally {
       this.checking = false;
+    }
+  }
+
+  /** The operator closed the portal window while paying: keep checking the list, and let them pay again. */
+  windowClosed() {
+    if (!this.view || !["opening", "qr", "manual"].includes(this.view.step)) return;
+    this.deps.portal.busy = false;
+    this.update({ step: "not_yet", message: "The portal window was closed. If you paid, press Check again; otherwise press Pay again.", qrExpiresAt: undefined });
+  }
+
+  /** Check payments without being asked (portal window closed, every few minutes). Never throws. */
+  async checkQuietly(): Promise<void> {
+    const paying = this.view && !["paid", "failed"].includes(this.view.step);
+    if (this.quietRunning || paying || this.deps.submissionRunning() || this.deps.portal.busy) return;
+    this.quietRunning = true;
+    try {
+      const api = this.deps.api();
+      if (!api || !(await api.listApplicants()).some((a) => a.stage === "submitted" && a.applicationId)) return;
+      await this.checkAll();
+    } catch (e) {
+      console.error("Payment check failed:", e);
+    } finally {
+      this.quietRunning = false;
     }
   }
 
@@ -181,7 +211,7 @@ export class Payments {
     await this.api().recordPayment(applicant.id, { paidOn: row.paidOn! });
     this.deps.changed(applicant.id);
     const saved = await this.saveReceipt(applicant, row).catch(() => undefined);
-    this.update({ step: "paid", message: saved ? `Paid on ${row.paidOn}. Receipt saved.` : `Paid on ${row.paidOn}. The receipt couldn't be downloaded yet: use Get receipt on the row.`, qrExpiresAt: undefined });
+    this.update({ step: "paid", message: saved ? `Paid on ${row.paidOn}. Receipt saved.` : `Paid on ${row.paidOn}. Aaple Sarkar's receipt page doesn't show this payment, so no receipt was saved.`, qrExpiresAt: undefined });
     this.deps.portal.busy = false;
     this.deps.portal.hide();
   }
@@ -236,6 +266,7 @@ export class Payments {
         void this.deps.portal.login();
         return "Log in to Aaple Sarkar, then open the receipt again.";
       }
+      if (e instanceof ReceiptNotAvailable) return "Aaple Sarkar's receipt page doesn't show this payment, so there's no receipt to open. The portal's list shows it paid.";
       return e instanceof Error ? e.message : "Couldn't get the receipt.";
     }
   }
@@ -243,7 +274,7 @@ export class Payments {
   /** Saves receipt-<application ID>.pdf into the applicant's linked folder, or the app's Receipts folder. */
   private async saveReceipt(applicant: Applicant, row: PortalPaymentRow): Promise<string | undefined> {
     if (!row.receiptUrl || !applicant.portal) return undefined;
-    const receipt = await downloadReceipt(this.deps.portal.readerPage(), this.deps.portal.urls, row.receiptUrl);
+    const receipt = await downloadReceipt(this.deps.portal.readerPage(), this.deps.portal.urls, row.receiptUrl, applicant.portal.applicationId);
     const linked = await this.deps.keeper.folderOf(applicant.id);
     const folder = linked && existsSync(linked) ? linked : this.deps.receiptsDir;
     await mkdir(folder, { recursive: true });

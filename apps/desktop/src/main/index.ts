@@ -172,6 +172,13 @@ app.whenReady().then(async () => {
     changed: (id) => send(CHANNELS.changed, id),
   });
   payments.onChange((v) => send(CHANNELS.payChanged, v));
+  // Payments made outside Pay (Open on portal, another computer) move to Paid without pressing Check payments.
+  portal.onClosedByOperator(() => {
+    payments.windowClosed();
+    void payments.checkQuietly();
+  });
+  portal.onStatus((state) => state === "ready" && void payments.checkQuietly());
+  setInterval(() => portal?.status === "ready" && void payments.checkQuietly(), 5 * 60_000);
   ipcMain.handle(CHANNELS.payStart, (_e, id: string) => payments.pay(id));
   ipcMain.handle(CHANNELS.payState, () => payments.current);
   ipcMain.handle(CHANNELS.payCheck, () => payments.check());

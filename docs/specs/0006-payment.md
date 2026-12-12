@@ -1,6 +1,6 @@
 # Spec 0006: Paying, and receipts
 
-Status: **draft** (2026-12-12)
+Status: **draft, questions answered** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Depends on: spec 0005 (Submitted applicants with their application ID; the portal window and login).
 Portal facts: `docs/portals/gazette-name-change.md` (payment summary, gateway).
@@ -13,6 +13,13 @@ last stage.
 
 **The operator pays; the app never does.** It never chooses a bank account, approves a payment or types
 anything into the payment gateway. It brings the right page up, waits, and checks the result.
+
+## Decided (12 Dec 2026)
+
+- **The app goes as far as the UPI QR code**, so the operator only scans it and approves on their phone.
+  The app never approves anything: no money moves until the operator approves in their UPI app.
+- **Pay on each row** only (no "pay several in a row" for now).
+- **Receipts** saved in the applicant's folder as `receipt-<application ID>.pdf`.
 
 ## What the portal does (notes of 11–12 Dec 2026)
 
@@ -29,9 +36,16 @@ anything into the payment gateway. It brings the right page up, waits, and check
 From a Submitted row, **Pay**:
 1. The portal window opens (visible) on that application's payment summary, reopened by its ID. The app
    checks the page shows the same application ID and the fee, and clicks **Proceed To Payment**.
-2. The operator completes the payment in that window, by whatever method the gateway offers (UPI QR,
-   net banking…). The strip says "Paying ANITA SHAH (application 2651…): finish the payment in the portal
-   window" with **I've paid** and **Cancel**.
+2. The app goes on through the gateway to the **UPI QR code**, the way it's done by hand (notes of 11 Dec):
+   Net Banking → "Pay Gov India (All banks)" → confirm → BillDesk → UPI → **Show QR**. Buttons are found by
+   their text, since the gateway's layout changes between visits. The window then shows the QR; the strip
+   says "Scan the QR to pay ₹500 for ANITA SHAH (application 2651…). It expires in 5 minutes." with
+   **I've paid**, **Show a new QR** and **Cancel**.
+   - If any gateway step isn't where expected, the app stops there and leaves the window with the
+     operator: "Choose UPI and show the QR in the portal window, then pay." Nothing is lost.
+   - The QR expires after 5 minutes: **Show a new QR** starts a fresh attempt (each attempt is a new
+     order; an unpaid one blocks nothing).
+   The operator scans and approves on their phone.
 3. When the window comes back to the portal (or the operator clicks **I've paid**), the app checks
    Aaple Sarkar's list for that application ID:
    - **Paid** (a payment date is shown): saves the receipt (below), the applicant moves to **Paid**, and the
@@ -39,9 +53,6 @@ From a Submitted row, **Pay**:
    - **Not paid yet**: "The portal doesn't show this payment yet" with **Check again** and **Try paying
      again**. Nothing changes. (Payments can take a few minutes to show.)
 4. **Cancel** closes the payment and changes nothing.
-
-**Pay selected** (Submitted tab, several ticked): the same, one application after the other; after each
-is paid (or skipped with **Skip**), the next one's payment page comes up. One payment window at a time.
 
 **Check payments** (Submitted tab): reads Aaple Sarkar's list once and moves every Submitted applicant the
 portal shows as paid to Paid, with its receipt. For payments made outside the app, or that showed late.
@@ -72,12 +83,13 @@ portal shows as paid to Paid, with its receipt. For payments made outside the ap
 Rules: 1. "paid" read from the portal's list (payment date present) for the right application ID only.
 2. Stage changes: Submitted → Paid only with a payment date from the portal; never back.
 Desktop and fake portal:
-3. Pay opens the right payment summary by ID, checks ID and fee, proceeds to the gateway, and never
-   clicks anything in the gateway.
+3. Pay opens the right payment summary by ID, checks ID and fee, goes through the gateway to the QR
+   (finding buttons by text, in a changed layout too), and stops at the QR; a missing step stops there
+   with the window left to the operator. It never clicks anything that approves a payment.
 4. After the fake payment completes, the app confirms from the list, saves the receipt into the linked
    folder, reports Paid with date, amount and reference.
 5. Not paid yet → nothing changes; Check again later finds it.
-6. Pay selected goes one by one; Skip and Cancel work.
+6. Show a new QR starts a fresh attempt; Cancel changes nothing.
 7. Check payments moves only the paid ones, with receipts.
 8. An already-paid application is never sent to the gateway again.
 Backend: 9. the paid event with `applicants.pay`; payment details stored; contract suites.
@@ -88,12 +100,3 @@ With you: 10. pay one real application (₹500) on your Mac; see it move to Paid
 - Paying several applications in one gateway payment (the portal doesn't offer it).
 - Refunds, failed-payment follow-up with the department.
 - Anything after Paid (gazette publication tracking) — a later spec if wanted.
-
-## Questions
-
-1. **How far should the app go in the payment window?** (a) Stop at the gateway's first page; you pick the
-   method and pay (sturdier: the gateway's pages change often). (b) Also click through to the UPI QR for
-   you (Net Banking → Pay Gov India → BillDesk → UPI → Show QR), so you only scan; it still never
-   approves anything.
-2. **Pay selected** (one after another) as well as Pay per row: wanted now, or Pay per row is enough?
-3. Receipts in the applicant's folder as `receipt-<application ID>.pdf`: OK?

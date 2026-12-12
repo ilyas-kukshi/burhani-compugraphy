@@ -16,6 +16,8 @@ import type { PortalUrls } from "../features/gazette-name-change/portal.js";
 export const OPERATOR = { username: "burhani", password: "secret-typed-by-operator", captcha: "7KQ2" };
 
 export type Failure =
+  /** The payment site renamed a button the app looks for (the operator continues by hand). */
+  | "gateway_changed"
   /** The change-of-name form answers with a server error. */
   | "form"
   /** The portal's own form check refuses the email (as with an unknown email ending). */
@@ -38,6 +40,10 @@ export interface FakeApplication {
   files: Record<string, { name: string; size: number }>;
   /** How many times the creating POST ran for it (must stay 1). */
   saves: number;
+  /** Set when the operator approved the payment (dd/mm/yyyy). */
+  paidOn?: string;
+  /** How many times the payment site's QR was shown for it. */
+  qrShown?: number;
 }
 
 const DISTRICTS = [
@@ -184,7 +190,15 @@ export class FakePortal {
       return this.redirect(res, "/en/Login/Login");
     }
     if (url.pathname === "/en/Forms/Home") {
-      const rows = [...this.applications.values()].map((a) => `<tr><td>${a.id}</td><td>Gazzette Part 2 for Change in Name</td><td>Payment Pending</td></tr>`).join("");
+      const head = ["Sr.No", "Application ID", "Service Name", "Payment Date", "Current Status", "Pending User Action", "Payment Receipt", "Department Dashboard"].map((h) => `<th>${h}</th>`).join("");
+      const rows =
+        `<tr>${head}</tr>` +
+        [...this.applications.values()]
+          .map(
+            (a, i) =>
+              `<tr><td>${i + 1}</td><td>${a.id}</td><td>Gazzette Part 2 for Change in Name</td><td>${a.paidOn ?? ""}</td><td>${a.paidOn ? "Under Scrutiny" : "Payment Pending"}</td><td></td><td>${a.paidOn ? `<a href="/en/Payment/Receipt?app=${a.id}">Download</a>` : ""}</td><td><a href="#">Go To Department Dashboard</a></td></tr>`,
+          )
+          .join("");
       return this.html(
         res,
         page(
@@ -240,6 +254,13 @@ export class FakePortal {
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify(list));
     }
+    if (url.pathname === "/en/Payment/Receipt") {
+      const app = this.applications.get(url.searchParams.get("app") ?? "");
+      if (!app?.paidOn) return this.html(res, page("Receipt", "<p>No receipt.</p>"), 404);
+      res.writeHead(200, { "Content-Type": "application/pdf" });
+      return res.end(`%PDF-1.4\n% Receipt for application ${app.id}, paid ${app.paidOn}, Rs 500\n%%EOF\n`);
+    }
+    if (url.pathname.startsWith("/PGREQ/") || url.pathname.startsWith("/billdesk/")) return this.gateway(req, res, url);
     if (req.method === "POST" && url.pathname === "/en/Department/CallService") {
       const form = await body();
       const fromOperator = req.headers["x-from-page"] === "1";
@@ -249,6 +270,60 @@ export class FakePortal {
       return res.end(JSON.stringify(fromOperator || valid ? `${this.urls.gazette}/Home/DHome?str=${this.loginToken}&ns=2239&lang=en` : ""));
     }
     this.html(res, page("Not found", "<h1>404</h1>"), 404);
+  }
+
+  // ---------------------------------------------------------------- Payment site (stands in for molpg + BillDesk)
+
+  /** The buttons come in a different order on each visit, as the real site's layout varies. */
+  private shuffle<T>(items: T[]): T[] {
+    return items.map((v) => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+  }
+
+  private async gateway(req: IncomingMessage, res: ServerResponse, url: URL) {
+    const form = req.method === "POST" ? new URLSearchParams(await new Response(Readable.toWeb(req) as ReadableStream).text()) : url.searchParams;
+    const id = form.get("ApplicationID") ?? url.searchParams.get("app") ?? "";
+    const app = this.applications.get(id);
+    if (!app) return this.html(res, page("Error", "<h1>Invalid payment request</h1>"), 400);
+    const a = (href: string, text: string) => `<a href="${href}?app=${id}">${text}</a>`;
+    switch (url.pathname) {
+      case "/PGREQ/PaymentMode.aspx": {
+        const tabs = this.shuffle([`<a href="#" onclick="return false">Wallet/UPI</a>`, `<a href="#" onclick="document.getElementById('banks').style.display='block';return false">Net Banking</a>`, `<a href="#" onclick="return false">Debit Card</a>`]);
+        const banks = this.shuffle([a("/PGREQ/Request.aspx", "Pay Gov India (All banks)"), `<a href="#">State Bank of India</a>`, `<a href="#">HDFC Bank</a>`]);
+        return this.html(res, page("Payment mode", `<h1>Select payment mode</h1><nav>${tabs.join(" ")}</nav><div id="banks" style="display:none">${banks.join("<br>")}</div>`));
+      }
+      case "/PGREQ/Request.aspx":
+        return this.html(res, page("Confirm", `<p>Application ${id}, amount ₹ 500.00</p><form method="get" action="/billdesk/pay"><input type="hidden" name="app" value="${id}"><input type="submit" id="CPH_btnSubmit" value="Submit"></form>`));
+      case "/billdesk/pay": {
+        const upi = this.failures.has("gateway_changed") ? "BHIM / Other apps" : "UPI";
+        const options = this.shuffle([`<button onclick="return false">Cards</button>`, `<button onclick="return false">Net Banking</button>`, `<button onclick="location.href='/billdesk/upi?app=${id}'">${upi}</button>`]);
+        return this.html(res, page("BillDesk", `<h1>Pay ₹ 500.00</h1>${options.join(" ")}`));
+      }
+      case "/billdesk/upi":
+        return this.html(res, page("BillDesk UPI", `<p>Pay using any UPI app</p><button id="qrbtn" onclick="location.href='/billdesk/qr?app=${id}'">Show QR</button>`));
+      case "/billdesk/qr":
+        app.qrShown = (app.qrShown ?? 0) + 1;
+        // After the operator approves on their phone, the site sends the window back to the portal.
+        return this.html(
+          res,
+          page(
+            "BillDesk QR",
+            `<p>Scan this QR with any UPI app. It expires in 5 minutes.</p><div id="qr" style="width:120px;height:120px;background:#000"></div>
+            <script>setInterval(function () { fetch("/billdesk/status?app=${id}").then(function (r) { return r.text(); }).then(function (t) { if (t === "paid") location.href = "/en/Forms/Home"; }); }, 500);</script>`,
+          ),
+        );
+      case "/billdesk/status":
+        res.writeHead(200, { "Content-Type": "text/plain" });
+        return res.end(app.paidOn ? "paid" : "pending");
+      default:
+        return this.html(res, page("Not found", "<h1>404</h1>"), 404);
+    }
+  }
+
+  /** What happens when the operator scans the QR and approves on their phone (tests only). */
+  approvePayment(applicationId: string, paidOn = "12/12/2026") {
+    const app = this.applications.get(applicationId);
+    if (!app) throw new Error(`no application ${applicationId}`);
+    app.paidOn = paidOn;
   }
 
   private loginForm() {
@@ -348,7 +423,8 @@ export class FakePortal {
       if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
       return this.html(
         res,
-        page("Payment summary", `<table><tr><td>Application ID</td><td>${app.id}</td></tr><tr><td>Applicant</td><td>BURHANI COMPUGRAPHY</td></tr><tr><td>Department fee</td><td>₹ 500.00</td></tr></table><button>Proceed To Payment</button>`),
+        page("Payment summary", `<table><tr><td>Application ID</td><td>${app.id}</td></tr><tr><td>Applicant</td><td>BURHANI COMPUGRAPHY</td></tr><tr><td>Department fee</td><td>₹ 500.00</td></tr></table>
+        <form method="post" action="${this.urls.aapleSarkar}/PGREQ/PaymentMode.aspx"><input type="hidden" name="ApplicationID" value="${app.id}"><input type="hidden" name="Amount" value="500"><input type="submit" id="btnPay" value="Proceed To Payment"></form>`),
       );
     }
     if (path === "/TransactionHist") {

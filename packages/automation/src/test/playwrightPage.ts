@@ -39,6 +39,9 @@ export function playwrightPage(page: Page): PortalPage {
     async screenshot() {
       return new Uint8Array(await page.screenshot());
     },
+    async savePdf() {
+      return new Uint8Array(await page.pdf());
+    },
   };
 }
 

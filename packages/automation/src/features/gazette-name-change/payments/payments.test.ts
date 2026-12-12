@@ -1,0 +1,150 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { Browser, BrowserContext, Page } from "playwright-core";
+import type { Applicant, SubmissionEvent } from "@bc/contracts";
+import { applySubmissionEvent } from "@bc/core";
+import { FakePortal, OPERATOR } from "../../../test/fakePortal.js";
+import { launchChrome, logInLikeTheOperator, playwrightPage } from "../../../test/playwrightPage.js";
+import type { PortalPage } from "../../../page.js";
+import { runBatch } from "../run.js";
+import { readPaymentList } from "./history.js";
+import { backOnPortal, goToQr } from "./pay.js";
+import { downloadReceipt } from "./receipt.js";
+
+/** Spec 0006 AC 3-5, 8 against the fake portal and its payment site, with real Chrome. */
+const ilyas = { id: "u1", name: "Ilyas" };
+const dir = mkdtempSync(join(tmpdir(), "bc-pay-"));
+const file = (name: string) => {
+  const p = join(dir, name);
+  writeFileSync(p, Buffer.alloc(1024, 1));
+  return p;
+};
+const FILES = [
+  { slot: "photo" as const, path: file("photo.jpg") },
+  { slot: "photo_proof:aadhaar" as const, path: file("pp.pdf") },
+  { slot: "address_proof:aadhaar" as const, path: file("ap.pdf") },
+  { slot: "application_form" as const, path: file("form.pdf") },
+];
+
+let browser: Browser;
+let context: BrowserContext;
+let raw: Page;
+let page: PortalPage;
+let portal: FakePortal;
+
+beforeAll(async () => {
+  browser = await launchChrome();
+}, 60_000);
+afterAll(async () => {
+  await browser?.close();
+});
+beforeEach(async () => {
+  portal = new FakePortal();
+  await portal.start();
+  context = await browser.newContext();
+  raw = await context.newPage();
+  page = playwrightPage(raw);
+  await logInLikeTheOperator(raw, portal.urls.aapleSarkar, OPERATOR);
+});
+afterEach(async () => {
+  await context.close();
+  await portal.stop();
+});
+
+/** One applicant submitted on the fake portal (spec 0005), to pay. */
+async function submitted() {
+  let a: Applicant = {
+    id: "a1",
+    oldName: { first: "JON", last: "DOE" },
+    newName: { first: "JOHN", last: "DOE" },
+    source: "generated_form",
+    stage: "ready_to_submit",
+    details: {
+      source: "generated_form",
+      oldName: { first: "JON", last: "DOE" },
+      newName: { first: "JOHN", last: "DOE" },
+      reason: "DUE TO MARRIAGE",
+      address: "1 MARINE DRIVE, MUMBAI",
+      pincode: "400020",
+      formMobile: "",
+      minor: false,
+      location: { district: { id: "517", name: "Thane" }, taluka: { id: "4202", name: "Kalyan" }, village: { id: "5600", name: "Titwala" } },
+    },
+    version: 1,
+    createdAt: "2026-12-12T00:00:00.000Z",
+    createdBy: ilyas,
+    updatedAt: "2026-12-12T00:00:00.000Z",
+    updatedBy: ilyas,
+  };
+  await runBatch(
+    page,
+    { batchId: "b1", applicantIds: ["a1"], urls: portal.urls, username: OPERATOR.username },
+    {
+      prepare: async () => ({ ok: true, applicant: a, files: FILES, account: { username: OPERATOR.username, salutation: "MR", dateOfBirth: "25/05/1967", gender: "M", email: "a@example.com" } }),
+      report: async (_id, e: SubmissionEvent) => {
+        const r = applySubmissionEvent(a, e, { by: ilyas, now: new Date().toISOString() });
+        if (!r.ok) throw new Error(r.message);
+        a = r.applicant;
+        return a;
+      },
+      progress: () => undefined,
+      journal: () => undefined,
+      waitForLogin: async () => undefined,
+      stopRequested: () => false,
+    },
+  );
+  expect(a.stage).toBe("submitted");
+  return { username: OPERATOR.username, applicationId: a.portal!.applicationId, districtId: a.portal!.districtId };
+}
+
+describe("paying (spec 0006)", () => {
+  it("goes from the payment summary through the payment site to the QR, and stops there", async () => {
+    const saved = await submitted();
+    expect(await goToQr(page, portal.urls, saved)).toEqual({ step: "qr" });
+    const app = portal.applications.get(saved.applicationId)!;
+    expect(app.qrShown).toBe(1);
+    expect(app.paidOn).toBeUndefined(); // nothing approved: that's the operator's phone
+    expect(await raw.textContent("body")).toContain("Scan this QR");
+  }, 90_000);
+
+  it("finds the buttons by their words however the site lays them out", async () => {
+    const saved = await submitted();
+    for (let i = 0; i < 3; i++) expect(await goToQr(page, portal.urls, saved)).toEqual({ step: "qr" });
+    expect(portal.applications.get(saved.applicationId)!.qrShown).toBe(3);
+  }, 120_000);
+
+  it("leaves the window to the operator where a step isn't found", async () => {
+    portal.failures.add("gateway_changed");
+    const saved = await submitted();
+    expect(await goToQr(page, portal.urls, saved)).toEqual({ step: "manual", stoppedAt: "UPI" });
+  }, 90_000);
+
+  it("knows it's paid only from the portal's list, then gets the receipt", async () => {
+    const saved = await submitted();
+    await goToQr(page, portal.urls, saved);
+    const before = await readPaymentList(page, portal.urls);
+    expect(before.find((r) => r.applicationId === saved.applicationId)).toMatchObject({ status: "Payment Pending" });
+    expect(before.find((r) => r.applicationId === saved.applicationId)?.paidOn).toBeUndefined();
+
+    portal.approvePayment(saved.applicationId, "12/12/2026");
+    const after = await readPaymentList(page, portal.urls);
+    const row = after.find((r) => r.applicationId === saved.applicationId)!;
+    expect(row).toMatchObject({ paidOn: "12/12/2026", status: "Under Scrutiny" });
+    expect(row.receiptUrl).toMatch(/\/en\/Payment\/Receipt\?app=/);
+
+    const receipt = await downloadReceipt(page, portal.urls, row.receiptUrl!);
+    expect(receipt.ext).toBe("pdf");
+    expect(Buffer.from(receipt.bytes).toString()).toContain(saved.applicationId);
+  }, 90_000);
+
+  it("the payment site sends the window back to the portal once paid", async () => {
+    const saved = await submitted();
+    await goToQr(page, portal.urls, saved);
+    expect(backOnPortal(await page.url(), portal.urls)).toBe(false);
+    portal.approvePayment(saved.applicationId);
+    await raw.waitForURL(/\/en\/Forms\/Home/, { timeout: 10_000 });
+    expect(backOnPortal(await page.url(), portal.urls)).toBe(true);
+  }, 90_000);
+});

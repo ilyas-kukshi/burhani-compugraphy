@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Applicant } from "@bc/contracts";
-import { checklistFor, formFingerprint, formNoLongerMatches, stageAfterEdit } from "./stages.js";
+import { checklistFor, detailsEditable, formFingerprint, formNoLongerMatches, stageAfterEdit } from "./stages.js";
 import { makeDetails } from "./testing.js";
 
 const applicant = (overrides: Partial<Applicant> = {}): Applicant => {
@@ -73,5 +73,19 @@ describe("formNoLongerMatches", () => {
   it("is false when only fields that aren't printed changed", () => {
     const generated = applicant({ formFingerprint: formFingerprint(makeDetails()) });
     expect(formNoLongerMatches(generated, makeDetails({ minor: true, location: { district: { id: "517", name: "Thane" } } }))).toBe(false);
+  });
+});
+
+// Spec 0009
+describe("detailsEditable", () => {
+  it("is true until the portal has the application", () => {
+    expect(detailsEditable({ stage: "preparing" })).toBe(true);
+    expect(detailsEditable({ stage: "ready_to_submit" })).toBe(true);
+    expect(detailsEditable({ stage: "needs_fix" })).toBe(true);
+    expect(detailsEditable({ stage: "needs_fix", applicationId: "2651" })).toBe(false);
+    expect(detailsEditable({ stage: "needs_fix", portal: { applicationId: "2651" } })).toBe(false);
+    expect(detailsEditable({ stage: "submitted", applicationId: "2651" })).toBe(false);
+    expect(detailsEditable({ stage: "paid" })).toBe(false);
+    expect(detailsEditable({ stage: "needs_fix", needsFix: { action: "check_portal" } })).toBe(false);
   });
 });

@@ -94,6 +94,39 @@ describe("needs fix rows", () => {
   });
 });
 
+// Spec 0009: editing until the portal has the application.
+describe("editing from the dashboard", () => {
+  it("offers Edit on Needs fix rows before the portal has them, not after or while unsure", async () => {
+    const { user, onAction } = setup(desktop());
+    await loaded();
+    const scan = screen.getByRole("row", { name: /MANGESH SHANKAR TAWDE/ });
+    await user.click(within(scan).getByRole("button", { name: "Edit" }));
+    expect(onAction).toHaveBeenCalledWith("edit_details", expect.objectContaining({ id: "ap-20" }));
+    expect(within(screen.getByRole("row", { name: /HARSHADA MILIND KORGAONKAR/ })).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument(); // its fix is Edit details
+    expect(within(screen.getByRole("row", { name: /SADIQ HUSAIN PATEL/ })).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument(); // check portal first
+  });
+
+  it("offers Edit on Ready to submit rows, and none on Submitted", async () => {
+    const { user, onAction } = setup(desktop());
+    await loaded();
+    await openTab(user, "Ready to submit (2)");
+    const rows = screen.getAllByRole("row").slice(1);
+    for (const row of rows) expect(within(row).getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    await user.click(within(rows[0]!).getByRole("button", { name: "Edit" }));
+    expect(onAction).toHaveBeenCalledWith("edit_details", expect.anything());
+    await openTab(user, "Submitted (6)");
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  });
+
+  it("opens any applicant from its names", async () => {
+    const { user } = setup(desktop());
+    await loaded();
+    await openTab(user, "Submitted (6)");
+    const link = within(screen.getByRole("row", { name: /RAVI KUMAR SHARMA/ })).getByRole("link");
+    expect(link).toHaveAttribute("href", "#/applicants/ap-10");
+  });
+});
+
 // AC 11: website hides desktop-only actions and explains in place.
 describe("website vs desktop", () => {
   it("on the website, hides submit, pay and link folder, and shows where to do them", async () => {
@@ -280,7 +313,7 @@ describe("preparing checklist", () => {
     await openTab(user, "Preparing (7)");
     const list = checklistOf(/PRIYANKA MAHESH KULKARNI/);
     expect(list.getAllByRole("listitem").map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-      "Details: Complete",
+      "Details: Complete Edit", // spec 0009
       "Application form: Not generated Generate form",
       "Documents: No folder linked Link folder",
     ]);

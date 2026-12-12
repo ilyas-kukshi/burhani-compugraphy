@@ -38,6 +38,10 @@ export function sampleApplicant(summary: Omit<ApplicantSummary, "createdBy">, in
     ...summary,
     details,
     ...(generated ? { formFingerprint: formFingerprint(details) } : {}),
+    // On the portal, as a real submission leaves it (spec 0005).
+    ...(summary.applicationId
+      ? { portal: { applicationId: summary.applicationId, districtId: AIROLI.district.id, serviceId: "2239", createdAt: summary.updatedAt, createdBy: by } }
+      : {}),
     version: 1,
     createdAt: summary.updatedAt,
     createdBy: by,

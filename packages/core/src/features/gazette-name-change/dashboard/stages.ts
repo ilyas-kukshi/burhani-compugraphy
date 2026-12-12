@@ -63,7 +63,8 @@ export function checklistItems(applicant: ApplicantSummary): ChecklistItem[] {
     label: "Details",
     done: detailsDone,
     status: detailsDone ? "Complete" : `${c.detailsMissing} missing`,
-    ...(detailsDone ? {} : { action: { kind: "edit_details", label: "Edit details" } as NextAction }),
+    // Spec 0009: details stay editable in Preparing, so the item always offers it.
+    action: { kind: "edit_details", label: detailsDone ? "Edit" : "Edit details" },
   });
 
   if (c.locationNeeded) {

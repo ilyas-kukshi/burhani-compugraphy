@@ -1,14 +1,14 @@
 import type { Applicant, ApplicantDetails, ApplicantSummary, ConfirmWarningRequest, DocumentReport, MarkSignatureRequest, PersonRef } from "@bc/contracts";
 import { reconcileStage } from "../documents/readiness.js";
 import { normalizeDetails } from "./normalize.js";
-import { checklistFor, formNoLongerMatches, stageAfterEdit, STAGE_FOR_NEW_APPLICANT } from "./stages.js";
+import { checklistFor, detailsEditable, formNoLongerMatches, stageAfterEdit, STAGE_FOR_NEW_APPLICANT } from "./stages.js";
 import { isValid, validateDetails } from "./validate.js";
 
 /**
  * How a save changes an applicant record (specs 0002 and 0003). Pure, so the backend and the
  * sample-data client apply exactly the same rules.
  */
-export type RecordResult = { ok: true; applicant: Applicant } | { ok: false; errors: Record<string, string> };
+export type RecordResult = { ok: true; applicant: Applicant } | { ok: false; errors: Record<string, string>; message?: string };
 
 export interface ChangeContext {
   by: PersonRef;
@@ -50,6 +50,10 @@ export function newApplicantRecord(id: string, input: ApplicantDetails, { by, no
 
 /** Edited details: stage per the edit rules; the form counts as generated only while it still matches. */
 export function editedApplicantRecord(current: Applicant, input: ApplicantDetails, { by, now }: ChangeContext): RecordResult {
+  if (!detailsEditable(current)) {
+    const id = current.portal?.applicationId;
+    return { ok: false, errors: {}, message: id ? `This application is already on the portal (${id}); its details can't be changed here.` : current.needsFix?.action === "check_portal" ? "This application may already be on the portal. Check the portal first; its details can't be changed until then." : "This application's details can't be changed any more." };
+  }
   const c = checked(input);
   if (!c.ok) return c;
   const { details } = c;

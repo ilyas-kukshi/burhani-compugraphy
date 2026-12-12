@@ -221,3 +221,28 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Spec 0009: the fields as one group, so a read-only applicant disables them all at once. */
+.fields {
+  display: contents;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.lockedNote {
+  max-width: 44rem;
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border-left: 3px solid var(--rule-strong);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+/* Read-only: the values stay legible, the boxes read as not for typing. */
+.fields:disabled .input {
+  background: var(--paper);
+  border-style: dashed;
+  color: var(--ink, inherit);
+}

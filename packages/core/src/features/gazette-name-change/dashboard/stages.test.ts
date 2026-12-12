@@ -69,7 +69,7 @@ describe("checklistItems", () => {
   it("leaves out the form for handwritten and agent forms", () => {
     const items = checklistItems(makeApplicant({ stage: "preparing", source: "handwritten_form", checklist: { detailsMissing: 0, documents: { linked: false, checked: 0, total: 5 } } }));
     expect(items.map((i) => i.item)).toEqual(["details", "documents"]);
-    expect(items[0]).toMatchObject({ done: true, status: "Complete" });
+    expect(items[0]).toEqual({ item: "details", label: "Details", done: true, status: "Complete", action: { kind: "edit_details", label: "Edit" } }); // spec 0009
     expect(items[1]).toMatchObject({ done: false, status: "No folder linked", action: { kind: "link_folder", label: "Link folder" } });
   });
 

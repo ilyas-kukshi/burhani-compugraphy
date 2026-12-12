@@ -42,7 +42,7 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
   }
 
   const saved = (result: RecordResult) => {
-    if (!result.ok) throw invalid(result.errors);
+    if (!result.ok) throw invalid(result.errors, result.message);
     return result.applicant;
   };
 

@@ -30,6 +30,8 @@ const GATEWAY: Array<{ name: string; click: RegExp; then?: RegExp }> = [
 export interface SummaryLinks {
   summaryUrl?: string;
   onSummary?(url: string): void;
+  /** The saved address didn't show the summary: where it landed (path only) and why. */
+  onDirectFailed?(landedPath: string, why: string): void;
 }
 
 const showsSummary = async (page: PortalPage, applicationId: string) => {
@@ -45,11 +47,21 @@ const showsSummary = async (page: PortalPage, applicationId: string) => {
  */
 export async function openPaymentSummary(page: PortalPage, urls: PortalUrls, saved: SavedApplication, links: SummaryLinks = {}): Promise<"link" | "form"> {
   if (links.summaryUrl) {
+    let why = "";
     const direct = await page
       .goto(links.summaryUrl, 60_000)
-      .then(() => showsSummary(page, saved.applicationId))
-      .catch(() => false);
+      .then(async () => {
+        if (await showsSummary(page, saved.applicationId)) return true;
+        why = (await pageText(page).catch(() => "")).replace(/\s+/g, " ").trim().slice(0, 160);
+        return false;
+      })
+      .catch((e: unknown) => {
+        why = e instanceof Error ? e.message : "didn't load";
+        return false;
+      });
     if (direct) return "link";
+    const landed = await page.url().catch(() => "");
+    links.onDirectFailed?.(landed.replace(/\?.*$/, ""), why);
   }
   await openSavedForm(page, urls, saved);
   await tick(page, sel.declaration, true);

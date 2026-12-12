@@ -165,6 +165,7 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
               else void portal.openSaved(applicant.id);
             }}
             {...(returnedFrom ? { returnedFrom } : {})}
+            {...(documents ? { onApplicantChanged: documents.onChange } : {})}
             onAction={onAction}
             onNewApplicant={() => {
               setReturnedFrom(undefined);

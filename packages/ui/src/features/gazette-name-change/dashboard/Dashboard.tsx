@@ -48,6 +48,8 @@ export interface DashboardProps {
   onSubmitToPortal: (applicants: Applicant[], chosen: Record<string, Location>) => Promise<void>;
   /** Just saved on the applicant page: open on that applicant's tab and show the message. */
   returnedFrom?: { applicantId: string; message: string };
+  /** Desktop: the app changed an applicant in the background (documents, a payment found); reload the list. */
+  onApplicantChanged?: (listener: (applicantId: string) => void) => () => void;
 }
 
 export type SecondaryAction = "what_happened" | "open_on_portal";
@@ -56,7 +58,7 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready"; app
 
 const LIST_ID = "gazette-applicants";
 
-export function Dashboard({ api, capabilities, portal, locations, onAction, onSecondary, onNewApplicant, onSubmitToPortal, returnedFrom }: DashboardProps) {
+export function Dashboard({ api, capabilities, portal, locations, onAction, onSecondary, onNewApplicant, onSubmitToPortal, returnedFrom, onApplicantChanged }: DashboardProps) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [scope, setScope] = useState<BatchScope>("all");
   const [stage, setStage] = useState<Stage>("needs_fix");
@@ -102,6 +104,18 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
       // The next change tries again.
     }
   }, [api]);
+  useEffect(() => {
+    if (!onApplicantChanged) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = onApplicantChanged(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void reloadQuietly(), 300);
+    });
+    return () => {
+      clearTimeout(timer);
+      off();
+    };
+  }, [onApplicantChanged, reloadQuietly]);
   const view = usePortal(capabilities.desktop ? portal : undefined);
   const runKey = view?.run ? `${view.run.progress?.index}:${view.run.progress?.step}:${Boolean(view.run.result)}` : "";
   useEffect(() => {
@@ -201,7 +215,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
                   setPaymentsNote(
                     paid === 0
                       ? "The portal shows no new payments."
-                      : `${paid} moved to Paid.${receiptsMissing ? ` ${receiptsMissing} receipt${receiptsMissing === 1 ? "" : "s"} couldn't be downloaded yet.` : ""}`,
+                      : `${paid} moved to Paid.${receiptsMissing ? ` Aaple Sarkar showed no receipt for ${receiptsMissing}.` : ""}`,
                   );
                   void reloadQuietly();
                 },

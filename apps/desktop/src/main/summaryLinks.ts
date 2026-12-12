@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { appendFile, writeFile } from "node:fs/promises";
 
 /**
  * Where each application's payment summary was last seen (application ID → address), kept on this
@@ -20,9 +20,16 @@ export class SummaryLinks {
     return this.links[applicationId];
   }
 
+  /** A line in payment-links.log beside the links file, to tell later why Pay went the way it did. */
+  note(applicationId: string, line: string): void {
+    const log = this.file.replace(/\.json$/, ".log");
+    void appendFile(log, `${new Date().toISOString()} ${applicationId} ${line}\n`).catch(() => undefined);
+  }
+
   set(applicationId: string, url: string): void {
     if (!url.includes("/MakePayment/Summary") || this.links[applicationId] === url) return;
     this.links[applicationId] = url;
+    this.note(applicationId, `saved link ${url.replace(/\?.*$/, "")}`);
     void writeFile(this.file, JSON.stringify(this.links, null, 2)).catch((e) => console.error("Couldn't save the payment link:", e));
   }
 }

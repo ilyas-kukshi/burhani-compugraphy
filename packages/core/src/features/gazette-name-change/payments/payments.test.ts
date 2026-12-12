@@ -33,6 +33,30 @@ describe("the portal's list", () => {
     expect(paymentFor(rows, "999")).toBeUndefined();
   });
 
+  it("reads the payment date however the portal writes it, as dd/mm/yyyy", () => {
+    const one = (date: string) =>
+      paymentRows({ headers: ["Application ID", "Payment Date"], rows: [{ cells: ["2651990042239600378808", date], links: [] }] })[0]?.paidOn;
+    expect(one("12/12/2026")).toBe("12/12/2026");
+    expect(one("12-12-2026")).toBe("12/12/2026");
+    expect(one("2/1/2026")).toBe("02/01/2026");
+    expect(one("12/12/2026 07:45:12 PM")).toBe("12/12/2026");
+    expect(one("12-Dec-2026")).toBe("12/12/2026");
+    expect(one("12 Dec 2026 19:45")).toBe("12/12/2026");
+    expect(one("2026-12-12")).toBe("12/12/2026");
+    expect(one("")).toBeUndefined();
+    expect(one("-")).toBeUndefined();
+    expect(one("NA")).toBeUndefined();
+    expect(one("31/02/2026")).toBeUndefined();
+  });
+
+  it("finds the columns under slightly different names", () => {
+    const rows = paymentRows({
+      headers: ["Sr. No.", "Application No.", "Date of Payment", "Status", "Receipt"],
+      rows: [{ cells: ["1", "2651 9900 4223 9600 378808", "12/12/2026", "Under Scrutiny", "Download"], links: [null, null, null, null, "https://aaplesarkar.mahaonline.gov.in/en/Payment/Receipt?x=1"] }],
+    });
+    expect(rows).toEqual([{ applicationId: "2651990042239600378808", paidOn: "12/12/2026", status: "Under Scrutiny", receiptUrl: "https://aaplesarkar.mahaonline.gov.in/en/Payment/Receipt?x=1" }]);
+  });
+
   it("finds nothing in a table without the column", () => {
     expect(paymentRows({ headers: ["Name"], rows: [{ cells: ["x"], links: [] }] })).toEqual([]);
   });

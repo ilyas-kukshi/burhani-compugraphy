@@ -61,6 +61,9 @@ The app has no paid signature, so the first open shows a warning once:
   update itself.
 - **Windows:** on "Windows protected your PC", click **More info → Run anyway**.
 
+**Actions minutes**: Mac and Windows builds run only when publishing (they count 10x and 2x on a private
+repo); pull requests run the Linux checks, including the desktop end-to-end test in Electron.
+
 **Releases**: the desktop workflow publishes each merge to main as `0.1.<run number>` to the releases
 repo (proof-of-concept mode). For release mode (v1), set the repository variable `AUTO_RELEASE` to
 `false` (Settings → Secrets and variables → Actions → Variables); then publish with Actions → desktop →

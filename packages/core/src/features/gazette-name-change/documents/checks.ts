@@ -54,9 +54,9 @@ const kindOf = (slot: SlotId) => slot.split(":")[1]?.replace(/-/g, " ") ?? "";
 
 const EXACTLY_ONE: Array<{ group: SlotGroup; label: string; missing: string }> = [
   { group: "photo", label: "Photo", missing: "No photo. Add photo.jpg." },
-  { group: "photo_proof", label: "Photo proof", missing: "No photo proof. Add one named photo-proof-aadhaar (or -pan, -driving-licence, -election-card, -passport)." },
-  { group: "address_proof", label: "Address proof", missing: "No address proof. Add one named address-proof-aadhaar (or -electricity-bill, -ration-card)." },
-  { group: "application_form", label: "Application form", missing: "No signed application form. Add application-form.pdf or .jpg." },
+  { group: "photo_proof", label: "Photo proof", missing: "No photo proof. Add one named pp-aadhaar, pan, dl, voter or passport." },
+  { group: "address_proof", label: "Address proof", missing: "No address proof. Add one named ap-aadhaar, ap-eb or ap-ration." },
+  { group: "application_form", label: "Application form", missing: "No signed application form. Add form.pdf or form.jpg." },
 ];
 
 const BOX_LABEL: Record<SignatureBox, string> = { old_name: "old-name", new_name: "new-name", guardian: "guardian's" };

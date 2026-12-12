@@ -1,6 +1,6 @@
 # Plan 0008: Short file names for documents
 
-Implements [spec 0008](../specs/0008-short-file-names.md). Status: **draft** (2026-12-12).
+Implements [spec 0008](../specs/0008-short-file-names.md). Status: **approved** (2026-12-12).
 
 ## Approach in one paragraph
 

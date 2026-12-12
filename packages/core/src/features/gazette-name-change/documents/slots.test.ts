@@ -28,7 +28,7 @@ describe("file names to slots", () => {
 
   it("flags unknown names and unsupported types, never guessing", () => {
     expect(parseFileName("IMG_2041.jpg")).toEqual({ kind: "unknown", reason: "name" });
-    expect(parseFileName("photo-proof-voter-id.jpg")).toEqual({ kind: "unknown", reason: "name" });
+    expect(parseFileName("photo-proof-ration-card.jpg")).toEqual({ kind: "unknown", reason: "name" });
     expect(parseFileName("photo.png")).toEqual({ kind: "unknown", reason: "type" });
   });
 });
@@ -69,5 +69,91 @@ describe("reading a folder's file names", () => {
   it("has a plain label for every slot", () => {
     expect(slotLabel("photo_proof:driving-licence")).toBe("photo proof (driving licence)");
     expect(slotLabel("application_form")).toBe("application form");
+  });
+});
+
+// Spec 0008: short file names.
+const SPELLINGS: Array<[string[], string]> = [
+  [["pp-aadhaar", "pp-aadhar", "pp-adhaar", "pp-adhar", "pp-adhr", "pp-aadhr", "pp-adh", "pp-uid", "pp-uidai", "pp-aadhaar-card", "id-adhr", "id-proof-aadhar", "photo-proof-aadhaar"], "photo_proof:aadhaar"],
+  [["pan", "pan-card", "pancard", "pp-pan", "id-pan"], "photo_proof:pan"],
+  [["dl", "driving", "licence", "license", "driving-licence", "driving-license", "pp-dl", "pp-driving"], "photo_proof:driving-licence"],
+  [["election-card", "election", "voter", "voter-id", "voterid", "epic", "ec", "pp-voter"], "photo_proof:election-card"],
+  [["passport", "ppt", "pp-ppt", "photo-proof-passport"], "photo_proof:passport"],
+  [["ap-aadhaar", "ap-adhr", "addr-aadhar", "add-adhar", "address-adh", "address-proof-aadhaar"], "address_proof:aadhaar"],
+  [["eb", "ebill", "bill", "electric", "elec", "electricity", "electricity-bill", "light-bill", "lightbill", "mseb", "msedcl", "ap-eb", "ap-electric", "address-proof-electricity-bill"], "address_proof:electricity-bill"],
+  [["rc", "ration", "ration-card", "ap-ration", "ap-rc"], "address_proof:ration-card"],
+  [["aff", "affi", "afdvt", "affidavit", "affidavid", "afidavit", "affadavit", "legal-aff", "lgl-aff", "legal-affidavit"], "legal:affidavit"],
+  [["mc", "mrg", "marriage", "marriage-certificate", "legal-mc"], "legal:marriage-certificate"],
+  [["lc", "slc", "leaving", "school-leaving", "leaving-certificate", "legal-lc", "legal-leaving-certificate"], "legal:leaving-certificate"],
+  [["legal-bc", "legal-birth", "legal-birth-certificate"], "legal:birth-certificate"],
+  [["age-bc", "agp-birth", "age-proof-birth-certificate", "age-birth-cert"], "age_proof:birth-certificate"],
+  [["bonafide", "bona-fide", "lc-bonafide", "age-bonafide", "age-proof-lc-bonafide"], "age_proof:lc-bonafide"],
+  [["photo", "pic", "picture"], "photo"],
+  [["form", "app-form", "appform", "application", "application-form"], "application_form"],
+];
+
+describe("short file names (spec 0008)", () => {
+  it("maps every accepted spelling to its slot", () => {
+    for (const [names, slot] of SPELLINGS) {
+      for (const name of names) expect(parseFileName(`${name}.jpg`), name).toEqual({ kind: "file", slot });
+    }
+  });
+
+  it("works in any case, with spaces or underscores, and with page numbers", () => {
+    expect(parseFileName("PP ADHR.JPG")).toEqual({ kind: "file", slot: "photo_proof:aadhaar" });
+    expect(parseFileName("ap_eb.pdf")).toEqual({ kind: "file", slot: "address_proof:electricity-bill" });
+    expect(parseFileName("aff-2.jpg")).toEqual({ kind: "file", slot: "legal:affidavit", page: 2 });
+    expect(parseFileName("pp adhr 1.jpg")).toEqual({ kind: "file", slot: "photo_proof:aadhaar", page: 1 });
+  });
+
+  it("Aadhaar and birth certificate without a group are placed later", () => {
+    expect(parseFileName("aadhaar.jpg")).toEqual({ kind: "flexible", document: "aadhaar" });
+    expect(parseFileName("adhr-2.jpg")).toEqual({ kind: "flexible", document: "aadhaar", page: 2 });
+    expect(parseFileName("bc.pdf")).toEqual({ kind: "flexible", document: "birth" });
+    expect(parseFileName("birth-certificate.pdf")).toEqual({ kind: "flexible", document: "birth" });
+  });
+
+  it("names only exact spellings, in a group that holds the document", () => {
+    for (const name of ["ap-pan", "pp-eb", "elevtric", "pp", "ap", "legal-pan", "age-aff", "pp-photo", "ap-form", "adhaarr"]) {
+      expect(parseFileName(`${name}.jpg`), name).toEqual({ kind: "unknown", reason: "name" });
+    }
+    expect(parseFileName("aff.png")).toEqual({ kind: "unknown", reason: "type" });
+  });
+
+  it("Aadhaar alone fills photo proof and address proof", () => {
+    const r = readFileNames(["aadhaar.jpg", "photo.jpg"]);
+    expect(r.problems).toEqual([]);
+    expect(r.slots).toEqual({ photo: ["photo.jpg"], "photo_proof:aadhaar": ["aadhaar.jpg"], "address_proof:aadhaar": ["aadhaar.jpg"] });
+  });
+
+  it("Aadhaar fills only the proof no other file covers", () => {
+    expect(Object.keys(readFileNames(["aadhaar.jpg", "pp-pan.jpg"]).slots).sort()).toEqual(["address_proof:aadhaar", "photo_proof:pan"]);
+    expect(Object.keys(readFileNames(["adhr.jpg", "ap-eb.jpg"]).slots).sort()).toEqual(["address_proof:electricity-bill", "photo_proof:aadhaar"]);
+  });
+
+  it("an Aadhaar no proof needs is reported", () => {
+    const r = readFileNames(["aadhaar.jpg", "pp-pan.jpg", "ap-eb.jpg"]);
+    expect(r.problems).toEqual([{ file: "aadhaar.jpg", message: "aadhaar.jpg isn't needed: photo proof and address proof are already there. Remove it." }]);
+    expect(Object.keys(r.slots).sort()).toEqual(["address_proof:electricity-bill", "photo_proof:pan"]);
+  });
+
+  it("a two-page Aadhaar fills both proofs with both pages", () => {
+    const r = readFileNames(["aadhaar-2.jpg", "aadhaar-1.jpg"]);
+    expect(r.slots).toEqual({ "photo_proof:aadhaar": ["aadhaar-1.jpg", "aadhaar-2.jpg"], "address_proof:aadhaar": ["aadhaar-1.jpg", "aadhaar-2.jpg"] });
+  });
+
+  it("a birth certificate is the legal document, and a minor's age proof too", () => {
+    expect(readFileNames(["bc.jpg"]).slots).toEqual({ "legal:birth-certificate": ["bc.jpg"] });
+    expect(readFileNames(["bc.jpg"], { minor: true }).slots).toEqual({ "legal:birth-certificate": ["bc.jpg"], "age_proof:birth-certificate": ["bc.jpg"] });
+    expect(readFileNames(["bc.jpg", "bonafide.jpg"], { minor: true }).slots).toEqual({ "legal:birth-certificate": ["bc.jpg"], "age_proof:lc-bonafide": ["bonafide.jpg"] });
+    expect(readFileNames(["age-bc.jpg"], { minor: true }).slots).toEqual({ "age_proof:birth-certificate": ["age-bc.jpg"] });
+  });
+
+  it("two spellings of one document are two files for it", () => {
+    expect(readFileNames(["aff.jpg", "affidavit.jpg"]).problems).toEqual([{ slot: "legal:affidavit", message: "Two files for the affidavit: aff.jpg, affidavit.jpg. Keep one." }]);
+  });
+
+  it("suggests short names for unknown files", () => {
+    expect(readFileNames(["IMG_2041.jpg"]).problems[0]!.message).toBe("IMG_2041.jpg isn't a name the app knows. Rename it to the slot it's for.");
   });
 });

@@ -46,19 +46,36 @@ shortlist; no match → blocked. Confirmed choices are remembered per pincode + 
 
 ## Documents (local folder per applicant)
 
-File names define the upload slot:
+File names define the upload slot (spec 0004; short forms spec 0008). A name is an optional **group**,
+then the **document**, spelled exactly as below (no typo guessing).
 
-| File name | Slot |
+| Group | Accepted |
 |---|---|
-| `photo` | Applicant photo (resized to 160×210, 5–20 KB) |
-| `photo-proof-{aadhaar,pan,driving-licence,election-card,passport}` | Photo proof |
-| `address-proof-{aadhaar,electricity-bill,ration-card}` | Address proof |
-| `legal-{affidavit,marriage-certificate,leaving-certificate,birth-certificate}` | Legal document |
-| `age-proof-{birth-certificate,lc-bonafide}` | Minor only |
-| `application-form` | Signed application form scan |
+| Photo proof | `photo-proof`, `pp`, `id`, `id-proof` |
+| Address proof | `address-proof`, `ap`, `addr`, `add`, `address` |
+| Legal | `legal`, `lgl` (never needed) |
+| Age proof (minor only) | `age-proof`, `age`, `agp` |
 
-Case-insensitive; spaces/hyphens equivalent; `.jpg/.jpeg/.pdf`. Unknown names are flagged, never
-guessed. Multi-page documents (`legal-affidavit-1`, `-2`) are merged into one PDF ≤ 1 MB.
+| Document | Accepted | Without a group |
+|---|---|---|
+| Aadhaar | `aadhaar`, `aadhar`, `adhaar`, `adhar`, `adhr`, `aadhr`, `adh`, `uid`, `uidai`, `aadhaar-card` | photo proof **and** address proof, except one another file covers |
+| PAN | `pan`, `pan-card`, `pancard` | photo proof |
+| Driving licence | `driving-licence`, `driving-license`, `driving`, `licence`, `license`, `dl` | photo proof |
+| Election card | `election-card`, `election`, `voter`, `voter-id`, `voterid`, `epic`, `ec` | photo proof |
+| Passport | `passport`, `ppt` | photo proof |
+| Electricity bill | `electricity-bill`, `electricity`, `electric`, `elec`, `eb`, `ebill`, `light-bill`, `lightbill`, `bill`, `mseb`, `msedcl` | address proof |
+| Ration card | `ration-card`, `ration`, `rc` | address proof |
+| Affidavit | `affidavit`, `aff`, `affi`, `afdvt`, `affidavid`, `afidavit`, `affadavit` | legal |
+| Marriage certificate | `marriage-certificate`, `marriage`, `mc`, `mrg` | legal |
+| Leaving certificate | `leaving-certificate`, `leaving`, `slc`, `school-leaving`, `lc` | legal |
+| Birth certificate | `birth-certificate`, `birth`, `bc`, `birth-cert` | legal; for a minor also age proof (`age-bc`: age proof only) |
+| LC / bonafide | `lc-bonafide`, `bonafide`, `bona-fide` | age proof |
+| Photo | `photo`, `pic`, `picture` (resized to 160×210, 5–20 KB) | photo |
+| Application form | `application-form`, `form`, `app-form`, `appform`, `application` | signed application form scan |
+
+Examples: `pp-adhr`, `ap-eb`, `aff`, `legal-aff`, `mc`, `form`, `photo`, `aadhaar` (both proofs).
+Case-insensitive; spaces, hyphens and underscores are the same; `.jpg/.jpeg/.pdf`. Unknown names are
+flagged, never guessed. Multi-page documents (`aff-1`, `aff-2`) are merged into one PDF ≤ 1 MB.
 Wedding cards and death decrees go into the slot the operator names them for.
 
 ## Document rules (to be specified in spec 0004)

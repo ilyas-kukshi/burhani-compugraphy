@@ -88,6 +88,30 @@ describe("reading a folder", () => {
     expect(readdirSync(folder).sort()).toEqual(before); // nothing written into the folder
   }, 60_000);
 
+  // Spec 0008
+  it("reads short names: one Aadhaar fills both proofs, and a minor's bc is also the age proof", async () => {
+    const folder = temp("bc-short-");
+    writeFileSync(join(folder, "pic.jpg"), await jpg(600, 800));
+    writeFileSync(join(folder, "AADHAR.jpg"), await jpg(1000, 700));
+    writeFileSync(join(folder, "form.jpg"), await signedForm());
+    writeFileSync(join(folder, "aff 1.jpg"), await jpg(1000, 1400));
+    writeFileSync(join(folder, "aff 2.jpg"), await jpg(1000, 1400, "#dddddd"));
+    writeFileSync(join(folder, "bc.jpg"), await jpg(1000, 1400));
+    const preparedRoot = temp("bc-prepared-");
+    const { report } = await readApplicantFolder({ applicantId: "a9", folder, details: { ...details, minor: true }, preparedRoot });
+    expect(report.fileProblems).toBe(0);
+    expect(report.slots).toEqual([
+      "address_proof:aadhaar",
+      "age_proof:birth-certificate",
+      "application_form",
+      "legal:affidavit",
+      "legal:birth-certificate",
+      "photo",
+      "photo_proof:aadhaar",
+    ]);
+    expect(readdirSync(join(preparedRoot, "a9"))).toEqual(expect.arrayContaining(["address_proof-aadhaar.jpg", "photo_proof-aadhaar.jpg"]));
+  }, 60_000);
+
   it("counts unknown names and files that can't be prepared as file problems", async () => {
     const folder = await completeFolder();
     writeFileSync(join(folder, "IMG_2041.jpg"), await jpg(100, 100));

@@ -1,3 +1,4 @@
+import type { UpdateState } from "@bc/contracts";
 import type { FolderView, InterruptedRun, JournalLine, LiveLists, PortalState, RunView, SignatureBox, SlotId } from "@bc/contracts";
 
 /**
@@ -21,6 +22,14 @@ export interface DesktopBridge {
     linkedHere(): Promise<string[]>;
     /** Returns a function that stops listening. */
     onChange(listener: (applicantId: string) => void): () => void;
+  };
+  /** The app keeping itself up to date (spec 0007). */
+  updates: {
+    state(): Promise<{ version: string; state: UpdateState; waiting: boolean }>;
+    onState(listener: (state: UpdateState) => void): () => void;
+    check(): Promise<UpdateState>;
+    /** "waiting" while a submission runs: it restarts once that finishes. */
+    restart(): Promise<"restarting" | "waiting" | "nothing">;
   };
   /** Aaple Sarkar and submitting (spec 0005). */
   portal: {
@@ -64,6 +73,10 @@ export const CHANNELS = {
   signatureImage: "documents:signature-image",
   linkedHere: "documents:linked-here",
   changed: "documents:changed",
+  updatesState: "updates:state",
+  updatesChanged: "updates:changed",
+  updatesCheck: "updates:check",
+  updatesRestart: "updates:restart",
   portalStatus: "portal:status",
   portalRecheck: "portal:recheck",
   portalStatusChanged: "portal:status-changed",

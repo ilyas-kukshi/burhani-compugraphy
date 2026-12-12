@@ -1,6 +1,6 @@
 # Spec 0007: Desktop app updates itself
 
-Status: **draft, questions answered** (2026-12-12)
+Status: **approved** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Depends on: spec 0004 (desktop app, installers built by the desktop workflow).
 (Spec 0006 stays payment and receipts.)

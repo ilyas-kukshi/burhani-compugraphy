@@ -17,3 +17,4 @@ export { PeoplePage, type PeoplePageProps } from "./people/PeoplePage";
 export { DocumentsPage, type DocumentsPageProps } from "./features/gazette-name-change/documents/DocumentsPage";
 export { LinkedHereContext, type DesktopDocuments } from "./features/gazette-name-change/documents/adapter";
 export { AppPages, readRoute, type AppPagesProps } from "./app/AppPages";
+export { sampleUpdates, type DesktopUpdates } from "./app/updates/adapter";

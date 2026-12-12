@@ -22,6 +22,7 @@ const saved = await bridge.token();
 const api = new HttpApiClient({ baseUrl: bridge.backendUrl, auth: "token", ...(saved ? { token: saved } : {}), onToken: (t) => void bridge.saveToken(t) });
 const documents: DesktopDocuments = bridge.documents;
 const portal = bridge.portal;
+const updates = bridge.updates;
 const locations = withLiveLists(() => bridge.portal.liveLists());
 const loadTemplate = async () => new Uint8Array(await (await fetch(templateUrl)).arrayBuffer());
 
@@ -59,7 +60,7 @@ function SignInButton() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <SessionProvider api={api} signInButton={() => <SignInButton />}>
-      <AppPages api={api} documents={documents} portal={portal} locations={locations} loadTemplate={loadTemplate} />
+      <AppPages api={api} documents={documents} portal={portal} updates={updates} locations={locations} loadTemplate={loadTemplate} />
     </SessionProvider>
   </StrictMode>,
 );

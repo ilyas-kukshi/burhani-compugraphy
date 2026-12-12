@@ -1,7 +1,12 @@
 name: desktop
 
 # Builds the desktop app's installers (spec 0004) on Mac and Windows, opens each packaged app once with
-# --smoke-test, and attaches the installers to the run for download (Actions → this run → Artifacts).
+# --smoke-test, and attaches the installers to the run (Actions → this run → Artifacts).
+# Releases (spec 0007): after both pass, the release job publishes them with the update files to the
+# public repo ilyas-kukshi/burhani-compugraphy-releases, where installed apps look for updates:
+#   - on every push to main, unless the repository variable AUTO_RELEASE is "false" (release mode);
+#   - on "Run workflow" from main, always.
+# Version: 0.1.<run number>.
 on:
   push:
     branches: [main]
@@ -20,26 +25,37 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: node apps/desktop/scripts/set-version.mjs ${{ github.run_number }}
       - run: npm run build
       - run: npm run app -w @bc/desktop
       # Spec 0005: the submission flow through the app's own window adapter, against the fake portal.
       - run: npm run portal-e2e -w @bc/desktop
-      # One installer per processor; each gets sharp's native files for that processor.
+      # One installer (and update zip) per processor; each gets sharp's native files for that processor.
       - name: Apple Silicon
         working-directory: apps/desktop
         run: |
           (cd app && rm -rf node_modules && npm install --omit=dev --no-audit --no-fund --os=darwin --cpu=arm64)
-          npx electron-builder --config electron-builder.yml --mac dmg --arm64 --publish never
+          npx electron-builder --config electron-builder.yml --mac dmg zip --arm64 --publish never
           "release/mac-arm64/Burhani Compugraphy.app/Contents/MacOS/Burhani Compugraphy" --smoke-test
       - name: Intel
         working-directory: apps/desktop
         run: |
           (cd app && rm -rf node_modules && npm install --omit=dev --no-audit --no-fund --os=darwin --cpu=x64)
-          npx electron-builder --config electron-builder.yml --mac dmg --x64 --publish never
+          npx electron-builder --config electron-builder.yml --mac dmg zip --x64 --publish never
+      - name: Update file (latest-mac.json)
+        working-directory: apps/desktop
+        run: node scripts/mac-manifest.mjs release 0.1.${{ github.run_number }}
+      # Spec 0007: an installed older copy updates itself from this build, through the app's own updater.
+      - name: Self-update test
+        working-directory: apps/desktop
+        run: node scripts/updater-e2e.mjs release 0.1.${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: mac-installers
-          path: apps/desktop/release/*.dmg
+          path: |
+            apps/desktop/release/*.dmg
+            apps/desktop/release/*.zip
+            apps/desktop/release/latest-mac.json
           retention-days: 30
 
   windows:
@@ -51,6 +67,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: node apps/desktop/scripts/set-version.mjs ${{ github.run_number }}
       - run: npm run build
       - run: npm run app -w @bc/desktop
       - run: npm run portal-e2e -w @bc/desktop
@@ -61,8 +78,35 @@ jobs:
           (cd app && npm install --omit=dev --no-audit --no-fund)
           npx electron-builder --config electron-builder.yml --win nsis --x64 --publish never
           "release/win-unpacked/Burhani Compugraphy.exe" --smoke-test
+          test -f release/latest.yml || (echo "latest.yml (the Windows update file) wasn't written" && exit 1)
+          test -f release/win-unpacked/resources/app-update.yml || (echo "app-update.yml wasn't put in the app" && exit 1)
       - uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: apps/desktop/release/*.exe
+          path: |
+            apps/desktop/release/*.exe
+            apps/desktop/release/*.exe.blockmap
+            apps/desktop/release/latest.yml
           retention-days: 30
+
+  release:
+    needs: [mac, windows]
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.AUTO_RELEASE != 'false'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish to the releases repo
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          VERSION: 0.1.${{ github.run_number }}
+        run: |
+          ls -la dist
+          test -n "$GH_TOKEN" || (echo "The RELEASES_TOKEN secret is missing" && exit 1)
+          gh release create "v$VERSION" dist/* \
+            --repo ilyas-kukshi/burhani-compugraphy-releases \
+            --title "Burhani Compugraphy $VERSION" \
+            --notes "Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d). Mac: the .dmg for your processor (Apple Silicon: arm64). Windows: the setup .exe." \
+            --latest

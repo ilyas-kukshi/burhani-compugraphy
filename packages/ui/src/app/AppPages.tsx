@@ -9,6 +9,9 @@ import type { DesktopPortal } from "../features/gazette-name-change/portal/adapt
 import { CheckPortalDialog } from "../features/gazette-name-change/portal/CheckPortalDialog";
 import { JournalDialog } from "../features/gazette-name-change/portal/JournalDialog";
 import { SettingsPage } from "../settings/SettingsPage";
+import type { DesktopUpdates } from "./updates/adapter";
+import { UpdateNotice } from "./updates/UpdateNotice";
+import { useUpdates } from "./updates/useUpdates";
 import { ApplicantPage } from "../features/gazette-name-change/applicant/ApplicantPage";
 import type { LocationSource } from "../features/gazette-name-change/applicant/LocationPicker";
 import { DocumentsPage } from "../features/gazette-name-change/documents/DocumentsPage";
@@ -28,6 +31,8 @@ export interface AppPagesProps {
   previewDesktop?: boolean;
   /** Desktop app (or its preview): Aaple Sarkar and submitting (spec 0005). */
   portal?: DesktopPortal;
+  /** Desktop app: updating itself (spec 0007). */
+  updates?: DesktopUpdates;
   locations: LocationSource;
   loadTemplate: () => Promise<Uint8Array>;
 }
@@ -52,7 +57,8 @@ const DOCUMENT_ACTIONS: NextActionKind[] = ["link_folder", "check_documents", "r
 
 type Open = { kind: "check_portal" | "journal"; applicant: ApplicantSummary } | undefined;
 
-export function AppPages({ api, documents, previewDesktop = false, portal, locations, loadTemplate }: AppPagesProps) {
+export function AppPages({ api, documents, previewDesktop = false, portal, updates, locations, loadTemplate }: AppPagesProps) {
+  const updatesView = useUpdates(updates);
   const { session, can, signOut } = useSession()!;
   const [route, setRoute] = useState<Route>(() => readRoute(window.location.hash));
   const [returnedFrom, setReturnedFrom] = useState<{ applicantId: string; message: string } | undefined>();
@@ -121,12 +127,14 @@ export function AppPages({ api, documents, previewDesktop = false, portal, locat
           { id: "settings", label: "Settings", current: page.page === "settings", onSelect: () => go("#/settings") },
         ]}
         account={{ name: session.person.name ?? session.person.email, role: roleLabel(session.person.role), onSignOut: () => void signOut().then(() => go("#/")) }}
+        notice={updatesView ? <UpdateNotice view={updatesView} /> : undefined}
       >
         {page.page === "people" ? (
           <PeoplePage api={api} />
         ) : page.page === "settings" ? (
           <SettingsPage
             api={api}
+            {...(updatesView ? { updates: updatesView } : {})}
             {...(portal
               ? {
                   refreshLists: async (onProgress: (done: number, total: number) => void) => {

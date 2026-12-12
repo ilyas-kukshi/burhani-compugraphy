@@ -17,6 +17,7 @@
     "@bc/contracts": "*",
     "@bc/core": "*",
     "@bc/ui": "*",
+    "electron-updater": "^6.8.11",
     "pdf-lib": "^1.17.1",
     "sharp": "^0.34.5"
   },

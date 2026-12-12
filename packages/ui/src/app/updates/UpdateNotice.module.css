@@ -1,0 +1,12 @@
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  padding: var(--s2) var(--s6);
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}

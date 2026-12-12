@@ -1,6 +1,6 @@
 # Plan 0007: Desktop app updates itself
 
-Implements [spec 0007](../specs/0007-app-updates.md). Status: **draft** (2026-12-12).
+Implements [spec 0007](../specs/0007-app-updates.md). Status: **approved** (2026-12-12).
 
 ## Approach in one paragraph
 

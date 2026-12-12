@@ -46,6 +46,8 @@ export const STEP_LABELS: Record<string, string> = {
   upload: "Uploading documents",
   summary: "Checking the payment summary",
   reopen: "Reopening the application",
+  save: "Saving the changes",
+  replace: "Replacing documents",
   done: "Done",
   skipped: "Skipped",
   failed: "Stopped",

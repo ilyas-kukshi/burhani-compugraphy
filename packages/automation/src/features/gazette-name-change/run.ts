@@ -3,7 +3,7 @@ import { resumeDecision, submissionOutcome, type LocationLevel, type SubmissionP
 import type { PortalPage } from "../../page.js";
 import { PortalLoggedOut, SubmissionStopped } from "./errors.js";
 import type { PortalUrls } from "./portal.js";
-import { continueSaved, submitNew, type PreparedFile, type SubmissionStep } from "./submit.js";
+import { continueSaved, submitNew, updateSaved, type PreparedFile, type SubmissionStep } from "./submit.js";
 
 /** What the runner needs for one applicant, gathered by the host just before it starts. */
 export type Prepared =
@@ -42,6 +42,11 @@ export interface RunHooks {
   /** True once the operator pressed Stop. */
   stopRequested(): boolean;
   liveList?(level: LocationLevel, parentId: string | undefined, options: Place[]): void;
+  /**
+   * Spec 0010: before updating an application on the portal, whether the portal already shows it paid
+   * (the host records the payment). Paid applications are never changed.
+   */
+  alreadyPaid?(applicant: Applicant): Promise<boolean>;
   /** The payment summary's address once an application reaches it, so Pay can open it directly. */
   summaryLink?(applicationId: string, url: string): void;
   now?(): string;
@@ -126,6 +131,26 @@ async function runOne(page: PortalPage, input: RunInput, hooks: RunHooks, applic
     };
 
     try {
+      if (applicant.portalUpdate && applicant.portal) {
+        // Spec 0010: update the same application on the portal.
+        const portal = applicant.portal;
+        applicationId = portal.applicationId;
+        if (await hooks.alreadyPaid?.(applicant)) {
+          note("skipped", `Already paid on the portal (${portal.applicationId}); it can't be changed.`);
+          return "skipped";
+        }
+        applicant = await hooks.report(applicantId, { type: "started", batchId: input.batchId });
+        const districtId = await updateSaved(
+          page,
+          { applicant, account: prepared.account, files: prepared.files, urls: input.urls, username: input.username, applicationId: portal.applicationId, districtId: portal.districtId },
+          { step, ...(hooks.liveList ? { liveList: hooks.liveList } : {}) },
+        );
+        hooks.summaryLink?.(portal.applicationId, await page.url());
+        await hooks.report(applicantId, { type: "submitted", ...(districtId !== portal.districtId ? { districtId } : {}) });
+        hooks.progress({ index, total, applicantId, step: "done" });
+        note("done", `Updated ${portal.applicationId} on the portal.`);
+        return "submitted";
+      }
       if (decision === "start") {
         applicant = await hooks.report(applicantId, { type: "started", batchId: input.batchId });
         await submitNew(

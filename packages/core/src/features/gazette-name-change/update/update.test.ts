@@ -90,6 +90,15 @@ describe("Change on a submitted application", () => {
     expect(done.ok && done.applicant).not.toHaveProperty("portalUpdate");
   });
 
+  it("remembers a new district after an update moved it", () => {
+    const changed = changeRequestedRecord(submitted(), ctx);
+    if (!changed.ok) throw new Error();
+    const started = applySubmissionEvent(changed.applicant, { type: "started", batchId: "b1" }, ctx);
+    if (!started.ok) throw new Error();
+    const done = applySubmissionEvent(started.applicant, { type: "submitted", districtId: "517" }, ctx);
+    expect(done.ok && done.applicant.portal?.districtId).toBe("517");
+  });
+
   it("records Paid if the portal shows it paid while the update waits", () => {
     const changed = changeRequestedRecord(submitted(), ctx);
     if (!changed.ok) throw new Error();

@@ -7,7 +7,7 @@
 /** The strip: is Aaple Sarkar ready to submit? */
 export type PortalState = "checking" | "ready" | "needs_service" | "logged_out" | "unreachable";
 
-export type RunStep = "checking" | "open_form" | "fill" | "preview" | "create" | "read_id" | "upload" | "summary" | "reopen" | "done";
+export type RunStep = "checking" | "open_form" | "fill" | "preview" | "create" | "read_id" | "upload" | "summary" | "reopen" | "save" | "replace" | "done";
 
 export interface RunView {
   batchId: string;

@@ -46,8 +46,8 @@ export type SubmissionEvent =
   | { type: "creating" }
   /** The application ID was read from the portal (or typed in by hand after checking the portal). */
   | { type: "created"; applicationId: string; districtId: string; byHand?: boolean }
-  /** Reached the payment summary with the same ID. */
-  | { type: "submitted" }
+  /** Reached the payment summary with the same ID; an update that moved district says so (spec 0010). */
+  | { type: "submitted"; districtId?: string }
   /** Something went wrong; the applicant goes to Needs fix. */
   | { type: "failed"; reason: string; action: SubmissionFixAction }
   /** Stopped before anything was created; back to Ready to submit, out of the batch. */

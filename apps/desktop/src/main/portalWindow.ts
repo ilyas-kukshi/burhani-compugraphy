@@ -16,6 +16,7 @@ export class PortalWindow {
   readonly urls: PortalUrls;
   private win: BrowserWindow | undefined;
   private pageCache: PortalPage | undefined;
+  private reader: { win: BrowserWindow; page: PortalPage } | undefined;
   private state: PortalState = "checking";
   private listeners = new Set<(state: PortalState) => void>();
   private loginWatch: ReturnType<typeof setInterval> | undefined;
@@ -95,6 +96,20 @@ export class PortalWindow {
     child.webContents.on("did-navigate", arrived);
     child.webContents.on("did-redirect-navigation", arrived);
     child.on("closed", () => clearTimeout(giveUp));
+  }
+
+  /**
+   * A second hidden window with the same login, for reading the portal's list and receipts while the
+   * portal window shows something the operator is using (the payment QR).
+   */
+  readerPage(): PortalPage {
+    if (this.reader && !this.reader.win.isDestroyed()) return this.reader.page;
+    const win = new BrowserWindow({
+      show: false,
+      webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+    });
+    this.reader = { win, page: electronPage(win.webContents) };
+    return this.reader.page;
   }
 
   page(): PortalPage {
@@ -205,5 +220,6 @@ export class PortalWindow {
     this.stopLoginWatch();
     if (this.recheck) clearInterval(this.recheck);
     this.win?.destroy();
+    this.reader?.win.destroy();
   }
 }

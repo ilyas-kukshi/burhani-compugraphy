@@ -47,3 +47,17 @@
   color: #1f5a40;
   font-size: var(--text-sm);
 }
+
+/* Submitted tab, desktop: Check payments (spec 0006). */
+.paymentsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin-bottom: var(--s3);
+}
+
+.paymentsNote {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}

@@ -12,6 +12,7 @@ import { LocationsStore } from "./locationsStore.js";
 import { PortalWindow } from "./portalWindow.js";
 import { Submissions } from "./submissions.js";
 import { Updates } from "./updates/index.js";
+import { Payments } from "./payments.js";
 
 /**
  * The desktop app's main process (spec 0004): the window, signing in, and local folders.
@@ -155,6 +156,25 @@ app.whenReady().then(async () => {
     send(CHANNELS.portalRunChanged, run);
     if (run?.result) updates?.submissionFinished();
   });
+
+  // Paying and receipts (spec 0006).
+  const payments = new Payments({
+    api: () => api,
+    portal,
+    keeper,
+    receiptsDir: join(data(), "Receipts"),
+    indexFile: join(data(), "receipts.json"),
+    submissionRunning: () => Boolean(submissions.current && !submissions.current.result),
+    changed: (id) => send(CHANNELS.changed, id),
+  });
+  payments.onChange((v) => send(CHANNELS.payChanged, v));
+  ipcMain.handle(CHANNELS.payStart, (_e, id: string) => payments.pay(id));
+  ipcMain.handle(CHANNELS.payState, () => payments.current);
+  ipcMain.handle(CHANNELS.payCheck, () => payments.check());
+  ipcMain.handle(CHANNELS.payNewQr, () => payments.newQr());
+  ipcMain.handle(CHANNELS.payCancel, () => payments.cancel());
+  ipcMain.handle(CHANNELS.payCheckAll, () => payments.checkAll());
+  ipcMain.handle(CHANNELS.payReceipt, (_e, id: string) => payments.openReceipt(id));
 
   // The app keeping itself up to date (spec 0007).
   const running = () => Boolean(submissions.current && !submissions.current.result);

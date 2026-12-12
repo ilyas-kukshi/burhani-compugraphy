@@ -1,4 +1,5 @@
 import type { UpdateState } from "@bc/contracts";
+import type { PayView } from "@bc/contracts";
 import type { FolderView, InterruptedRun, JournalLine, LiveLists, PortalState, RunView, SignatureBox, SlotId } from "@bc/contracts";
 
 /**
@@ -58,6 +59,16 @@ export interface DesktopBridge {
     refreshLists(): Promise<void>;
     onRefreshProgress(listener: (done: number, total: number) => void): () => void;
     liveLists(): Promise<LiveLists>;
+    /** Paying (spec 0006). */
+    pay(applicantId: string): Promise<void>;
+    payment(): Promise<PayView | undefined>;
+    onPayment(listener: (view: PayView | undefined) => void): () => void;
+    paidCheck(): Promise<void>;
+    newQr(): Promise<void>;
+    cancelPayment(): Promise<void>;
+    checkPayments(): Promise<{ paid: number; receiptsMissing: number }>;
+    /** Opens the receipt; returns a problem to show, if any. */
+    openReceipt(applicantId: string): Promise<string | undefined>;
   };
 }
 
@@ -97,4 +108,12 @@ export const CHANNELS = {
   portalRefresh: "portal:refresh-lists",
   portalRefreshProgress: "portal:refresh-progress",
   portalLiveLists: "portal:live-lists",
+  payStart: "pay:start",
+  payState: "pay:state",
+  payChanged: "pay:changed",
+  payCheck: "pay:check",
+  payNewQr: "pay:new-qr",
+  payCancel: "pay:cancel",
+  payCheckAll: "pay:check-all",
+  payReceipt: "pay:receipt",
 } as const;

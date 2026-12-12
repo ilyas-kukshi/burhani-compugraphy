@@ -17,3 +17,7 @@ export * from "./features/gazette-name-change/session.js";
 export * from "./features/gazette-name-change/submit.js";
 export * from "./features/gazette-name-change/run.js";
 export * from "./features/gazette-name-change/readLists.js";
+export * from "./features/gazette-name-change/payments/text.js";
+export * from "./features/gazette-name-change/payments/history.js";
+export * from "./features/gazette-name-change/payments/pay.js";
+export * from "./features/gazette-name-change/payments/receipt.js";

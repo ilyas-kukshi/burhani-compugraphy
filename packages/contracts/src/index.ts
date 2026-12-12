@@ -20,3 +20,4 @@ export * from "./features/gazette-name-change/locations.js";
 export * from "./features/gazette-name-change/submission.js";
 export * from "./features/gazette-name-change/portalRun.js";
 export * from "./desktop/updates.js";
+export * from "./features/gazette-name-change/payment.js";

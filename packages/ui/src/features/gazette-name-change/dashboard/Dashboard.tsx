@@ -63,6 +63,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   const [source, setSource] = useState<Source | undefined>();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [paymentsNote, setPaymentsNote] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
   const can = useCan();
   const session = useSession();
@@ -106,6 +107,11 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   useEffect(() => {
     if (runKey) void reloadQuietly();
   }, [runKey, reloadQuietly]);
+  // A payment reaching Paid moves its row to the Paid tab (spec 0006).
+  const paidKey = view?.payment?.step === "paid" ? view.payment.applicantId : "";
+  useEffect(() => {
+    if (paidKey) void reloadQuietly();
+  }, [paidKey, reloadQuietly]);
 
   const all = load.status === "ready" ? load.applicants : [];
   const scoped = useMemo(() => inBatch(all, scope), [all, scope]);
@@ -184,6 +190,32 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         )}
         <StageTabs counts={counts} selected={stage} onSelect={setStage} controls={LIST_ID} inactive={query.trim() !== ""} />
       </div>
+      {capabilities.desktop && portal && stage === "submitted" && (
+        <div className={styles.paymentsBar}>
+          <Button
+            variant="quiet"
+            onClick={() => {
+              setPaymentsNote("Checking the portal…");
+              portal.checkPayments().then(
+                ({ paid, receiptsMissing }) => {
+                  setPaymentsNote(
+                    paid === 0
+                      ? "The portal shows no new payments."
+                      : `${paid} moved to Paid.${receiptsMissing ? ` ${receiptsMissing} receipt${receiptsMissing === 1 ? "" : "s"} couldn't be downloaded yet.` : ""}`,
+                  );
+                  void reloadQuietly();
+                },
+                (e: unknown) => setPaymentsNote(e instanceof Error ? e.message : "Couldn't check the portal."),
+              );
+            }}
+          >
+            Check payments
+          </Button>
+          <span role="status" className={styles.paymentsNote}>
+            {paymentsNote ?? "Finds payments the portal shows, including ones made outside the app."}
+          </span>
+        </div>
+      )}
       <ApplicantList
         id={LIST_ID}
         applicants={visible}

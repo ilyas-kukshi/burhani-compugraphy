@@ -1,4 +1,4 @@
-import type { InterruptedRun, JournalLine, PortalState, RunView } from "@bc/contracts";
+import type { InterruptedRun, JournalLine, PayView, PortalState, RunView } from "@bc/contracts";
 
 /**
  * What the screens can ask of the desktop app about Aaple Sarkar and submitting (spec 0005). The desktop
@@ -24,6 +24,15 @@ export interface DesktopPortal {
   openHistory(): Promise<void>;
   refreshLists(): Promise<void>;
   onRefreshProgress(listener: (done: number, total: number) => void): () => void;
+  /** Paying (spec 0006). */
+  pay(applicantId: string): Promise<void>;
+  payment(): Promise<PayView | undefined>;
+  onPayment(listener: (view: PayView | undefined) => void): () => void;
+  paidCheck(): Promise<void>;
+  newQr(): Promise<void>;
+  cancelPayment(): Promise<void>;
+  checkPayments(): Promise<{ paid: number; receiptsMissing: number }>;
+  openReceipt(applicantId: string): Promise<string | undefined>;
 }
 
 /** How the strip names each step. */

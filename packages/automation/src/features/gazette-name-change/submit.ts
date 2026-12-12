@@ -289,6 +289,11 @@ async function waitForUrl(page: PortalPage, test: (url: string) => boolean, time
   }
 }
 
+/** Opens a saved application's form by its ID (recovery route). Throws PortalLoggedOut or SubmissionStopped. */
+export async function openSavedForm(page: PortalPage, urls: PortalUrls, saved: { username: string; applicationId: string; districtId: string }): Promise<void> {
+  await openForm(page, urls.gazette + paths.reopen(saved.username, saved.applicationId, saved.districtId), urls);
+}
+
 /** Open on portal (spec 0005, "Submitted applicants"): the saved application, pre-filled and editable. */
 export async function openSaved(page: PortalPage, urls: PortalUrls, saved: { username: string; applicationId: string; districtId: string }): Promise<boolean> {
   try {

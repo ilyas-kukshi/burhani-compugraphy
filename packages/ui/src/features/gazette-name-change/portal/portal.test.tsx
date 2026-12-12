@@ -109,3 +109,50 @@ describe("What happened", () => {
     expect(screen.getByRole("img", { name: "The portal window when “Stopped” stopped" })).toBeInTheDocument();
   });
 });
+
+// Spec 0006: paying, in the strip.
+describe("paying", () => {
+  const base = { applicantId: "ap-10", name: "JOHN DOE", applicationId: "2651990042239600378808" };
+
+  it("shows the QR step with I've paid, Show a new QR and Cancel", async () => {
+    const portal = samplePortal("ready");
+    portal.setPayment({ ...base, step: "qr", qrExpiresAt: new Date(2026, 11, 12, 15, 42).toISOString() });
+    const user = userEvent.setup();
+    render(<Strip portal={portal} />);
+    expect(await screen.findByText(/Scan the QR in the portal window to pay ₹500 for JOHN DOE\. Expires at 15:42\./)).toBeInTheDocument();
+    await user.click(strip().getByRole("button", { name: "I've paid" }));
+    await user.click(strip().getByRole("button", { name: "Show a new QR" }));
+    await user.click(strip().getByRole("button", { name: "Cancel" }));
+    expect(portal.calls).toEqual([["paidCheck"], ["newQr"], ["cancelPayment"]]);
+  });
+
+  it("shows the payment ahead of a finished batch's result", async () => {
+    const portal = samplePortal("ready");
+    portal.setRun({ batchId: "b", total: 2, stopping: false, paused: false, result: { submitted: ["1", "2"], failed: [], skipped: [], notStarted: [], stopped: false } });
+    portal.setPayment({ ...base, step: "qr", qrExpiresAt: new Date(2026, 11, 12, 15, 42).toISOString() });
+    render(<Strip portal={portal} />);
+    expect(await screen.findByText(/Scan the QR in the portal window/)).toBeInTheDocument();
+  });
+
+  it("hands the window over when the payment site looked different", async () => {
+    const portal = samplePortal("ready");
+    portal.setPayment({ ...base, step: "manual", message: "The payment site looked different at “UPI”. Choose UPI and show the QR in the portal window, then pay." });
+    render(<Strip portal={portal} />);
+    expect(await screen.findByText(/looked different at “UPI”/)).toBeInTheDocument();
+    expect(strip().getByRole("button", { name: "I've paid" })).toBeInTheDocument();
+  });
+
+  it("says when the portal doesn't show it yet, and when it's paid", async () => {
+    const portal = samplePortal("ready");
+    portal.setPayment({ ...base, step: "not_yet", message: "The portal doesn't show this payment yet. It can take a few minutes." });
+    const user = userEvent.setup();
+    render(<Strip portal={portal} />);
+    expect(await screen.findByText(/doesn't show this payment yet/)).toBeInTheDocument();
+    await user.click(strip().getByRole("button", { name: "Check again" }));
+    expect(portal.calls).toContainEqual(["paidCheck"]);
+    portal.setPayment({ ...base, step: "paid", message: "Paid on 12/12/2026. Receipt saved." });
+    expect(await screen.findByText("JOHN DOE: Paid on 12/12/2026. Receipt saved.")).toBeInTheDocument();
+    await user.click(strip().getByRole("button", { name: "Dismiss" }));
+    expect(await screen.findByText("Logged in to Aaple Sarkar")).toBeInTheDocument();
+  });
+});

@@ -54,6 +54,14 @@ const bridge: DesktopBridge = {
     refreshLists: () => ipcRenderer.invoke(CHANNELS.portalRefresh),
     onRefreshProgress: (listener) => on(CHANNELS.portalRefreshProgress, listener),
     liveLists: () => ipcRenderer.invoke(CHANNELS.portalLiveLists),
+    pay: (id) => ipcRenderer.invoke(CHANNELS.payStart, id),
+    payment: () => ipcRenderer.invoke(CHANNELS.payState),
+    onPayment: (listener) => on(CHANNELS.payChanged, listener),
+    paidCheck: () => ipcRenderer.invoke(CHANNELS.payCheck),
+    newQr: () => ipcRenderer.invoke(CHANNELS.payNewQr),
+    cancelPayment: () => ipcRenderer.invoke(CHANNELS.payCancel),
+    checkPayments: () => ipcRenderer.invoke(CHANNELS.payCheckAll),
+    openReceipt: (id) => ipcRenderer.invoke(CHANNELS.payReceipt, id),
   },
 };
 

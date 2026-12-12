@@ -97,6 +97,9 @@ export function electronPage(wc: WebContents): PortalPage {
       await send("DOM.setFileInputFiles", { nodeId, files: paths });
       await evaluate<void>("(s) => document.querySelector(s).dispatchEvent(new Event('change', { bubbles: true }))", selector);
     },
+    async savePdf() {
+      return new Uint8Array(await wc.printToPDF({ printBackground: true }));
+    },
     takeDialogs() {
       return dialogs.splice(0);
     },

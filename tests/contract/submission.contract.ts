@@ -116,3 +116,46 @@ export function submissionContract(name: string, makeWorld: MakeWorld) {
     });
   });
 }
+
+// Spec 0006 AC 9, for any backend.
+export function paymentContract(name: string, makeWorld: MakeWorld) {
+  describe(`${name}: paying`, () => {
+    async function submittedApplicant() {
+      const world = await makeWorld();
+      const api = await world.as(world.ownerEmail, "owner", "Ilyas");
+      const created = await api.createApplicant(details({ location }));
+      await api.markFormGenerated(created.id, formFingerprint(created.details));
+      const ready = await api.reportDocuments(created.id, complete);
+      const batch = await api.createBatch([ready.id]);
+      await api.reportSubmission(ready.id, { type: "started", batchId: batch.id });
+      await api.reportSubmission(ready.id, { type: "creating" });
+      await api.reportSubmission(ready.id, { type: "created", applicationId: "2651990042239600378808", districtId: "519" });
+      const submitted = await api.reportSubmission(ready.id, { type: "submitted" });
+      return { world, api, submitted };
+    }
+
+    it("moves a submitted application to Paid with the portal's date, once", async () => {
+      const { api, submitted } = await submittedApplicant();
+      const paid = await api.recordPayment(submitted.id, { paidOn: "12/12/2026", amount: 500, reference: "MH-123" });
+      expect(paid).toMatchObject({ stage: "paid", payment: { paidOn: "12/12/2026", amount: 500, reference: "MH-123", recordedBy: { name: "Ilyas" } } });
+      expect(paid.version).toBe(submitted.version);
+      const again = await api.recordPayment(submitted.id, { paidOn: "13/12/2026" });
+      expect(again.payment?.paidOn).toBe("12/12/2026");
+      expect((await api.listApplicants()).find((a) => a.id === submitted.id)).toMatchObject({ stage: "paid" });
+    });
+
+    it("refuses unsubmitted applications and malformed payments", async () => {
+      const { api, submitted } = await submittedApplicant();
+      await expect(api.recordPayment(submitted.id, { paidOn: "2026-12-12" })).rejects.toBeInstanceOf(ApiValidationError);
+      const other = await api.createApplicant(details());
+      await expect(api.recordPayment(other.id, { paidOn: "12/12/2026" })).rejects.toBeInstanceOf(ApiValidationError);
+    });
+
+    it("needs the pay permission", async () => {
+      const limited = await makeWorld({ roles: { owner: { label: "Owner", permissions: { "applicants.view": "all", "applicants.create": "all", "users.manage": "all", "settings.manage": "all" } }, staff: { label: "Viewer", permissions: { "applicants.view": "all" } } } });
+      const owner = await limited.as(limited.ownerEmail);
+      const created = await owner.createApplicant(details());
+      await expect(owner.recordPayment(created.id, { paidOn: "12/12/2026" })).rejects.toBeInstanceOf(ApiForbiddenError);
+    });
+  });
+}

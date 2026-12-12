@@ -21,6 +21,8 @@ export interface PortalPage {
   takeDialogs(): Dialog[];
   /** PNG of what the window shows. */
   screenshot(): Promise<Uint8Array>;
+  /** The current page as a PDF (for a receipt the portal shows as a page). */
+  savePdf?(): Promise<Uint8Array>;
 }
 
 export interface Dialog {

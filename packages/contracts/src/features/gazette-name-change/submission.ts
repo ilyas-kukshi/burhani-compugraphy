@@ -64,7 +64,8 @@ export interface CreateBatchRequest {
   applicantIds: string[];
 }
 
-export const SALUTATIONS = ["MR", "MRS", "MS", "DR"] as const;
+/** As the portal lists them (seen 12 Dec 2026): Mr., Mrs, Ms, Shri, Shrimati, Kumar, Kumari. */
+export const SALUTATIONS = ["MR", "MRS", "MS", "SHRI", "SHRIMATI", "KUMAR", "KUMARI"] as const;
 export type Salutation = (typeof SALUTATIONS)[number];
 
 export const PORTAL_GENDERS = ["M", "F", "T"] as const;

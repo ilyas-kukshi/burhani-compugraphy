@@ -35,6 +35,8 @@ export interface DocumentReport {
   slots: SlotId[];
   /** File problems the operator must fix: unknown names, duplicates, missing pages, files that can't be prepared. */
   fileProblems: number;
+  /** Slots prepared as PDF: an update on the portal takes only JPG (spec 0010). */
+  pdfSlots?: SlotId[];
   /** The signature check on the application-form scan; `scan` identifies that scan (a content hash). */
   signatures?: { scan: string; boxes: Partial<Record<SignatureBox, SignatureResult>> };
 }

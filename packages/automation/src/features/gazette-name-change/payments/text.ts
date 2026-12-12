@@ -41,3 +41,24 @@ export async function waitForText(page: PortalPage, pattern: RegExp, timeoutMs =
     await new Promise((r) => setTimeout(r, 400));
   }
 }
+
+/** Waits until no visible button or link has these words any more (the page moved on). */
+export async function waitForButtonGone(page: PortalPage, pattern: RegExp, timeoutMs = 20_000): Promise<boolean> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const present = await page
+      .evaluate<boolean>(
+        `([source, flags]) => {
+          const re = new RegExp(source, flags);
+          const visible = (el) => !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+          const text = (el) => (el.tagName === "INPUT" ? el.value : el.innerText || el.textContent || "").replace(/\\s+/g, " ").trim();
+          return [...document.querySelectorAll("a, button, input[type=submit], input[type=button], [role=button]")].some((c) => visible(c) && re.test(text(c)));
+        }`,
+        [pattern.source, pattern.flags],
+      )
+      .catch(() => true);
+    if (!present) return true;
+    if (Date.now() > until) return false;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+}

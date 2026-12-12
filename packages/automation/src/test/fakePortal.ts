@@ -32,16 +32,26 @@ export type Failure =
   | "summary"
   /** Aaple Sarkar's receipt page is empty for every application (as on the real portal, 12 Dec 2026). */
   | "receipt_empty"
+  /** The attached-documents page refuses an added document. */
+  | "attach_refused"
   /** A saved payment-summary address no longer works when opened directly (only by following the portal's own links). */
   | "summary_link_expired"
   /** CallService doesn't give the gazette address (the operator must open the service). */
   | "call_service";
 
+export interface FakeFile {
+  name: string;
+  size: number;
+  bytes?: Uint8Array;
+  /** "Document Information" on the attached-documents page. */
+  info?: string;
+}
+
 export interface FakeApplication {
   id: string;
   fields: Record<string, string>;
-  /** File input name → uploaded file. */
-  files: Record<string, { name: string; size: number }>;
+  /** File input name (as on the first upload page) → uploaded file. */
+  files: Record<string, FakeFile>;
   /** How many times the creating POST ran for it (must stay 1). */
   saves: number;
   /** Set when the operator approved the payment (dd/mm/yyyy). */
@@ -77,6 +87,38 @@ const UPLOAD_SLOTS: Array<[group: number, id: number, label: string]> = [
   [9, 1611, "Affidavit"], [9, 2936, "Leaving certificate"], [9, 2938, "Birth certificate"], [9, 2762, "Marriage certificate"],
   [10, 2622, "Downloaded application form"],
 ];
+
+/**
+ * The attached-documents page (spec 0010, as seen 12 Dec 2026): Document Type numbers, the related
+ * document names (seen: "Adhar Card", the legal ones, "Downloaded Application Form", "Photo"; the rest
+ * assumed), and the Information the first upload fills in.
+ */
+const ATTACH_CATEGORIES: Array<[number, string, string]> = [
+  [1, "Photo Proof", "PhotoProof"],
+  [2, "Address Proof", "AddressProof"],
+  [4, "Age Proof(In Case of Minor)", "AgeProof"],
+  [9, "Legal Document", "LegalDocument"],
+  [10, "Application Form", "ApplicationForm"],
+  [11, "Photo", "Photo"],
+];
+const RELATED: Record<number, string> = {
+  2606: "Driving Licence", 2608: "PAN Card", 2610: "Election Card", 2612: "Passport", 2756: "Adhar Card",
+  1586: "Ration Card", 1587: "Electricity Bill", 2614: "Adhar Card",
+  2616: "Birth Certificate", 2618: "LC / Bonafide Certificate",
+  1611: "Affidavit", 2936: "Leaving Certificate", 2938: "Birth Certificate", 2762: "Marriage Certificate",
+  2622: "Downloaded Application Form",
+};
+/** A first-upload input name → [category, related document]. */
+function attachedAs(key: string): [number, string] | undefined {
+  if (key === "Photoupload") return [11, "Photo"];
+  const m = /^file_(\d+)_(\d+)$/.exec(key);
+  return m && RELATED[Number(m[2])] ? [Number(m[1]), RELATED[Number(m[2])]!] : undefined;
+}
+function keyFor(category: number, related: string): string | undefined {
+  if (category === 11 && related === "Photo") return "Photoupload";
+  const id = Object.entries(RELATED).find(([id, name]) => name === related && UPLOAD_SLOTS.some(([g, i]) => g === category && i === Number(id)))?.[0];
+  return id ? `file_${category}_${id}` : undefined;
+}
 
 /** The real form opens with one unrelated village already in the list (seen 12 Dec 2026: "Kari"). */
 const STALE_VILLAGE = '<option value="">Select One</option><option value="901109">Kari</option>';
@@ -416,16 +458,13 @@ export class FakePortal {
       const app = this.applications.get(String(data.get("ApplicationID") ?? ""));
       if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
       for (const [name, value] of data.entries()) {
-        if (typeof value !== "string" && value.size > 0) app.files[name] = { name: value.name, size: value.size };
+        if (typeof value === "string" || value.size === 0) continue;
+        const info = ATTACH_CATEGORIES.find(([c]) => c === attachedAs(name)?.[0])?.[2];
+        app.files[name] = { name: value.name, size: value.size, bytes: new Uint8Array(await value.arrayBuffer()), ...(info ? { info } : {}) };
       }
       return this.redirect(res, `/MakePayment/Summary?str=${app.id}`);
     }
-    if (path === "/Aspx/PressAttach.aspx") {
-      const app = this.applications.get(url.searchParams.get("str") ?? "");
-      if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
-      const rows = Object.entries(app.files).map(([k, f]) => `<tr><td>${esc(k)}</td><td>${esc(f.name)}</td><td><a href="#">View</a> <a href="#">Delete</a></td></tr>`).join("");
-      return this.html(res, page("Attached documents", `<table>${rows}</table><a href="#">Add</a> <form method="get" action="/MakePayment/Summary"><input type="hidden" name="str" value="${app.id}"><button id="btnContinue" type="submit">Continue</button></form>`));
-    }
+    if (path === "/Aspx/PressAttach.aspx") return this.pressAttach(req, res, url);
     if (path === "/MakePayment/Summary") {
       if (this.failures.has("summary")) return this.serverError(res);
       if (this.failures.has("summary_link_expired") && !req.headers.referer) return this.html(res, page("Error", "<h1>Session expired</h1>"));
@@ -537,6 +576,90 @@ export class FakePortal {
         document.getElementById("frmName").submit();
       }
     </script>`;
+  }
+
+  /** The attached-documents page, as seen on the real portal 12 Dec 2026 (spec 0010). */
+  private async pressAttach(req: IncomingMessage, res: ServerResponse, url: URL) {
+    const app = this.applications.get(url.searchParams.get("str") ?? "");
+    if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
+    let message = "";
+    if (req.method === "POST") {
+      const data = await formData(req, url.href);
+      const target = String(data.get("__EVENTTARGET") ?? "");
+      const rows = Object.keys(app.files);
+      const row = /^AttachmentDisplayGrid\$ctl(\d+)\$(LinkButton1|lnbkDelete)$/.exec(target);
+      if (row) {
+        const key = rows[Number(row[1]) - 2];
+        if (key && row[2] === "lnbkDelete") delete app.files[key];
+        if (key && row[2] === "LinkButton1") {
+          const f = app.files[key]!;
+          res.writeHead(200, { "Content-Type": "application/octectstream", "Content-Disposition": `attachment;filename=${f.name}.jpg` });
+          return res.end(f.bytes ?? new Uint8Array());
+        }
+      } else if (data.has("Countinue")) {
+        return this.redirect(res, `/MakePayment/Summary?str=${app.id}`);
+      } else if (data.has("Add")) {
+        const category = Number(data.get("ddlDocumentCategory"));
+        const related = /^\d+:::(.+?):::/.exec(String(data.get("CascadingDropAttach_ClientState") ?? ""))?.[1] ?? "";
+        const file = data.get("FileUpload1");
+        const key = keyFor(category, related);
+        if (this.failures.has("attach_refused")) message = "Document not uploaded.";
+        else if (!key || typeof file === "string" || !file || file.size === 0) message = "Please select document type, related document and file.";
+        else if (!/\.jpe?g$/i.test(file.name) || file.size > 1024 * 1024) message = "Upload only .jpeg, .jpg file of size upto 1MB.";
+        else {
+          const info = String(data.get("txt_DocInfo") ?? "");
+          app.files[key] = { name: file.name, size: file.size, bytes: new Uint8Array(await file.arrayBuffer()), ...(info ? { info } : {}) };
+        }
+      }
+    }
+    const rows = Object.entries(app.files)
+      .map(([key, f], i) => {
+        const [category, related] = attachedAs(key) ?? [0, key];
+        const type = ATTACH_CATEGORIES.find(([c]) => c === category)?.[1] ?? "";
+        const ctl = String(i + 2).padStart(2, "0");
+        return `<tr><td>${i + 1}</td><td>${esc(type)}</td><td>${esc(related)}</td><td>${app.id}.jpg</td><td>${esc(f.name)}</td><td>${esc(f.info ?? "")}</td>
+          <td><a id="AttachmentDisplayGrid_LinkButton1_${i}" href="javascript:__doPostBack('AttachmentDisplayGrid$ctl${ctl}$LinkButton1','')">View</a></td>
+          <td><a id="AttachmentDisplayGrid_lnbkDelete_${i}" href="javascript:__doPostBack('AttachmentDisplayGrid$ctl${ctl}$lnbkDelete','')">Delete</a></td></tr>`;
+      })
+      .join("");
+    const lists = JSON.stringify(
+      Object.fromEntries(ATTACH_CATEGORIES.map(([c]) => [c, UPLOAD_SLOTS.filter(([g]) => g === c).map(([, id]) => RELATED[id]!).concat(c === 11 ? ["Photo"] : [])])),
+    );
+    return this.html(
+      res,
+      page(
+        "Document Upload",
+        `<form id="form1" method="post" action="/Aspx/PressAttach.aspx?str=${app.id}" enctype="multipart/form-data">
+        <input type="hidden" name="__EVENTTARGET" id="__EVENTTARGET" value=""><input type="hidden" name="__EVENTARGUMENT" value="">
+        <h3>Document Upload: Your Application Id : ${app.id}</h3>
+        ${message ? `<span id="lblMessage" class="error">${esc(message)}</span>` : ""}
+        <select id="ddlDocumentCategory" name="ddlDocumentCategory"><option value="">---Select---</option>${ATTACH_CATEGORIES.map(([c, t]) => `<option value="${c}">${esc(t)}</option>`).join("")}</select>
+        <input type="hidden" id="DocumentCascading_ClientState" name="DocumentCascading_ClientState" value="::::::">
+        <select id="DropAttach" name="DropAttach"><option value="">---Select---</option></select>
+        <input type="hidden" id="CascadingDropAttach_ClientState" name="CascadingDropAttach_ClientState" value="::::::">
+        <input type="file" id="FileUpload1" name="FileUpload1"> Upload only .jpeg, .jpg file of size upto 1MB.
+        <input type="text" id="txt_DocInfo" name="txt_DocInfo">
+        <input type="submit" id="Add" name="Add" value="Add" onclick="return validateValues();">
+        <table id="AttachmentDisplayGrid"><tr><th></th><th>Document Type</th><th>Related Document</th><th>File Name</th><th>Original FileName</th><th>Information</th><th>View</th><th>Delete</th></tr>${rows}</table>
+        <input type="submit" id="Countinue" name="Countinue" value="Continue">
+        <input type="hidden" id="hiddAppId" name="hiddAppId" value="${app.id}">
+      </form>
+      <script>
+        const LISTS = ${lists};
+        function __doPostBack(t, a) { document.getElementById("__EVENTTARGET").value = t; document.getElementById("form1").submit(); }
+        const cat = document.getElementById("ddlDocumentCategory"), rel = document.getElementById("DropAttach");
+        cat.addEventListener("change", () => {
+          document.getElementById("DocumentCascading_ClientState").value = cat.value + ":::" + cat.selectedOptions[0].text + ":::";
+          rel.innerHTML = '<option value="">---Select---</option>';
+          // Filled a moment later by a web service, every option carrying the category number.
+          setTimeout(() => { for (const name of LISTS[cat.value] || []) rel.add(new Option(name, cat.value)); }, 300);
+        });
+        rel.addEventListener("change", () => {
+          document.getElementById("CascadingDropAttach_ClientState").value = rel.value + ":::" + rel.selectedOptions[0].text + ":::";
+        });
+      </script>`,
+      ),
+    );
   }
 
   private uploadPage(app: FakeApplication) {

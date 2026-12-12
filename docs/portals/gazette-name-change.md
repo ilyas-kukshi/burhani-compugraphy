@@ -137,6 +137,28 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
 - A payment made outside Pay (Open on portal) appears in the list right away; the app now checks the
   list when the portal window is closed, when the login is confirmed, and every 5 minutes.
 
+### Attached-documents page (`/Aspx/PressAttach.aspx`), seen 12 Dec 2026 on an unpaid application
+
+- Reached only through the reopened form (Proceed, preview, Proceed); opening it directly redirects away.
+  The reopened form is in update mode: hidden `IsUpdate=True`, `IsInsert=False`, `ApplicationId=<same>`.
+- Shows "Your Application Id : …" and a grid `#AttachmentDisplayGrid`: Document Type, Related Document,
+  File Name, Original FileName, Information, View, Delete.
+- **View** (`__doPostBack('AttachmentDisplayGrid$ctlNN$LinkButton1')`) returns the file itself
+  (`content-disposition: attachment`).
+- **Delete** (`__doPostBack('AttachmentDisplayGrid$ctlNN$lnbkDelete')`): no confirmation; reloads.
+- **Add** (ASP.NET postback, `#Add`): `#ddlDocumentCategory` (1 Photo Proof, 2 Address Proof, 4 Age Proof,
+  9 Legal Document, 10 Application Form, 11 Photo) → `#DropAttach` filled by an AJAX cascading list
+  whose options all carry the category number as value; the choice travels by name in
+  `#CascadingDropAttach_ClientState` ("9:::Affidavit:::") → `#FileUpload1` → optional `#txt_DocInfo`
+  (the first upload sets "LegalDocument" etc.) → Add. "Upload only .jpeg, .jpg file of size upto 1MB."
+- Related documents seen: Legal: Marriage Certificate, Affidavit, Leaving Certificate, Birth
+  Certificate; Photo/Address proof: "Adhar Card"; "Downloaded Application Form"; "Photo".
+- **Continue** is `#Countinue` (sic) → payment summary.
+- **Per-application hand-off**: Aaple Sarkar's list calls `/en/Department/GridCallService?Serviceid=2239&
+  UlbId=NA&ULBDistrict1=NA&Appid=<id>`, which answers a gazette `DHome?str=…&Appid=<id>` address.
+- The gazette site's Transaction History grid has "Pay Slip" (paid) and "View Application" links; its
+  data request failed for this account earlier. Possibly the real receipt; not yet checked.
+
 ## Still to confirm
 
 On the first real payment: the receipt link's address and what it returns (PDF or page), the words on

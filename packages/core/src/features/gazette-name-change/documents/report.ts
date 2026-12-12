@@ -28,10 +28,15 @@ const onlyKeys = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).
 
 /** Why a document report isn't acceptable, or undefined if it is. */
 export function reportProblem(value: unknown): string | undefined {
-  if (!isObject(value) || !onlyKeys(value, ["folderFound", "slots", "fileProblems", "signatures"])) return "Unexpected fields in the report.";
+  if (!isObject(value) || !onlyKeys(value, ["folderFound", "slots", "fileProblems", "pdfSlots", "signatures"])) return "Unexpected fields in the report.";
   if (typeof value.folderFound !== "boolean") return "folderFound must be true or false.";
   if (!Array.isArray(value.slots) || value.slots.some((s) => typeof s !== "string" || !KNOWN_SLOTS.has(s)) || new Set(value.slots).size !== value.slots.length)
     return "slots must be known slot ids, each once.";
+  if (value.pdfSlots !== undefined) {
+    const slots = value.slots as string[];
+    if (!Array.isArray(value.pdfSlots) || value.pdfSlots.some((s) => typeof s !== "string" || !slots.includes(s)) || new Set(value.pdfSlots).size !== value.pdfSlots.length)
+      return "pdfSlots must be reported slots, each once.";
+  }
   if (!Number.isInteger(value.fileProblems) || (value.fileProblems as number) < 0 || (value.fileProblems as number) > 1000) return "fileProblems must be a count.";
   if (value.signatures !== undefined) {
     const s = value.signatures;
@@ -73,6 +78,10 @@ export function reportFromView(view: FolderView): DocumentReport {
       .map((s) => s.slot)
       .sort(),
     fileProblems: view.problems.length + view.slots.filter((s) => s.problem).length,
+    ...(() => {
+      const pdfSlots = view.slots.filter((s) => s.prepared?.type === "pdf").map((s) => s.slot).sort();
+      return pdfSlots.length ? { pdfSlots } : {};
+    })(),
     ...(view.signatures
       ? { signatures: { scan: view.signatures.scan, boxes: Object.fromEntries(Object.entries(view.signatures.boxes).map(([b, r]) => [b, r!.result])) } }
       : {}),

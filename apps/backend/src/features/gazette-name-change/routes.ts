@@ -4,6 +4,8 @@ import {
   can,
   confirmationProblem,
   documentsReportedRecord,
+  changeCancelledRecord,
+  changeRequestedRecord,
   editedApplicantRecord,
   formGeneratedRecord,
   newApplicantRecord,
@@ -131,6 +133,20 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
   });
 
   /** The portal shows the application as paid (spec 0006). Doesn't bump `version`. */
+  // Spec 0010: change a submitted application, or cancel the change.
+  for (const [path, record] of [
+    ["change", changeRequestedRecord],
+    ["cancel-change", changeCancelledRecord],
+  ] as const) {
+    router.post(`/applicants/:id/${path}`, requirePermission("applicants.submit", roles), async (req, res) => {
+      const current = await applicantFor(req, "applicants.submit");
+      const result = record(current, context(req));
+      if (!result.ok) throw invalid({}, result.message);
+      if (result.applicant !== current && !(await store.applicants.replaceIfVersion(result.applicant, current.version))) throw conflict();
+      res.json(result.applicant);
+    });
+  }
+
   router.post("/applicants/:id/payment", requirePermission("applicants.pay", roles), async (req, res) => {
     const problem = paymentProblem(req.body);
     if (problem) throw invalid({ payment: problem }, problem);

@@ -2,7 +2,7 @@ import { pageText, tick, type PortalPage } from "../../../page.js";
 import { SubmissionStopped } from "../errors.js";
 import { sel, type PortalUrls } from "../portal.js";
 import { openSavedForm } from "../submit.js";
-import { clickText, waitForText } from "./text.js";
+import { clickText, waitForButtonGone, waitForText } from "./text.js";
 
 export interface SavedApplication {
   username: string;
@@ -17,12 +17,13 @@ export type PayStep = { step: "qr" } | { step: "manual"; stoppedAt: string };
  * The gateway, as done by hand (notes of 11 Dec 2026), each step found by its words. Stops at the QR:
  * nothing here approves a payment; that happens on the operator's phone.
  */
-const GATEWAY: Array<{ name: string; click: RegExp; then?: RegExp }> = [
+const GATEWAY: Array<{ name: string; click: RegExp; then?: RegExp; gone?: boolean }> = [
   { name: "Net Banking", click: /^net\s*banking$/i, then: /pay\s*gov\s*india/i },
   { name: "Pay Gov India", click: /pay\s*gov\s*india/i },
   { name: "the confirmation", click: /^(submit|confirm|proceed)$/i },
   { name: "UPI", click: /^upi$/i },
-  { name: "Show QR", click: /^show\s*qr$/i, then: /scan|qr/i },
+  // The button itself says "QR": the step is done only once it has gone (the QR page is showing).
+  { name: "Show QR", click: /^show\s*qr$/i, gone: true },
 ];
 
 /** Reopens the saved application and goes to its payment summary; checks the ID and the fee there. */
@@ -85,6 +86,7 @@ export async function goToQr(page: PortalPage, urls: PortalUrls, saved: SavedApp
   for (const step of GATEWAY) {
     if (!(await clickText(page, step.click, 30_000))) return { step: "manual", stoppedAt: step.name };
     if (step.then && !(await waitForText(page, step.then, 30_000))) return { step: "manual", stoppedAt: step.name };
+    if (step.gone && !(await waitForButtonGone(page, step.click, 30_000))) return { step: "manual", stoppedAt: step.name };
   }
   return { step: "qr" };
 }

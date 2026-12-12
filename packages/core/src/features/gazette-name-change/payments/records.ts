@@ -23,11 +23,14 @@ export function paidRecord(current: Applicant, input: RecordPaymentRequest, { by
   const problem = paymentProblem(input);
   if (problem) return { ok: false, code: "invalid", message: problem };
   if (current.stage === "paid") return { ok: true, applicant: current };
-  if (current.stage !== "submitted" || !current.portal) return { ok: false, code: "invalid", message: "Only submitted applications can be paid." };
+  // Spec 0010: a change waiting to go to the portal is overtaken by a payment the portal shows.
+  const awaitingUpdate = Boolean(current.portalUpdate) && current.portal !== undefined;
+  if ((current.stage !== "submitted" && !awaitingUpdate) || !current.portal) return { ok: false, code: "invalid", message: "Only submitted applications can be paid." };
+  const { portalUpdate: _u, needsFix: _n, checklist: _c, submission: _s, ...rest } = current;
   return {
     ok: true,
     applicant: {
-      ...current,
+      ...rest,
       stage: "paid",
       payment: {
         paidOn: input.paidOn,

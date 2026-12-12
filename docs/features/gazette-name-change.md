@@ -120,3 +120,12 @@ applicationId + districtId saved before anything else.
 - Sample signed scans (each scenario) to tune OCR and the signature check.
 - Payment success detection and receipt capture (needs one real payment to observe).
 - Verify the pincode dataset's coverage and fields.
+
+## Changing a submitted application (spec 0010)
+
+Until it's paid, a Submitted application can be **Changed**: it goes back to Ready to submit (or
+Preparing), marked "Update on portal", keeping its application ID. Edit its details or documents as
+for any unsubmitted applicant; the next **Submit** reopens it on the portal, fills every field again,
+replaces every document on the attached-documents page (JPG only there) and checks the payment
+summary shows the same ID. **Cancel change** puts it back to Submitted while nothing was edited. If the
+portal already shows it paid, the app records Paid and changes nothing.

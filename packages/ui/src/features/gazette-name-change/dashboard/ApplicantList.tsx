@@ -30,6 +30,9 @@ interface Props {
   desktop: boolean;
   onAction: (kind: NextActionKind, applicant: ApplicantSummary) => void;
   onSecondary?: (kind: "what_happened" | "open_on_portal", applicant: ApplicantSummary) => void;
+  /** Spec 0010: Change a submitted application / cancel a change not yet edited. */
+  onChangeApplication?: (applicant: ApplicantSummary) => void;
+  onCancelChange?: (applicant: ApplicantSummary) => void;
   selected: ReadonlySet<string>;
   onToggleSelected: (applicant: ApplicantSummary) => void;
   onSelectAll: (all: boolean) => void;
@@ -48,7 +51,7 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 }
 
 export function ApplicantList(props: Props) {
-  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
+  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
   const can = useCan();
   // Selecting for submission is a desktop action, and only for roles that may submit.
   const desktop = onDesktop && can("applicants.submit");
@@ -141,6 +144,7 @@ export function ApplicantList(props: Props) {
                       <span className={styles.stage} data-stage={a.stage}>
                         {STAGE_LABELS[a.stage]}
                       </span>
+                      {a.updateOnPortal && <span className={styles.update}>Update on portal</span>}
                     </td>
                     <td data-label="Application ID" className={styles.id}>
                       {a.applicationId ? formatApplicationId(a.applicationId) : <span className={styles.muted}>Not yet</span>}
@@ -173,6 +177,16 @@ export function ApplicantList(props: Props) {
                       {onDesktop && onSecondary && a.stage === "needs_fix" && a.batchId && (
                         <Button variant="quiet" onClick={() => onSecondary("what_happened", a)}>
                           What happened
+                        </Button>
+                      )}
+                      {onChangeApplication && a.stage === "submitted" && a.applicationId && can("applicants.submit", a) && (
+                        <Button variant="quiet" onClick={() => onChangeApplication(a)}>
+                          Change
+                        </Button>
+                      )}
+                      {onCancelChange && a.updateOnPortal && !a.updateOnPortal.edited && can("applicants.submit", a) && (
+                        <Button variant="quiet" onClick={() => onCancelChange(a)}>
+                          Cancel change
                         </Button>
                       )}
                       {onDesktop && onSecondary && a.stage === "submitted" && a.applicationId && can("applicants.submit", a) && (

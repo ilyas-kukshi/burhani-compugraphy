@@ -39,8 +39,12 @@ export function detailsEditable(a: {
   applicationId?: string | undefined;
   portal?: { applicationId: string } | undefined;
   needsFix?: { action: string } | undefined;
+  portalUpdate?: unknown;
+  updateOnPortal?: { edited: boolean } | undefined;
 }): boolean {
-  if (a.applicationId || a.portal?.applicationId) return false;
+  // Spec 0010: a change waiting to be sent to the portal is edited like an unsubmitted applicant.
+  const updating = Boolean(a.portalUpdate || a.updateOnPortal);
+  if ((a.applicationId || a.portal?.applicationId) && !updating) return false;
   // "Check portal": it may have been created there, so no edits until that's settled.
   if (a.needsFix?.action === "check_portal") return false;
   return a.stage === "preparing" || a.stage === "ready_to_submit" || a.stage === "needs_fix";

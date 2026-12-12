@@ -67,6 +67,10 @@ export interface ApiClient {
   createBatch(applicantIds: string[]): Promise<Batch>;
   /** What the desktop app did on the portal for one applicant. Throws ApiConflictError for a second, different ID. */
   reportSubmission(id: string, event: SubmissionEvent): Promise<Applicant>;
+  /** Change a submitted, unpaid application; the next Submit updates it on the portal (spec 0010). Needs applicants.submit. */
+  changeApplication(id: string): Promise<Applicant>;
+  /** Undo Change while nothing was edited: back to Submitted. Needs applicants.submit. */
+  cancelChange(id: string): Promise<Applicant>;
   /** The portal shows the application as paid (spec 0006). Needs applicants.pay. */
   recordPayment(id: string, payment: RecordPaymentRequest): Promise<Applicant>;
   /** Settings → Portal account; undefined until an Owner fills it in. */

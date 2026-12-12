@@ -3,6 +3,9 @@ import { ApiSignInRequired, type ApiClient } from "@bc/api-client";
 import type { Applicant, ApplicantSummary, Batch, Location, Source, Stage } from "@bc/contracts";
 import {
   countByStage,
+  formatApplicationId,
+  fullName,
+  STAGE_LABELS,
   filterApplicants,
   inBatch,
   openingStage,
@@ -13,6 +16,7 @@ import {
   type NextActionKind,
 } from "@bc/core";
 import { Button } from "../../../components/Button";
+import { Dialog } from "../../../components/Dialog";
 import { useCan, useSession } from "../../../access/SessionContext";
 import { ApplicantList } from "./ApplicantList";
 import { BatchSelector } from "./BatchSelector";
@@ -66,6 +70,10 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [paymentsNote, setPaymentsNote] = useState<string | undefined>();
+  // Spec 0010: Change a submitted application.
+  const [changing, setChanging] = useState<ApplicantSummary | undefined>();
+  const [changeProblem, setChangeProblem] = useState<string | undefined>();
+  const [changeNote, setChangeNote] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
   const can = useCan();
   const session = useSession();
@@ -190,6 +198,11 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           {returnedFrom.message}
         </p>
       )}
+      {changeNote && (
+        <p role="status" className={styles.saved}>
+          {changeNote}
+        </p>
+      )}
       <div className={styles.filters}>
         {load.batches.length > 0 && (
           <BatchSelector
@@ -246,12 +259,59 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         desktop={capabilities.desktop}
         onAction={onAction}
         {...(onSecondary ? { onSecondary } : {})}
+        onChangeApplication={(a) => {
+          setChangeProblem(undefined);
+          setChanging(a);
+        }}
+        onCancelChange={(a) => {
+          api.cancelChange(a.id).then(
+            () => {
+              setChangeNote(`${fullName(a.newName)} is back in Submitted; nothing was changed on the portal.`);
+              void reloadQuietly();
+            },
+            (e: unknown) => setChangeNote(e instanceof Error ? e.message : "Couldn't cancel the change."),
+          );
+        }}
         selected={effectiveSelection}
         onToggleSelected={(a) => setSelected(toggleSelected(effectiveSelection, a))}
         onSelectAll={(on) => setSelected(on ? selectAllShown(visible) : new Set())}
         onSubmit={() => setConfirming(true)}
         onClearSelection={() => setSelected(new Set())}
       />
+      {changing && (
+        <Dialog title={`Change ${fullName(changing.newName)}'s application?`} onClose={() => setChanging(undefined)}>
+          <p className={styles.changeText}>
+            It goes back to Ready to submit. The next Submit updates application {formatApplicationId(changing.applicationId!)} on the portal (same ID, all
+            documents uploaded again). Pay isn't available until then.
+          </p>
+          {changeProblem && (
+            <p role="alert" className={styles.changeProblem}>
+              {changeProblem}
+            </p>
+          )}
+          <div className={styles.changeButtons}>
+            <Button variant="quiet" onClick={() => setChanging(undefined)}>
+              Keep it as submitted
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                const who = changing;
+                api.changeApplication(who.id).then(
+                  (a) => {
+                    setChanging(undefined);
+                    setChangeNote(`${fullName(who.newName)} is in ${STAGE_LABELS[a.stage]}, marked Update on portal. Edit it, then Submit to update ${formatApplicationId(who.applicationId!)}.`);
+                    void reloadQuietly();
+                  },
+                  (e: unknown) => setChangeProblem(e instanceof Error ? e.message : "Couldn't change it. Try again."),
+                );
+              }}
+            >
+              Change
+            </Button>
+          </div>
+        </Dialog>
+      )}
       {confirming && portal && view && locations && (
         <SubmitDialog
           api={api}

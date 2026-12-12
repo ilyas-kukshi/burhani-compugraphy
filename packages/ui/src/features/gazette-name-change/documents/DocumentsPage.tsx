@@ -106,6 +106,7 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
     report: reportFromView(view),
     confirmations: applicant.documents?.confirmations ?? [],
     marks: applicant.documents?.signatureMarks ?? [],
+    updatingOnPortal: Boolean(applicant.portalUpdate),
   });
   const outstanding = result.checks.filter((c) => c.status !== "ok" && c.status !== "confirmed").length;
   const slotOf = (group: string) => view.slots.filter((s) => s.slot === group || s.slot.startsWith(`${group}:`));

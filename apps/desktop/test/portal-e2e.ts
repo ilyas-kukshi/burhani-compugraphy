@@ -4,12 +4,12 @@
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { app, BrowserWindow } from "electron";
 import { choose, downloadReceipt, fill, goToQr, portalStatus, readPaymentList, runBatch, type PreparedFile } from "@bc/automation";
 import { FakePortal, OPERATOR } from "@bc/automation/testing";
 import type { Applicant, SubmissionEvent } from "@bc/contracts";
-import { applySubmissionEvent } from "@bc/core";
+import { applySubmissionEvent, changeRequestedRecord } from "@bc/core";
 import { electronPage } from "../src/main/electronPage.js";
 import { PortalWindow } from "../src/main/portalWindow.js";
 
@@ -101,6 +101,36 @@ async function main() {
   }
   const shot = await page.screenshot();
   if (shot.length < 100) fail("screenshot is empty");
+
+  // Spec 0010: change a2 and update it on the portal through the app's window adapter (attached-documents page).
+  const changed = changeRequestedRecord(store.get("a2")!, { by, now: new Date().toISOString() });
+  if (!changed.ok) fail(changed.message);
+  else store.set("a2", { ...changed.applicant, details: { ...changed.applicant.details, address: "14 SHANTI NAGAR, THANE" } });
+  const sameId = store.get("a2")!.portal!.applicationId;
+  // The attached-documents page takes JPG only.
+  const jpgs: PreparedFile[] = files.map((f) => ({ ...f, path: file(basename(f.path).replace(/\.pdf$/, ".jpg")) }));
+  const update = await runBatch(
+    page,
+    { batchId: "b2", applicantIds: ["a2"], urls, username: OPERATOR.username },
+    {
+      prepare: async (id) => ({ ok: true, applicant: store.get(id)!, files: jpgs, account }),
+      report: async (id, event: SubmissionEvent) => {
+        const r = applySubmissionEvent(store.get(id)!, event, { by, now: new Date().toISOString() });
+        if (!r.ok) throw new Error(r.message);
+        store.set(id, r.applicant);
+        return r.applicant;
+      },
+      progress: () => undefined,
+      journal: (j) => j.step === "failed" && console.log("  failed:", j.note),
+      waitForLogin: async () => fail("unexpected logout"),
+      stopRequested: () => false,
+      alreadyPaid: async () => false,
+    },
+  );
+  if (update.submitted.length !== 1 || store.get("a2")!.applicationId !== sameId || portal.applications.size !== 3) fail(`update: ${JSON.stringify(update)}`);
+  if (!Object.values(portal.applications.get(sameId)!.fields).includes("14 SHANTI NAGAR, THANE")) fail("update didn't reach the portal");
+  if (Object.keys(portal.applications.get(sameId)!.files).length !== 4) fail("documents weren't replaced");
+  console.log("  update: same ID, fields and documents replaced");
 
   // Spec 0006: paying one of them, through the app's window adapter; the list read in a second window.
   const paying = store.get("a1")!.portal!;

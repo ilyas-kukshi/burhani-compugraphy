@@ -1,12 +1,13 @@
 import type { Applicant, Place, PortalAccountInput, SlotId } from "@bc/contracts";
 import { matchPlace, portalFieldValues, type LocationLevel } from "@bc/core";
 import { choose, exists, fill, optionsOf, pageText, tick, valueOf, waitFor, type PortalPage } from "../../page.js";
+import { onAttachedPage, replaceDocuments } from "./attach.js";
 import { PortalLoggedOut, SubmissionStopped } from "./errors.js";
 import { paths, sel, uploadSlot, type PortalUrls } from "./portal.js";
 import { openService } from "./session.js";
 
 /** The steps of one applicant (spec 0005, "Submitting"), reported before each runs. */
-export type SubmissionStep = "open_form" | "fill" | "preview" | "create" | "read_id" | "upload" | "summary" | "reopen";
+export type SubmissionStep = "open_form" | "fill" | "preview" | "create" | "read_id" | "upload" | "summary" | "reopen" | "save" | "replace";
 
 export interface PreparedFile {
   slot: SlotId;
@@ -278,6 +279,57 @@ export async function continueSaved(page: PortalPage, input: SubmitInput & { use
     throw new SubmissionStopped({ kind: "after_create", applicationId, detail: "it couldn't be reopened on the portal" });
   }
   await checkSummary(page, applicationId);
+}
+
+/**
+ * Spec 0010: update an application already on the portal (same ID). Reopen it, fill every field again,
+ * save (the form is in update mode), replace every document on the attached-documents page, and check the
+ * payment summary. Returns the district it's now under.
+ */
+export async function updateSaved(
+  page: PortalPage,
+  input: SubmitInput & { username: string; applicationId: string; districtId: string },
+  hooks: Pick<SubmitHooks, "step" | "liveList">,
+): Promise<string> {
+  const { applicationId } = input;
+  const pdfs = input.files.filter((f) => /\.pdf$/i.test(f.path));
+  if (pdfs.length) throw new SubmissionStopped({ kind: "update_pdf", applicationId, documents: pdfs.map((f) => `The ${f.slot.replace(/^legal:/, "").replace(/[_:-]/g, " ")}`).join(", ") });
+  await hooks.step("reopen");
+  try {
+    await openForm(page, input.urls.gazette + paths.reopen(input.username, applicationId, input.districtId), input.urls);
+  } catch (e) {
+    if (e instanceof SubmissionStopped) throw new SubmissionStopped({ kind: "update_failed", applicationId, detail: "it couldn't be reopened on the portal" });
+    throw e;
+  }
+  await hooks.step("fill");
+  const districtId = await fillForm(page, input, { step: hooks.step, beforeCreate: async () => undefined, created: async () => undefined, ...(hooks.liveList ? { liveList: hooks.liveList } : {}) });
+  await hooks.step("preview");
+  await preview(page, input);
+  await hooks.step("save");
+  page.takeDialogs();
+  await page.click(sel.proceed, { navigation: true, timeoutMs: LONG }).catch(() => undefined);
+  // With no documents left on it (an update stopped after deleting them), saving leads to the first
+  // upload page instead: upload there.
+  if ((await page.url()).includes("/Document")) {
+    const shown = await readApplicationId(page);
+    if (shown !== applicationId) throw new SubmissionStopped({ kind: "update_failed", applicationId, detail: `the portal opened the upload page for ${shown ?? "an unknown application"}` });
+    await hooks.step("upload");
+    await upload(page, applicationId, input.files);
+    await hooks.step("summary");
+    await checkSummary(page, applicationId);
+    return districtId;
+  }
+  if (!(await onAttachedPage(page, applicationId))) {
+    const refused = await rejection(page).catch(() => undefined);
+    if (refused) throw new SubmissionStopped({ kind: "portal_rejected", message: refused });
+    throw new SubmissionStopped({ kind: "update_failed", applicationId, detail: "the portal didn't show its documents page after saving" });
+  }
+  await hooks.step("replace");
+  await replaceDocuments(page, applicationId, input.files);
+  await hooks.step("summary");
+  await page.click(sel.pressAttachContinue, { navigation: true, timeoutMs: LONG }).catch(() => undefined);
+  await checkSummary(page, applicationId);
+  return districtId;
 }
 
 async function waitForUrl(page: PortalPage, test: (url: string) => boolean, timeoutMs: number): Promise<boolean> {

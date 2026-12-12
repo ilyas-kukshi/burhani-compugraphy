@@ -61,3 +61,20 @@
   font-size: var(--text-sm);
   color: var(--ink-2);
 }
+
+/* Spec 0010: the Change confirmation. */
+.changeText {
+  margin: 0 0 var(--s4);
+  max-width: 36rem;
+}
+
+.changeProblem {
+  margin: 0 0 var(--s3);
+  color: var(--amber-text);
+}
+
+.changeButtons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s3);
+}

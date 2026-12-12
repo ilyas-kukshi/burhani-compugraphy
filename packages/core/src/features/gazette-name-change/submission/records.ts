@@ -62,8 +62,9 @@ export function applySubmissionEvent(current: Applicant, event: SubmissionEvent,
     }
     case "submitted": {
       if (!current.portal) return fail("No application ID is saved for this applicant.");
-      const { submission: _s, ...rest } = withoutFix(current);
-      return touched({ ...rest, stage: "submitted", portal: { ...current.portal, submittedAt: now, submittedBy: by } });
+      if (event.districtId !== undefined && !/^\d{1,10}$/.test(event.districtId)) return fail("The district id should be digits.");
+      const { submission: _s, portalUpdate: _u, checklist: _c, ...rest } = withoutFix(current);
+      return touched({ ...rest, stage: "submitted", portal: { ...current.portal, ...(event.districtId ? { districtId: event.districtId } : {}), submittedAt: now, submittedBy: by } });
     }
     case "failed": {
       if (!event.reason?.trim()) return fail("Give the reason.");
@@ -95,7 +96,7 @@ const EVENT_KEYS: Record<SubmissionEvent["type"], string[]> = {
   started: ["batchId"],
   creating: [],
   created: ["applicationId", "districtId", "byHand"],
-  submitted: [],
+  submitted: ["districtId"],
   failed: ["reason", "action"],
   stopped: [],
   not_created: [],

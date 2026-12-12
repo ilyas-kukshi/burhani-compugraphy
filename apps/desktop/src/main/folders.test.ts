@@ -73,6 +73,7 @@ describe("reading a folder", () => {
       folderFound: true,
       slots: ["address_proof:electricity-bill", "application_form", "legal:affidavit", "photo", "photo_proof:aadhaar"],
       fileProblems: 0,
+      pdfSlots: ["legal:affidavit"], // two pages, joined into one PDF (spec 0010 needs to know)
       signatures: { scan: expect.stringMatching(/^[0-9a-f]{32}$/), boxes: { old_name: "signed", new_name: "signed" } },
     });
     expect(JSON.stringify(report)).not.toContain(folder);

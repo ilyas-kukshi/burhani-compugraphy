@@ -40,6 +40,8 @@ import {
   indiaDayMonth,
   portalAccountProblems,
   submissionEventProblem,
+  changeCancelledRecord,
+  changeRequestedRecord,
   editedApplicantRecord,
   formGeneratedRecord,
   newApplicantRecord,
@@ -327,6 +329,23 @@ export class MockApiClient implements ApiClient {
     const current = this.applicantFor(id, "applicants.submit");
     const result = applySubmissionEvent(current, event, { by: refOf(this.me()), now: this.backend.now() });
     if (!result.ok) throw result.code === "conflict" ? new ApiConflictError(result.message) : new ApiValidationError({ event: result.message }, result.message);
+    this.replace(result.applicant);
+    return clone(result.applicant);
+  }
+
+  async changeApplication(id: string): Promise<Applicant> {
+    return this.changeWith(id, changeRequestedRecord);
+  }
+
+  async cancelChange(id: string): Promise<Applicant> {
+    return this.changeWith(id, changeCancelledRecord);
+  }
+
+  private async changeWith(id: string, record: typeof changeRequestedRecord): Promise<Applicant> {
+    await this.respond();
+    const current = this.applicantFor(id, "applicants.submit");
+    const result = record(current, { by: refOf(this.me()), now: this.backend.now() });
+    if (!result.ok) throw new ApiValidationError({}, result.message);
     this.replace(result.applicant);
     return clone(result.applicant);
   }

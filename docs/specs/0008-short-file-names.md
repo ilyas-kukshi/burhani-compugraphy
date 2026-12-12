@@ -1,6 +1,6 @@
 # Spec 0008: Short file names for documents
 
-Status: **draft** (2026-12-12)
+Status: **approved** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0004 (file names in a linked folder → upload slots). Nothing else changes.
 

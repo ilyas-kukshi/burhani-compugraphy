@@ -30,6 +30,8 @@ export type Failure =
   | "upload_submit"
   /** The payment summary answers with a server error. */
   | "summary"
+  /** A saved payment-summary address no longer works when opened directly (only by following the portal's own links). */
+  | "summary_link_expired"
   /** CallService doesn't give the gazette address (the operator must open the service). */
   | "call_service";
 
@@ -107,6 +109,8 @@ const page = (title: string, body: string) =>
 
 export class FakePortal {
   readonly failures = new Set<Failure>();
+  /** Times a saved application's form was reopened (Pay's long way to the payment summary). */
+  reopened = 0;
   readonly applications = new Map<string, FakeApplication>();
   /** Villages removed from the live list since the app's copy was taken. */
   readonly removedVillages = new Set<string>();
@@ -373,6 +377,7 @@ export class FakePortal {
       if (this.failures.has("form")) return this.serverError(res);
       const appId = url.searchParams.get("Appid");
       if (appId) {
+        this.reopened++;
         const app = this.applications.get(appId);
         if (!app || url.searchParams.get("LoginName") !== OPERATOR.username || url.searchParams.get("Dist") !== app.fields.DistrictId) {
           return this.html(res, page("Error", "<h1>Application not found.</h1>"));
@@ -419,6 +424,7 @@ export class FakePortal {
     }
     if (path === "/MakePayment/Summary") {
       if (this.failures.has("summary")) return this.serverError(res);
+      if (this.failures.has("summary_link_expired") && !req.headers.referer) return this.html(res, page("Error", "<h1>Session expired</h1>"));
       const app = this.applications.get(url.searchParams.get("str") ?? "");
       if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
       return this.html(

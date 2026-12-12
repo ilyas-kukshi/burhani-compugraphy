@@ -8,6 +8,7 @@ import type { Applicant, PayView, PortalPaymentRow } from "@bc/contracts";
 import { paymentFor } from "@bc/core";
 import type { FolderKeeper } from "./documents.js";
 import type { PortalWindow } from "./portalWindow.js";
+import type { SummaryLinks } from "./summaryLinks.js";
 
 const QR_MINUTES = 5;
 const WATCH_MS = 3000;
@@ -37,6 +38,7 @@ export class Payments {
       /** applicantId → saved receipt path. */
       indexFile: string;
       submissionRunning: () => boolean;
+      summaryLinks: SummaryLinks;
       changed: (applicantId: string) => void;
     },
   ) {}
@@ -99,7 +101,12 @@ export class Payments {
     portal.busy = true;
     portal.show();
     try {
-      const result = await goToQr(portal.page(), portal.urls, this.saved!);
+      const saved = this.saved!;
+      const summaryUrl = this.deps.summaryLinks.get(saved.applicationId);
+      const result = await goToQr(portal.page(), portal.urls, saved, {
+        ...(summaryUrl ? { summaryUrl } : {}),
+        onSummary: (url) => this.deps.summaryLinks.set(saved.applicationId, url),
+      });
       if (!this.view) return; // cancelled meanwhile
       if (result.step === "qr") this.update({ step: "qr", message: undefined, qrExpiresAt: new Date(Date.now() + QR_MINUTES * 60_000).toISOString() });
       else this.update({ step: "manual", message: `The payment site looked different at “${result.stoppedAt}”. Choose UPI and show the QR in the portal window, then pay.`, qrExpiresAt: undefined });

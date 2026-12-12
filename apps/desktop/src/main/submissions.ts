@@ -1,3 +1,4 @@
+import type { SummaryLinks } from "./summaryLinks.js";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import type { ApiClient } from "@bc/api-client";
 import { readAllLists, runBatch, type Prepared, type PreparedFile, type RunResult } from "@bc/automation";
@@ -29,6 +30,7 @@ export class Submissions {
       journal: Journal;
       locations: LocationsStore;
       runFile: string;
+      summaryLinks: SummaryLinks;
       /** Tells the screens an applicant changed. */
       changed: (applicantId: string) => void;
     },
@@ -113,6 +115,7 @@ export class Submissions {
           },
           stopRequested: () => this.stop,
           liveList: (level, parent, options) => void this.liveList(api, level, parent, options),
+          summaryLink: (id, url) => this.deps.summaryLinks.set(id, url),
         },
       );
     } catch (e) {

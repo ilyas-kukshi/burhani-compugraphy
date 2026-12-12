@@ -116,6 +116,10 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
   Net Banking → "Pay Gov India (All banks)" → `Request.aspx` (`#CPH_btnSubmit`) → BillDesk → UPI →
   "Show QR". The QR expires in 5 minutes. The layout changes between visits, so the app finds each
   button by its words; where a step's words aren't found it stops and leaves the window to the operator.
+- **Shortcut**: the app keeps each application's payment-summary address (`/MakePayment/Summary?str=…`)
+  on that computer when it reaches it, and Pay opens it directly. Before using it, the app checks that
+  the page shows that application ID and ₹500. Otherwise it goes the long way and keeps the new address.
+  Still to see on the real portal: whether an address saved under one login works after the next login.
 - The app never approves or completes a payment: the operator scans with their phone.
 - The receipt link is fetched in the logged-in window: a PDF is saved as-is, a page is printed to PDF.
   Saved as `receipt-<application ID>.pdf` in the applicant's folder.

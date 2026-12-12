@@ -10,6 +10,7 @@ import { openSaved, paths, PortalLoggedOut } from "@bc/automation";
 import { Journal } from "./journal.js";
 import { LocationsStore } from "./locationsStore.js";
 import { PortalWindow } from "./portalWindow.js";
+import { SummaryLinks } from "./summaryLinks.js";
 import { Submissions } from "./submissions.js";
 import { Updates } from "./updates/index.js";
 import { Payments } from "./payments.js";
@@ -142,6 +143,7 @@ app.whenReady().then(async () => {
   // v2: lists saved before 0.1.14 could hold the form's stale village box instead of the portal's list.
   const locations = new LocationsStore(join(data(), "live-lists-v2.json"));
   const send = (channel: string, ...args: unknown[]) => window?.webContents.send(channel, ...args);
+  const summaryLinks = new SummaryLinks(join(data(), "payment-links.json"));
   const submissions = new Submissions({
     api: () => api,
     portal,
@@ -149,6 +151,7 @@ app.whenReady().then(async () => {
     journal,
     locations,
     runFile: join(data(), "run.json"),
+    summaryLinks,
     changed: (id) => send(CHANNELS.changed, id),
   });
   portal.onStatus((state) => send(CHANNELS.portalStatusChanged, state));
@@ -164,6 +167,7 @@ app.whenReady().then(async () => {
     keeper,
     receiptsDir: join(data(), "Receipts"),
     indexFile: join(data(), "receipts.json"),
+    summaryLinks,
     submissionRunning: () => Boolean(submissions.current && !submissions.current.result),
     changed: (id) => send(CHANNELS.changed, id),
   });

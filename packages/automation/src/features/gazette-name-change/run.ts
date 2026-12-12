@@ -42,6 +42,8 @@ export interface RunHooks {
   /** True once the operator pressed Stop. */
   stopRequested(): boolean;
   liveList?(level: LocationLevel, parentId: string | undefined, options: Place[]): void;
+  /** The payment summary's address once an application reaches it, so Pay can open it directly. */
+  summaryLink?(applicationId: string, url: string): void;
   now?(): string;
 }
 
@@ -150,7 +152,9 @@ async function runOne(page: PortalPage, input: RunInput, hooks: RunHooks, applic
           { applicant, account: prepared.account, files: prepared.files, urls: input.urls, username: input.username, applicationId: portal.applicationId, districtId: portal.districtId },
           { step },
         );
+        applicationId = portal.applicationId;
       }
+      if (applicationId) hooks.summaryLink?.(applicationId, await page.url());
       await hooks.report(applicantId, { type: "submitted" });
       hooks.progress({ index, total, applicantId, step: "done" });
       note("done", `Submitted as ${applicationId}.`);

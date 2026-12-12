@@ -1,6 +1,6 @@
 # Spec 0010: Change a submitted application and update it on the portal
 
-Status: **draft** (2026-12-12)
+Status: **draft, revised after the real-portal check** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0009 (editing stops once the portal has the application), spec 0005 (submitting),
 spec 0006 (Pay).
@@ -71,11 +71,16 @@ message, fixable by Edit.
 
 The journal (What happened) records "Updated on portal" with the steps, as for new submissions.
 
-### PDF documents
+### PDF documents (decided 12 Dec 2026)
 
-The first upload page takes PDF; the attached-documents page takes only JPG. Documents the app prepares
-as PDF (several numbered pages, or a PDF scan) can't be uploaded there as they are. **To decide:** join
-the pages into one tall JPG under 1 MB, or treat them as Needs fix ("scan it as one JPG").
+The first upload page takes PDF; the attached-documents page says it takes only JPG. Documents the app
+prepares as PDF (several numbered pages, or a PDF scan) can't be uploaded there as they are. **For now**,
+an update with a PDF document stops before touching the portal: Needs fix **"Replace scan"**, "The
+affidavit is a PDF (2 pages). When updating, the portal takes only JPG: scan it as one JPG page." Once
+the documents are JPG, Submit runs the update.
+
+Later (the owner would prefer it): check whether the page accepts a PDF despite its note, on an
+application the owner chooses, and if so upload PDFs as they are.
 
 ## Seen on the real portal, 12 Dec 2026 (MUMTAZ ANSARI, 2651990042239600379016, with the owner's go-ahead)
 

@@ -5,7 +5,9 @@ import {
   ADDRESS_MAX,
   COMMON_REASONS,
   REASON_MAX,
+  detailsEditable,
   findDuplicate,
+  formatApplicationId,
   formFingerprint,
   formNoLongerMatches,
   fullName,
@@ -137,7 +139,9 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
   }
 
   const editing = Boolean(loaded.applicant);
-  const mayEdit = loaded.applicant ? can("applicants.edit", loaded.applicant) : can("applicants.create");
+  // Spec 0009: read-only once the portal has the application.
+  const locked = loaded.applicant !== undefined && !detailsEditable(loaded.applicant);
+  const mayEdit = !locked && (loaded.applicant ? can("applicants.edit", loaded.applicant) : can("applicants.create"));
   const dirty = JSON.stringify(details) !== JSON.stringify(loaded.details);
   const duplicate = findDuplicate(details, loaded.existing, savedId);
   const formStale = loaded.applicant && details.source === "generated_form" && formNoLongerMatches(loaded.applicant, details);
@@ -225,7 +229,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
         <Button variant="quiet" onClick={cancel} className={styles.back}>
           ← Dashboard
         </Button>
-        <h1 className={styles.title}>{editing ? "Edit applicant" : "New applicant"}</h1>
+        <h1 className={styles.title}>{locked ? "Applicant" : editing ? "Edit applicant" : "New applicant"}</h1>
         {loaded.applicant && (
           <p className={styles.muted}>
             Stage: {STAGE_LABELS[loaded.applicant.stage]}
@@ -235,14 +239,22 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
         )}
       </div>
 
+      {locked && (
+        <p className={styles.lockedNote} role="note">
+          {loaded.applicant!.portal?.applicationId
+            ? `Created on the portal as ${formatApplicationId(loaded.applicant!.portal.applicationId)}. The app doesn't change details on the portal, so they're read-only here. Use Open on portal to see it there.`
+            : "This application may already be on the portal, so its details are read-only until you check the portal."}
+        </p>
+      )}
       <form
         className={styles.form}
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
-          void save(false);
+          if (!locked) void save(false);
         }}
       >
+        <fieldset className={styles.fields} disabled={locked}>
         <fieldset className={styles.sources}>
           <legend className={styles.rowLabel}>Where the form came from</legend>
           {SOURCES.map((source) => (
@@ -273,19 +285,21 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
             onChange={(v) => update({ reason: v.toUpperCase() }, ["reason"])}
             onBlur={() => touch("reason")}
             after={
-              <div className={styles.quick} role="group" aria-label="Common reasons">
-                {COMMON_REASONS.map((reason) => (
-                  <button
-                    key={reason}
-                    type="button"
-                    className={styles.quickPick}
-                    aria-pressed={details.reason === reason}
-                    onClick={() => update({ reason }, ["reason"])}
-                  >
-                    {reason}
-                  </button>
-                ))}
-              </div>
+              locked ? undefined : (
+                <div className={styles.quick} role="group" aria-label="Common reasons">
+                  {COMMON_REASONS.map((reason) => (
+                    <button
+                      key={reason}
+                      type="button"
+                      className={styles.quickPick}
+                      aria-pressed={details.reason === reason}
+                      onClick={() => update({ reason }, ["reason"])}
+                    >
+                      {reason}
+                    </button>
+                  ))}
+                </div>
+              )
             }
           />
           <TextField
@@ -328,9 +342,11 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
           </p>
         )}
 
+        </fieldset>
+
         <div className={styles.buttons}>
           <Button variant="quiet" onClick={cancel}>
-            Cancel
+            {locked ? "Back to dashboard" : "Cancel"}
           </Button>
           {mayEdit && (
             <Button type="submit" variant={details.source === "generated_form" ? "secondary" : "primary"} disabled={saving}>

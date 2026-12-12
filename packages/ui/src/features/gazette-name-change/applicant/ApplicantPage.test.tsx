@@ -195,15 +195,15 @@ describe("generating the form", () => {
 // AC 11: editing.
 describe("editing", () => {
   it("opens with the saved values", async () => {
-    setup({ applicantId: "ap-10" });
+    setup({ applicantId: "ap-08" });
     await ready();
-    expect(field("Old name: Surname")).toHaveValue("SHARMA");
-    expect(field("New name: Surname")).toHaveValue("VERMA");
+    expect(field("Old name: Surname")).toHaveValue("PATIL");
+    expect(field("New name: Surname")).toHaveValue("PATIL");
     expect(screen.getByRole("radio", { name: "Generate it here" })).toBeChecked();
   });
 
   it("says the printed form no longer matches when a printed field changes", async () => {
-    const { user } = setup({ applicantId: "ap-10" });
+    const { user } = setup({ applicantId: "ap-08" });
     await ready();
     expect(screen.queryByText(/The printed form no longer matches/)).not.toBeInTheDocument();
     await user.type(field("Address"), " EAST");
@@ -212,7 +212,7 @@ describe("editing", () => {
 
   // Spec 0003 AC 18
   it("says who last changed it and when", async () => {
-    setup({ applicantId: "ap-10" });
+    setup({ applicantId: "ap-08" });
     await ready();
     expect(screen.getByText(/Last changed by (Ilyas Kukshiwala|Huzaifa), \d+ \w+, \d\d:\d\d/)).toBeInTheDocument();
   });
@@ -220,10 +220,10 @@ describe("editing", () => {
   // Spec 0003 AC 17
   it("explains a save conflict and keeps what was typed", async () => {
     const api = new MockApiClient();
-    const { user } = setup({ api, applicantId: "ap-10" });
+    const { user } = setup({ api, applicantId: "ap-08" });
     await ready();
-    const other = await api.getApplicant("ap-10");
-    await api.updateApplicant("ap-10", { ...other.details, address: "SOMEONE ELSE ROAD" }, other.version);
+    const other = await api.getApplicant("ap-08");
+    await api.updateApplicant("ap-08", { ...other.details, address: "SOMEONE ELSE ROAD" }, other.version);
     await user.type(field("Address"), " EAST");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Someone else changed this applicant while you were editing. Reload to see their changes, then make yours again.");
@@ -276,5 +276,29 @@ describe("cancel and failures", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Couldn't save. Check the connection and try again.")).toBeInTheDocument();
     expect(field("Old name: Name")).toHaveValue("ANITA");
+  });
+});
+
+// Spec 0009
+describe("once the portal has the application", () => {
+  it("shows the details read-only, saying why", async () => {
+    const { user, onCancel } = setup({ applicantId: "ap-10" });
+    expect(await screen.findByRole("heading", { name: "Applicant" })).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("Created on the portal as 26517 41652 23960 0444521. The app doesn't change details on the portal, so they're read-only here.");
+    expect(field("Old name: Surname")).toHaveValue("SHARMA");
+    expect(field("Old name: Surname")).toBeDisabled();
+    expect(field("Address")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /generate/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to dashboard" }));
+    expect(onCancel).toHaveBeenCalled();
+  });
+
+  it("a complete handwritten applicant in Preparing is editable", async () => {
+    const { user, onDone } = setup({ applicantId: "ap-06" });
+    expect(await screen.findByRole("heading", { name: "Edit applicant" })).toBeInTheDocument();
+    await user.type(field("Address"), " EAST");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 });

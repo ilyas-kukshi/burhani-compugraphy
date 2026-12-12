@@ -32,6 +32,24 @@ describe("applicant records", () => {
     expect(r.applicant).toMatchObject({ version: 2, createdBy: ilyas, updatedBy: huzaifa, updatedAt: "2026-12-11T11:00:00.000Z" });
   });
 
+  // Spec 0009
+  it("refuses an edit once the portal has the application", () => {
+    const onPortal: Applicant = {
+      ...created(),
+      stage: "submitted",
+      portal: { applicationId: "2651990042239600378808", districtId: "519", serviceId: "2239", createdAt: "2026-12-11T10:00:00.000Z", createdBy: ilyas },
+    };
+    const r = editedApplicantRecord(onPortal, makeDetails({ address: "NEW ADDRESS, THANE" }), ctx());
+    expect(r).toEqual({ ok: false, errors: {}, message: "This application is already on the portal (2651990042239600378808); its details can't be changed here." });
+  });
+
+  it("allows an edit in Ready to submit and Needs fix before the portal has it", () => {
+    for (const stage of ["ready_to_submit", "needs_fix"] as const) {
+      const r = editedApplicantRecord({ ...created(), stage }, makeDetails({ address: "NEW ADDRESS, THANE" }), ctx());
+      expect(r.ok, stage).toBe(true);
+    }
+  });
+
   it("marks the form generated and bumps the version", () => {
     const a = created();
     const g = formGeneratedRecord(a, formFingerprint(a.details), ctx(huzaifa));

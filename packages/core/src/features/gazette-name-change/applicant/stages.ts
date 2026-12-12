@@ -30,6 +30,22 @@ export function stageAfterEdit(applicant: Applicant, details: ApplicantDetails):
   return applicant.stage;
 }
 
+/**
+ * Spec 0009: details can be edited until the portal has created the application (no application ID).
+ * After that, Retry and Pay continue the saved application and never type the details again.
+ */
+export function detailsEditable(a: {
+  stage: Stage;
+  applicationId?: string | undefined;
+  portal?: { applicationId: string } | undefined;
+  needsFix?: { action: string } | undefined;
+}): boolean {
+  if (a.applicationId || a.portal?.applicationId) return false;
+  // "Check portal": it may have been created there, so no edits until that's settled.
+  if (a.needsFix?.action === "check_portal") return false;
+  return a.stage === "preparing" || a.stage === "ready_to_submit" || a.stage === "needs_fix";
+}
+
 /** Identifies what is printed on the form, to detect when a printed form no longer matches. */
 export function formFingerprint(details: ApplicantDetails): string {
   const d = normalizeDetails(details);

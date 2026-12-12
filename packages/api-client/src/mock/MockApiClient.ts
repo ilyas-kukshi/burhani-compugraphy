@@ -384,7 +384,7 @@ export class MockApiClient implements ApiClient {
   }
 
   private saved(result: RecordResult): Applicant {
-    if (!result.ok) throw new ApiValidationError(result.errors);
+    if (!result.ok) throw new ApiValidationError(result.errors, result.message);
     return result.applicant;
   }
 

@@ -51,6 +51,22 @@ export function submissionContract(name: string, makeWorld: MakeWorld) {
       expect(listed).not.toHaveProperty("portal");
     });
 
+    // Spec 0009
+    it("allows editing until the portal has the application, then refuses", async () => {
+      const { api, applicant } = await ready();
+      const edited = await api.updateApplicant(applicant.id, { ...applicant.details, address: "14 SHANTI NAGAR, THANE" }, applicant.version);
+      expect(edited.details.address).toBe("14 SHANTI NAGAR, THANE");
+      expect(edited.stage).toBe("preparing"); // the printed form no longer matches
+      expect((await api.markFormGenerated(applicant.id, formFingerprint(edited.details))).stage).toBe("ready_to_submit");
+      const batch = await api.createBatch([applicant.id]);
+      await api.reportSubmission(applicant.id, { type: "started", batchId: batch.id });
+      await api.reportSubmission(applicant.id, { type: "creating" });
+      const created = await api.reportSubmission(applicant.id, { type: "created", applicationId: "1234567", districtId: "517" });
+      const refused = await api.updateApplicant(applicant.id, { ...created.details, address: "16 SHANTI NAGAR, THANE" }, created.version).catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(ApiValidationError);
+      expect((refused as Error).message).toBe("This application is already on the portal (1234567); its details can't be changed here.");
+    });
+
     it("refuses a second, different application ID", async () => {
       const { api, applicant } = await ready();
       const batch = await api.createBatch([applicant.id]);
@@ -67,6 +83,8 @@ export function submissionContract(name: string, makeWorld: MakeWorld) {
       await api.reportSubmission(applicant.id, { type: "creating" });
       const unsure = await api.reportSubmission(applicant.id, { type: "failed", reason: "May have been created on the portal; check before retrying.", action: "check_portal" });
       expect(unsure).toMatchObject({ stage: "needs_fix", needsFix: { action: "check_portal" } });
+      // Spec 0009: it may be on the portal, so no edits until that's settled.
+      await expect(api.updateApplicant(applicant.id, { ...unsure.details, address: "16 SHANTI NAGAR, THANE" }, unsure.version)).rejects.toBeInstanceOf(ApiValidationError);
       await expect(api.reportSubmission(applicant.id, { type: "started", batchId: batch.id })).rejects.toBeInstanceOf(ApiValidationError);
       const cleared = await api.reportSubmission(applicant.id, { type: "not_created" });
       expect(cleared.stage).toBe("ready_to_submit");

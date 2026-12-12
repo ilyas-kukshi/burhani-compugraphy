@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
-import { formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
+import { detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { NamePair } from "./NamePair";
 import { PreparingChecklist } from "./PreparingChecklist";
@@ -132,7 +132,9 @@ export function ApplicantList(props: Props) {
                       </td>
                     )}
                     <td className={styles.nameCell}>
-                      <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
+                      <a className={styles.nameLink} href={`#/applicants/${encodeURIComponent(a.id)}`}>
+                        <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
+                      </a>
                       {a.needsFix && <p className={styles.reason}>{a.needsFix.reason}</p>}
                     </td>
                     <td data-label="Stage">
@@ -159,6 +161,15 @@ export function ApplicantList(props: Props) {
                       ) : (
                         <span className={styles.elsewhere}>In the desktop app</span>
                       )}
+                      {(a.stage === "ready_to_submit" || a.stage === "needs_fix") &&
+                        detailsEditable(a) &&
+                        action.kind !== "edit_details" &&
+                        action.kind !== "choose_village" &&
+                        can("applicants.edit", a) && (
+                          <Button variant="quiet" onClick={() => onAction("edit_details", a)}>
+                            Edit
+                          </Button>
+                        )}
                       {onDesktop && onSecondary && a.stage === "needs_fix" && a.batchId && (
                         <Button variant="quiet" onClick={() => onSecondary("what_happened", a)}>
                           What happened

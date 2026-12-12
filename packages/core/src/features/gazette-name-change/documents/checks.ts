@@ -38,6 +38,8 @@ export interface DocumentsInput {
   report: DocumentReport;
   confirmations: WarningConfirmation[];
   marks: SignatureMark[];
+  /** A change to send to the portal: its attached-documents page takes only JPG (spec 0010). */
+  updatingOnPortal?: boolean;
 }
 
 export interface DocumentsResult {
@@ -49,6 +51,13 @@ export interface DocumentsResult {
   complete: boolean;
 }
 
+/** "the affidavit", "the photo proof (Aadhaar)", "the application form". */
+const documentName = (slot: SlotId) => {
+  const [group, kind] = slot.split(":") as [SlotGroup, string | undefined];
+  if (group === "legal" && kind) return `the ${kind.replace(/-/g, " ")}`;
+  return `the ${group.replace(/_/g, " ")}${kind ? ` (${kind === "aadhaar" ? "Aadhaar" : kind.replace(/-/g, " ")})` : ""}`;
+};
+const listOf = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 const inGroup = (slots: SlotId[], group: SlotGroup) => slots.filter((s) => s === group || s.startsWith(`${group}:`));
 const kindOf = (slot: SlotId) => slot.split(":")[1]?.replace(/-/g, " ") ?? "";
 
@@ -79,7 +88,7 @@ const RULES: Record<WarningRule, (d: ApplicantDetails, slots: SlotId[]) => { mes
   },
 };
 
-export function evaluateDocuments({ details, report, confirmations, marks }: DocumentsInput): DocumentsResult {
+export function evaluateDocuments({ details, report, confirmations, marks, updatingOnPortal = false }: DocumentsInput): DocumentsResult {
   const checks: DocumentCheck[] = [];
   const slots = report.slots;
 
@@ -95,6 +104,17 @@ export function evaluateDocuments({ details, report, confirmations, marks }: Doc
       ? { id: "files", label: "Files", status: "ok" }
       : { id: "files", label: "Files", status: "problem", message: report.fileProblems === 1 ? "1 file needs fixing (listed below)." : `${report.fileProblems} files need fixing (listed below).` },
   );
+
+  const pdfs = (report.pdfSlots ?? []).filter((s) => slots.includes(s));
+  if (updatingOnPortal && pdfs.length) {
+    const names = pdfs.map(documentName);
+    checks.push({
+      id: "pdf_on_update",
+      label: "For the update",
+      status: "problem",
+      message: `${listOf(names).replace(/^./, (c) => c.toUpperCase())} ${names.length === 1 ? "is a PDF" : "are PDFs"}. When updating, the portal takes only JPG: scan ${names.length === 1 ? "it" : "each"} as one JPG page.`,
+    });
+  }
 
   if (inGroup(slots, "application_form").length === 1) {
     const boxes: SignatureBox[] = details.minor ? ["old_name", "new_name", "guardian"] : ["old_name", "new_name"];

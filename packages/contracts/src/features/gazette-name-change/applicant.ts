@@ -85,6 +85,8 @@ export interface ApplicantSummary {
   applicationId?: string;
   /** Set once the applicant has been submitted to the portal. */
   batchId?: string;
+  /** A change waits to be sent to the portal: the next Submit updates the same application (spec 0010). */
+  updateOnPortal?: true;
   /** ISO 8601 timestamp. */
   updatedAt: string;
   /** Who added it; decides "own" for roles scoped to their own applicants (spec 0003). */
@@ -131,6 +133,16 @@ export interface Applicant extends ApplicantSummary {
   submission?: SubmissionProgress;
   /** The payment, once the portal shows it (spec 0006). */
   payment?: PaymentRecord;
+  /** A submitted application being changed; Submit updates it on the portal (spec 0010). */
+  portalUpdate?: PortalUpdate;
+}
+
+export interface PortalUpdate {
+  /** ISO 8601. */
+  requestedAt: string;
+  requestedBy: PersonRef;
+  /** Details were edited since; Cancel change is no longer offered. */
+  edited: boolean;
 }
 
 /** A group of applicants submitted to the portal together. */

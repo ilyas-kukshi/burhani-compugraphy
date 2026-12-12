@@ -1,6 +1,6 @@
 # Spec 0010: Change a submitted application and update it on the portal
 
-Status: **draft, revised after the real-portal check** (2026-12-12)
+Status: **approved** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0009 (editing stops once the portal has the application), spec 0005 (submitting),
 spec 0006 (Pay).

@@ -28,6 +28,7 @@ export function reconcileStage(applicant: Applicant): Applicant {
     report,
     confirmations: applicant.documents?.confirmations ?? [],
     marks: applicant.documents?.signatureMarks ?? [],
+    updatingOnPortal: Boolean(applicant.portalUpdate),
   });
   const formGenerated = applicant.formFingerprint !== undefined && !formNoLongerMatches(applicant, applicant.details);
   const formOk = applicant.details.source !== "generated_form" || formGenerated;

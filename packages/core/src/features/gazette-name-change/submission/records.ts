@@ -62,7 +62,7 @@ export function applySubmissionEvent(current: Applicant, event: SubmissionEvent,
     }
     case "submitted": {
       if (!current.portal) return fail("No application ID is saved for this applicant.");
-      const { submission: _s, ...rest } = withoutFix(current);
+      const { submission: _s, portalUpdate: _u, checklist: _c, ...rest } = withoutFix(current);
       return touched({ ...rest, stage: "submitted", portal: { ...current.portal, submittedAt: now, submittedBy: by } });
     }
     case "failed": {

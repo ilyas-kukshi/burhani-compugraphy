@@ -158,6 +158,14 @@ export class HttpApiClient implements ApiClient {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/submission-events`, event);
   }
 
+  changeApplication(id: string) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/change`);
+  }
+
+  cancelChange(id: string) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/cancel-change`);
+  }
+
   recordPayment(id: string, payment: RecordPaymentRequest) {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/payment`, payment);
   }

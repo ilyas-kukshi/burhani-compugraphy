@@ -177,3 +177,62 @@ export function paymentContract(name: string, makeWorld: MakeWorld) {
     });
   });
 }
+
+// Spec 0010, for any backend.
+export function changeContract(name: string, makeWorld: MakeWorld) {
+  describe(`${name}: changing a submitted application`, () => {
+    async function submittedApplicant() {
+      const world = await makeWorld();
+      const api = await world.as(world.ownerEmail, "owner", "Ilyas");
+      const created = await api.createApplicant(details({ location }));
+      await api.markFormGenerated(created.id, formFingerprint(created.details));
+      const ready = await api.reportDocuments(created.id, complete);
+      const batch = await api.createBatch([ready.id]);
+      await api.reportSubmission(ready.id, { type: "started", batchId: batch.id });
+      await api.reportSubmission(ready.id, { type: "creating" });
+      await api.reportSubmission(ready.id, { type: "created", applicationId: "2651990042239600379016", districtId: "519" });
+      const submitted = await api.reportSubmission(ready.id, { type: "submitted" });
+      return { world, api, submitted, batchId: batch.id };
+    }
+
+    it("sends it back to Ready to submit marked for an update, editable, then Submitted again with the same ID", async () => {
+      const { api, submitted, batchId } = await submittedApplicant();
+      const changed = await api.changeApplication(submitted.id);
+      expect(changed).toMatchObject({ stage: "ready_to_submit", applicationId: "2651990042239600379016", batchId, portalUpdate: { edited: false, requestedBy: { name: "Ilyas" } } });
+      expect((await api.listApplicants()).find((a) => a.id === submitted.id)).toMatchObject({ stage: "ready_to_submit", updateOnPortal: true });
+      const edited = await api.updateApplicant(submitted.id, { ...changed.details, reason: "DUE TO MARRIAGE" }, changed.version);
+      expect(edited.portalUpdate?.edited).toBe(true);
+      const regenerated = await api.markFormGenerated(submitted.id, formFingerprint(edited.details));
+      expect(regenerated.stage).toBe("ready_to_submit");
+      await expect(api.cancelChange(submitted.id)).rejects.toBeInstanceOf(ApiValidationError);
+      await api.reportSubmission(submitted.id, { type: "started", batchId: (await api.createBatch([submitted.id])).id });
+      const done = await api.reportSubmission(submitted.id, { type: "submitted" });
+      expect(done).toMatchObject({ stage: "submitted", applicationId: "2651990042239600379016", batchId });
+      expect(done).not.toHaveProperty("portalUpdate");
+    });
+
+    it("can be cancelled while nothing was edited", async () => {
+      const { api, submitted } = await submittedApplicant();
+      await api.changeApplication(submitted.id);
+      expect(await api.cancelChange(submitted.id)).toMatchObject({ stage: "submitted" });
+      expect((await api.listApplicants()).find((a) => a.id === submitted.id)).not.toHaveProperty("updateOnPortal");
+    });
+
+    it("refuses paid and unsubmitted applications", async () => {
+      const { api, submitted } = await submittedApplicant();
+      await api.recordPayment(submitted.id, { paidOn: "12/12/2026" });
+      const refused = await api.changeApplication(submitted.id).catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(ApiValidationError);
+      expect((refused as Error).message).toBe("This application is paid; it can't be changed.");
+      const other = await api.createApplicant(details());
+      await expect(api.changeApplication(other.id)).rejects.toBeInstanceOf(ApiValidationError);
+    });
+
+    it("needs the submit permission", async () => {
+      const limited = await makeWorld({ roles: { owner: { label: "Owner", permissions: { "applicants.view": "all", "applicants.create": "all", "users.manage": "all", "settings.manage": "all" } }, staff: { label: "Viewer", permissions: { "applicants.view": "all" } } } });
+      const owner = await limited.as(limited.ownerEmail);
+      const created = await owner.createApplicant(details());
+      await expect(owner.changeApplication(created.id)).rejects.toBeInstanceOf(ApiForbiddenError);
+    });
+  });
+}

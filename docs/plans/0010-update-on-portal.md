@@ -1,6 +1,6 @@
 # Plan 0010: Change a submitted application and update it on the portal
 
-Implements [spec 0010](../specs/0010-update-on-portal.md). Status: **draft** (2026-12-12).
+Implements [spec 0010](../specs/0010-update-on-portal.md). Status: **approved** (2026-12-12).
 
 ## Approach in one paragraph
 

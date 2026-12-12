@@ -1,6 +1,6 @@
 import type { Applicant, Place, PortalAccountInput, SlotId } from "@bc/contracts";
 import { matchPlace, portalFieldValues, type LocationLevel } from "@bc/core";
-import { choose, exists, fill, optionsOf, pageText, tick, valueOf, waitFor, waitForOptions, type PortalPage } from "../../page.js";
+import { choose, exists, fill, optionsOf, pageText, tick, valueOf, waitFor, type PortalPage } from "../../page.js";
 import { PortalLoggedOut, SubmissionStopped } from "./errors.js";
 import { paths, sel, uploadSlot, type PortalUrls } from "./portal.js";
 import { openService } from "./session.js";
@@ -61,6 +61,33 @@ async function openForm(page: PortalPage, url: string, urls: PortalUrls): Promis
 /** What the gazette site says when its hand-off from Aaple Sarkar is missing or old. */
 const SESSION_ENDED = /session\s+(has\s+)?expired|login again/i;
 
+/**
+ * The portal's taluka and village lists, read the way its own page reads them (seen 12 Dec 2026). Not
+ * from the page's list boxes: those keep their old options until the answer arrives, and a new form
+ * opens with an unrelated village ("Kari") already in the village box.
+ */
+export const readPortalList = (page: PortalPage, parentId: string, key: "SubDistrict" | "Village") =>
+  page.evaluate<Place[]>(
+    `async ([id, key]) => {
+      const r = await fetch("/Religion/FillDropDownList?id=" + encodeURIComponent(id) + "&key=" + key, { credentials: "include" });
+      if (!r.ok) throw new Error("list " + key + " " + id + ": " + r.status);
+      return (await r.json())
+        .map((o) => ({ id: String(o.Value), name: String(o.Text).trim() }))
+        .filter((o) => o.id && o.id !== "0" && o.id !== "-1");
+    }`,
+    [parentId, key],
+  );
+
+/** Waits until the page's own list box has loaded the option (the portal fills it after a moment). */
+async function waitForOption(page: PortalPage, selector: string, value: string, timeoutMs = 30_000): Promise<boolean> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    if (await page.evaluate<boolean>("([s, v]) => [...(document.querySelector(s)?.options ?? [])].some((o) => o.value === v)", [selector, value])) return true;
+    if (Date.now() > until) return false;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}
+
 async function chooseLocation(page: PortalPage, input: SubmitInput, hooks: SubmitHooks): Promise<string> {
   const { district, taluka, village } = input.applicant.details.location;
   if (!district || !taluka || !village) throw new SubmissionStopped({ kind: "stopped_before_create", detail: "district, taluka and village aren't all chosen" });
@@ -72,11 +99,18 @@ async function chooseLocation(page: PortalPage, input: SubmitInput, hooks: Submi
   let districtId = "";
   let parentId: string | undefined;
   for (const [level, selector, saved, parent] of levels) {
-    const live = places(level === "district" ? await optionsOf(page, selector) : await waitForOptions(page, selector));
-    if (live.length === 0) throw new SubmissionStopped({ kind: "stopped_before_create", detail: `the ${level} list didn't load` });
+    let live: Place[];
+    try {
+      live = level === "district" ? places(await optionsOf(page, selector)) : await readPortalList(page, parentId!, level === "taluka" ? "SubDistrict" : "Village");
+    } catch {
+      throw new SubmissionStopped({ kind: "stopped_before_create", detail: `the ${level} list didn't load` });
+    }
+    if (live.length === 0) throw new SubmissionStopped({ kind: "stopped_before_create", detail: `the ${level} list came back empty` });
     hooks.liveList?.(level, parentId, live);
     const match = matchPlace(saved, live);
     if (match.kind === "missing") throw new SubmissionStopped({ kind: "location", level, saved, ...(parent ? { parent } : {}) });
+    // The page loads the same list into its own box after the parent was chosen; wait for it.
+    if (!(await waitForOption(page, selector, match.option.id))) throw new SubmissionStopped({ kind: "stopped_before_create", detail: `the ${level} list didn't load on the form` });
     await choose(page, selector, match.option.id);
     if (level === "district") districtId = match.option.id;
     parentId = match.option.id;

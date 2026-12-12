@@ -12,6 +12,7 @@ import { runBatch } from "../run.js";
 import { readPaymentList } from "./history.js";
 import { backOnPortal, openPaymentSummary, goToQr } from "./pay.js";
 import { downloadReceipt, ReceiptNotAvailable } from "./receipt.js";
+import { readPaySlip, savePaySlip } from "./payslip.js";
 
 /** Spec 0006 AC 3-5, 8 against the fake portal and its payment site, with real Chrome. */
 const ilyas = { id: "u1", name: "Ilyas" };
@@ -189,5 +190,20 @@ describe("paying (spec 0006)", () => {
     const other = await submitted();
     const saved = await submitted();
     expect(await openPaymentSummary(page, portal.urls, saved, { summaryUrl: `${portal.urls.gazette}/MakePayment/Summary?str=${other.applicationId}` })).toBe("form");
+  }, 120_000);
+
+  // Fix of 12 Dec 2026: Aaple Sarkar's list shows only the 5 newest; the pay slip answers for any one.
+  it("tells paid from unpaid by each application's pay slip, even when it's no longer on the list", async () => {
+    const saved = await submitted();
+    expect(await readPaySlip(page, portal.urls, saved)).toEqual({ applicationId: saved.applicationId });
+    portal.approvePayment(saved.applicationId, "11/12/2026");
+    for (let i = 0; i < 5; i++) portal.applications.set(`265199004223960037910${i}`, { id: `265199004223960037910${i}`, fields: { DistrictId: "517" }, files: {}, saves: 1 });
+    expect((await readPaymentList(page, portal.urls)).some((r) => r.applicationId === saved.applicationId)).toBe(false);
+    const slip = await readPaySlip(page, portal.urls, saved);
+    expect(slip).toMatchObject({ applicationId: saved.applicationId, paidOn: "11/12/2026" });
+    expect(slip.transactionNo).toMatch(/^\d+$/);
+    const receipt = await savePaySlip(page, portal.urls, saved);
+    expect(receipt.ext).toBe("pdf");
+    expect(Buffer.from(receipt.bytes).subarray(0, 5).toString()).toBe("%PDF-");
   }, 120_000);
 });

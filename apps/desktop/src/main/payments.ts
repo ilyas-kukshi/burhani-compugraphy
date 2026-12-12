@@ -3,14 +3,17 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { shell } from "electron";
 import type { ApiClient } from "@bc/api-client";
-import { backOnPortal, downloadReceipt, ReceiptNotAvailable, goToQr, PortalLoggedOut, readPaymentList, type SavedApplication } from "@bc/automation";
-import type { Applicant, PayView, PortalPaymentRow } from "@bc/contracts";
-import { paymentFor } from "@bc/core";
+import { backOnPortal, goToQr, PortalLoggedOut, readPaySlip, savePaySlip, type PaySlip, type SavedApplication } from "@bc/automation";
+import type { Applicant, PayView } from "@bc/contracts";
 import type { FolderKeeper } from "./documents.js";
 import type { PortalWindow } from "./portalWindow.js";
 import type { SummaryLinks } from "./summaryLinks.js";
 
 const QR_MINUTES = 5;
+
+type Paid = { paidOn: string; transactionNo?: string };
+const paidFrom = (slip: PaySlip): Paid | undefined =>
+  slip.transactionNo && slip.paidOn ? { paidOn: slip.paidOn, transactionNo: slip.transactionNo } : undefined;
 const WATCH_MS = 3000;
 const LIST_EVERY_MS = 20_000;
 
@@ -200,18 +203,21 @@ export class Payments {
     }
   }
 
-  private async findPaid(): Promise<PortalPaymentRow | undefined> {
-    const rows = await readPaymentList(this.deps.portal.readerPage(), this.deps.portal.urls);
-    return paymentFor(rows, this.saved!.applicationId);
+  /**
+   * Paid or not, from the application's own pay slip on the gazette site (fix of 12 Dec 2026): Aaple
+   * Sarkar's list shows only the 5 newest applications, so it can't tell about older ones.
+   */
+  private async findPaid(saved: SavedApplication = this.saved!): Promise<Paid | undefined> {
+    return paidFrom(await readPaySlip(this.deps.portal.readerPage(), this.deps.portal.urls, saved));
   }
 
-  private async finish(row: PortalPaymentRow) {
+  private async finish(row: Paid) {
     this.stopWatching();
     const applicant = this.applicant!;
-    await this.api().recordPayment(applicant.id, { paidOn: row.paidOn! });
+    await this.api().recordPayment(applicant.id, { paidOn: row.paidOn, ...(row.transactionNo ? { reference: row.transactionNo } : {}) });
     this.deps.changed(applicant.id);
-    const saved = await this.saveReceipt(applicant, row).catch(() => undefined);
-    this.update({ step: "paid", message: saved ? `Paid on ${row.paidOn}. Receipt saved.` : `Paid on ${row.paidOn}. Aaple Sarkar's receipt page doesn't show this payment, so no receipt was saved.`, qrExpiresAt: undefined });
+    const saved = await this.saveReceipt(applicant).catch(() => undefined);
+    this.update({ step: "paid", message: saved ? `Paid on ${row.paidOn}. Receipt saved.` : `Paid on ${row.paidOn}. The receipt couldn't be saved yet: use Receipt on the row.`, qrExpiresAt: undefined });
     this.deps.portal.busy = false;
     this.deps.portal.hide();
   }
@@ -231,21 +237,29 @@ export class Payments {
   async checkAll(): Promise<{ paid: number; receiptsMissing: number }> {
     if (this.deps.submissionRunning()) throw new Error("Wait for the submission to finish.");
     const api = this.api();
-    const rows = await readPaymentList(this.deps.portal.readerPage(), this.deps.portal.urls);
     let paid = 0;
     let receiptsMissing = 0;
     for (const summary of (await api.listApplicants()).filter((a) => a.stage === "submitted" && a.applicationId)) {
-      const row = paymentFor(rows, summary.applicationId!);
+      const applicant = await api.getApplicant(summary.id);
+      if (!applicant.portal) continue;
+      let row: Paid | undefined;
+      try {
+        row = await this.findPaid({ username: "", applicationId: applicant.portal.applicationId, districtId: applicant.portal.districtId });
+      } catch (e) {
+        if (e instanceof PortalLoggedOut) throw e;
+        console.error(`Pay slip for ${applicant.portal.applicationId}:`, e);
+        continue;
+      }
       if (!row) continue;
-      const applicant = await api.recordPayment(summary.id, { paidOn: row.paidOn! });
+      const recorded = await api.recordPayment(summary.id, { paidOn: row.paidOn, ...(row.transactionNo ? { reference: row.transactionNo } : {}) });
       paid++;
       this.deps.changed(summary.id);
-      if (!(await this.saveReceipt(applicant, row).catch(() => undefined))) receiptsMissing++;
+      if (!(await this.saveReceipt(recorded).catch(() => undefined))) receiptsMissing++;
     }
     return { paid, receiptsMissing };
   }
 
-  /** Receipt on a Paid row: opens the saved one, or gets it from the portal again. Returns a problem, if any. */
+  /** Receipt on a Paid row: opens the saved one, or gets the pay slip again. Returns a problem, if any. */
   async openReceipt(applicantId: string): Promise<string | undefined> {
     const index = await this.index();
     const known = index[applicantId];
@@ -256,25 +270,22 @@ export class Payments {
     try {
       const applicant = await this.api().getApplicant(applicantId);
       if (!applicant.portal) return "This application has no ID on the portal.";
-      const row = paymentFor(await readPaymentList(this.deps.portal.readerPage(), this.deps.portal.urls), applicant.portal.applicationId);
-      if (!row) return "The portal doesn't show this payment.";
-      const path = await this.saveReceipt(applicant, row);
-      if (!path) return "The portal has no receipt for this payment yet.";
+      const path = await this.saveReceipt(applicant);
+      if (!path) return "The portal shows no payment for this application yet.";
       return (await shell.openPath(path)) || undefined;
     } catch (e) {
       if (e instanceof PortalLoggedOut) {
         void this.deps.portal.login();
         return "Log in to Aaple Sarkar, then open the receipt again.";
       }
-      if (e instanceof ReceiptNotAvailable) return "Aaple Sarkar's receipt page doesn't show this payment, so there's no receipt to open. The portal's list shows it paid.";
       return e instanceof Error ? e.message : "Couldn't get the receipt.";
     }
   }
 
   /** Saves receipt-<application ID>.pdf into the applicant's linked folder, or the app's Receipts folder. */
-  private async saveReceipt(applicant: Applicant, row: PortalPaymentRow): Promise<string | undefined> {
-    if (!row.receiptUrl || !applicant.portal) return undefined;
-    const receipt = await downloadReceipt(this.deps.portal.readerPage(), this.deps.portal.urls, row.receiptUrl, applicant.portal.applicationId);
+  private async saveReceipt(applicant: Applicant): Promise<string | undefined> {
+    if (!applicant.portal) return undefined;
+    const receipt = await savePaySlip(this.deps.portal.readerPage(), this.deps.portal.urls, { applicationId: applicant.portal.applicationId, districtId: applicant.portal.districtId });
     const linked = await this.deps.keeper.folderOf(applicant.id);
     const folder = linked && existsSync(linked) ? linked : this.deps.receiptsDir;
     await mkdir(folder, { recursive: true });

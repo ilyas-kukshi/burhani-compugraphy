@@ -21,3 +21,4 @@ export * from "./features/gazette-name-change/payments/text.js";
 export * from "./features/gazette-name-change/payments/history.js";
 export * from "./features/gazette-name-change/payments/pay.js";
 export * from "./features/gazette-name-change/payments/receipt.js";
+export * from "./features/gazette-name-change/payments/payslip.js";

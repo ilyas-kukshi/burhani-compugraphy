@@ -25,8 +25,10 @@ async function main() {
   // A local "latest release": the zips and latest-mac.json from this build.
   const server = createServer((req, res) => {
     const file = join(releaseDir, decodeURIComponent((req.url ?? "/").split("/").pop() ?? ""));
-    if (!existsSync(file)) return void res.writeHead(404).end();
-    res.writeHead(200).end(readFileSync(file));
+    // One connection per request: a kept-alive socket left idle during the slow steps (the smoke test)
+    // is closed by the server and the next fetch fails on it ("fetch failed", seen in CI 12 Dec).
+    if (!existsSync(file)) return void res.writeHead(404, { Connection: "close" }).end();
+    res.writeHead(200, { Connection: "close" }).end(readFileSync(file));
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const feedUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/latest`;

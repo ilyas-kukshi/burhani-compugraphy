@@ -1,6 +1,6 @@
 # Spec 0007: Desktop app updates itself
 
-Status: **draft** (2026-12-12)
+Status: **draft, questions answered** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Depends on: spec 0004 (desktop app, installers built by the desktop workflow).
 (Spec 0006 stays payment and receipts.)
@@ -16,12 +16,34 @@ again.
 
 - **Mac: the app updates itself without an Apple Developer account.** Apple's own update mechanism only
   works for apps signed with a paid Apple account, so the app does it itself: it downloads the new
-  version, checks it, and swaps itself in when it restarts.
+  version, checks its checksum, and swaps itself in when it restarts.
 - **Where updates come from: a separate public GitHub repository** holding only the installers and
   update files (`burhani-compugraphy-releases`). The code repo stays private. The installers contain no
   data or secrets; nothing works without signing in.
 - **When an update goes out: every merge to main for now (proof of concept).** Later (v1), only when you
   say a version is ready. Both are built now; switching is one setting, no code change.
+- **I create the releases repo** (your go-ahead, 12 Dec).
+- **Updates apply only when you click Restart to update** (or the next time you close and open the app);
+  the app never restarts by itself.
+- **Merged together with PR #6** (the Aaple Sarkar login fix), so there is one last install by hand.
+
+## "Damaged" on Mac, and why updates aren't affected
+
+The "is damaged and can't be opened" message isn't real damage. macOS marks every file downloaded through
+a browser as "from the internet" and then checks its signature; our app isn't signed by an Apple account,
+and its signature is incomplete, so macOS calls it damaged. Two changes:
+
+- **Updates never get that mark.** The app downloads updates itself (not through a browser), so they
+  aren't marked "from the internet", and it removes the mark anyway before swapping itself in. Updates
+  open without the warning.
+- **The first install should stop saying "damaged".** The app will be signed "ad hoc" (a free signature
+  that makes the app consistent, without an Apple account). macOS then shows the usual "can't verify the
+  developer" message, which System Settings → Privacy & Security → **Open Anyway** gets past, with no
+  Terminal command. Confirmed on your Mac during the hands-on step.
+
+Separately, every update is checked against a **checksum** published with it, so a download that
+arrived incomplete or altered is thrown away and fetched again later. (That's what "checks it" means
+below; it has nothing to do with the "damaged" message.)
 
 ## What the operator sees
 
@@ -70,7 +92,7 @@ restart. The "Windows protected your PC" warning is only for the first install b
 
 ## What I need from you (once, during the build)
 
-1. **Create the public repo** `burhani-compugraphy-releases` on GitHub (empty), or let me create it.
+1. ~~Create the public repo~~: I create `burhani-compugraphy-releases`.
 2. **A token for publishing**: a fine-grained GitHub token that can only write to that one repo, added as
    a secret named `RELEASES_TOKEN` in the code repo's settings. You paste it into GitHub yourself; it never
    goes through chat. I'll give click-by-click steps.
@@ -97,9 +119,9 @@ Releases (CI):
 9. Release mode: merges don't publish; running "Release" does.
 
 With you:
-10. Install the first self-updating version by hand on your Mac and on Windows; merge any small change;
-    within 2 hours (or Settings → Check for updates) both show "Update ready", restart, and show the new
-    version.
+10. Install the first self-updating version by hand on your Mac (expect "Open Anyway", not "damaged")
+    and on Windows; merge any small change; within 2 hours (or Settings → Check for updates) both show
+    "Update ready", restart, and show the new version.
 
 ## Out of scope
 
@@ -107,9 +129,3 @@ With you:
   would then switch to Apple's own mechanism).
 - Forcing an update, or blocking old versions from talking to the server.
 - Rolling back to an older version from inside the app (install an older one by hand from the releases page).
-
-## Questions
-
-1. Create the public repo yourself, or should I (I'd need your go-ahead to create it)?
-2. "Restart to update" only (you choose when), as above: OK? Or should the app also restart by itself
-   when it's idle, e.g. overnight?

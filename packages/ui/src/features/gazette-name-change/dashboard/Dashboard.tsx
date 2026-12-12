@@ -107,6 +107,11 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   useEffect(() => {
     if (runKey) void reloadQuietly();
   }, [runKey, reloadQuietly]);
+  // A payment reaching Paid moves its row to the Paid tab (spec 0006).
+  const paidKey = view?.payment?.step === "paid" ? view.payment.applicantId : "";
+  useEffect(() => {
+    if (paidKey) void reloadQuietly();
+  }, [paidKey, reloadQuietly]);
 
   const all = load.status === "ready" ? load.applicants : [];
   const scoped = useMemo(() => inBatch(all, scope), [all, scope]);

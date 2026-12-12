@@ -52,30 +52,14 @@ export function PortalStrip({ portal, view }: Props) {
     );
   }
 
-  if (run?.result) {
-    const { submitted, failed, skipped, notStarted } = run.result;
-    const parts = [
-      `Submitted ${submitted.length} of ${run.total}`,
-      failed.length ? `${failed.length} ${failed.length === 1 ? "needs" : "need"} fixing` : "",
-      skipped.length ? `${skipped.length} skipped` : "",
-      notStarted.length ? `${notStarted.length} not started` : "",
-    ].filter(Boolean);
-    return (
-      <Strip tone={failed.length || skipped.length ? "warn" : "ok"} label={parts.join(" · ")}>
-        <Button variant="quiet" onClick={view.dismissRun}>
-          Dismiss
-        </Button>
-      </Strip>
-    );
-  }
-
+  // A payment started after a batch finished comes before that batch's result.
   const payment = view.payment;
   if (payment) {
-    const who = `${payment.name} (application ${payment.applicationId})`;
+    const who = payment.name;
     const until = payment.qrExpiresAt ? new Date(payment.qrExpiresAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
     const label =
       payment.step === "qr"
-        ? `Scan the QR in the portal window to pay ₹500 for ${who}. It expires at ${until}.`
+        ? `Scan the QR in the portal window to pay ₹500 for ${who}. Expires at ${until}.`
         : payment.step === "opening" || payment.step === "checking"
           ? `Paying ${who}: ${payment.message ?? "one moment…"}`
           : `${payment.name}: ${payment.message ?? ""}`;
@@ -103,6 +87,23 @@ export function PortalStrip({ portal, view }: Props) {
             Dismiss
           </Button>
         )}
+      </Strip>
+    );
+  }
+
+  if (run?.result) {
+    const { submitted, failed, skipped, notStarted } = run.result;
+    const parts = [
+      `Submitted ${submitted.length} of ${run.total}`,
+      failed.length ? `${failed.length} ${failed.length === 1 ? "needs" : "need"} fixing` : "",
+      skipped.length ? `${skipped.length} skipped` : "",
+      notStarted.length ? `${notStarted.length} not started` : "",
+    ].filter(Boolean);
+    return (
+      <Strip tone={failed.length || skipped.length ? "warn" : "ok"} label={parts.join(" · ")}>
+        <Button variant="quiet" onClick={view.dismissRun}>
+          Dismiss
+        </Button>
       </Strip>
     );
   }

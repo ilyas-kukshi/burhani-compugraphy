@@ -9,6 +9,16 @@ import { paths, sel, type PortalUrls } from "../portal.js";
  * application ID (spec 0006). The only source for "paid".
  */
 export async function readPaymentList(page: PortalPage, urls: PortalUrls): Promise<PortalPaymentRow[]> {
+  // The page can move under us (the payment site sending the window home once paid): read again once.
+  try {
+    return await readOnce(page, urls);
+  } catch (e) {
+    if (e instanceof PortalLoggedOut) throw e;
+    return readOnce(page, urls);
+  }
+}
+
+async function readOnce(page: PortalPage, urls: PortalUrls): Promise<PortalPaymentRow[]> {
   await page.goto(urls.aapleSarkar + paths.aapleHome, 60_000);
   if (!(await exists(page, sel.aapleLoggedIn))) throw new PortalLoggedOut();
   const table = await page.evaluate<PortalTable | null>(

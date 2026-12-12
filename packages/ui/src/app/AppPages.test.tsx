@@ -85,6 +85,16 @@ describe("paying from the dashboard (desktop)", () => {
     expect(portal.calls).toContainEqual(["pay", "ap-10"]);
   });
 
+  it("a payment reaching Paid reloads the list, so the row moves to the Paid tab", async () => {
+    const { user, api, portal } = setup();
+    await openTab(user, /^Submitted/);
+    await screen.findByRole("row", { name: /RAVI KUMAR SHARMA/ });
+    const list = vi.spyOn(api, "listApplicants");
+    portal.setPayment({ applicantId: "ap-10", name: "RAVI KUMAR SHARMA", applicationId: "x", step: "qr" });
+    portal.setPayment({ applicantId: "ap-10", name: "RAVI KUMAR SHARMA", applicationId: "x", step: "paid", message: "Paid on 12/12/2026." });
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+  });
+
   it("Receipt opens the saved receipt", async () => {
     const { user, portal } = setup();
     await openTab(user, /^Paid/);

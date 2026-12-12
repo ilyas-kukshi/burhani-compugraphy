@@ -107,7 +107,20 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
 - **Salutations** (`#ddSalutation`, values are ids): Shrimati, Kumar, Mr., Shri, Kumari, Ms, Mrs.
   Gender: M, F, T. District list starts with "Select One".
 
+## Paying (spec 0006)
+
+- **The list on the logged-in home** (`/en/Forms/Home`) is the only source for "paid". Columns, read by
+  header name: Sr.No, Application ID, Service Name, Payment Date, Current Status, Pending User Action,
+  Payment Receipt (a "Download" link once paid), Department Dashboard.
+- **Getting to the QR**: reopen the saved application → Proceed To Payment → molpg `PaymentMode.aspx` →
+  Net Banking → "Pay Gov India (All banks)" → `Request.aspx` (`#CPH_btnSubmit`) → BillDesk → UPI →
+  "Show QR". The QR expires in 5 minutes. The layout changes between visits, so the app finds each
+  button by its words; where a step's words aren't found it stops and leaves the window to the operator.
+- The app never approves or completes a payment: the operator scans with their phone.
+- The receipt link is fetched in the logged-in window: a PDF is saved as-is, a page is printed to PDF.
+  Saved as `receipt-<application ID>.pdf` in the applicant's folder.
+
 ## Still to confirm
 
-On the first real submission: the upload page and PressAttach (the slot ids above, and "View" links
-counting uploaded documents), and the payment summary.
+On the first real payment: the receipt link's address and what it returns (PDF or page), the words on
+each payment-site step, and how soon the list shows the payment date.

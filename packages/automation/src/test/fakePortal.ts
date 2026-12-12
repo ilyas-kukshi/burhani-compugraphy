@@ -146,7 +146,20 @@ export class FakePortal {
       if (loggedIn) {
         return this.html(
           res,
-          page("Aaple Sarkar", `<header>Welcome, BURHANI COMPUGRAPHY <a href="/en/Logout">Logout</a></header><main><h1>Dashboard</h1><p>Industries, Energy and Labour Department → DGPS → Gazzette Part 2 for Change in Name</p></main>`),
+          page(
+            "Aaple Sarkar",
+            `<header>Welcome, BURHANI COMPUGRAPHY <a href="/en/Logout">Logout</a></header><main><h1>Dashboard</h1><p>Industries, Energy and Labour Department → DGPS → Gazzette Part 2 for Change in Name</p>
+            <button id="btnServiceProceed" onclick="proceed()">Proceed</button></main>
+            <script>
+              // As on the real portal: a blank tab first, pointed at the gazette address once CallService answers.
+              function proceed() {
+                var tab = window.open("", "_blank");
+                fetch("/en/Department/CallService", { method: "POST", headers: { "X-From-Page": "1" }, body: "SID=2239&DeptId=34" })
+                  .then(function (r) { return r.json(); })
+                  .then(function (url) { tab.location.href = url; });
+              }
+            </script>`,
+          ),
         );
       }
       return this.html(res, page("Aaple Sarkar: Login", this.loginForm()));
@@ -166,7 +179,8 @@ export class FakePortal {
     if (req.method === "POST" && url.pathname === "/en/Department/CallService") {
       await new Response(Readable.toWeb(req) as ReadableStream).text();
       if (!loggedIn) return this.html(res, page("Login", this.loginForm()), 401);
-      if (this.failures.has("call_service")) return this.html(res, JSON.stringify("Error"), 200, { "Content-Type": "application/json" });
+      // "call_service": only the portal's own button gets an answer (the app's guess of the request is wrong).
+      if (this.failures.has("call_service") && req.headers["x-from-page"] !== "1") return this.html(res, JSON.stringify("Error"), 200, { "Content-Type": "application/json" });
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify(`${this.urls.gazette.replace("http://", "http://")}/Home/DHome?str=${this.loginToken}&ns=2239&lang=en`));
     }

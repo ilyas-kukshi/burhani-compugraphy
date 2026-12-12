@@ -59,11 +59,17 @@ export class PortalWindow {
       title: "Aaple Sarkar",
       webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
     });
-    // The portal opens the gazette site in a new tab; keep everything in this one window.
-    win.webContents.setWindowOpenHandler(({ url }) => {
-      void win.loadURL(url);
-      return { action: "deny" };
-    });
+    // The portal opens the gazette site in a new tab, often as a blank tab first that it points at the
+    // gazette address once its request returns (or a form posted into it). Let that tab open, hidden,
+    // in the same login, and bring the gazette page back into this window as soon as it arrives.
+    win.webContents.setWindowOpenHandler(() => ({
+      action: "allow",
+      overrideBrowserWindowOptions: {
+        show: false,
+        webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+      },
+    }));
+    win.webContents.on("did-create-window", (child) => this.adoptTab(child));
     win.on("close", (e) => {
       if (this.quitting) return;
       e.preventDefault();
@@ -74,6 +80,21 @@ export class PortalWindow {
     this.win = win;
     this.pageCache = electronPage(win.webContents);
     return win;
+  }
+
+  /** A tab the portal opened: once it reaches the gazette site, its page moves into the portal window. */
+  private adoptTab(child: BrowserWindow) {
+    const giveUp = setTimeout(() => !child.isDestroyed() && child.destroy(), 120_000);
+    const arrived = (_e: unknown, url: string) => {
+      if (!url.startsWith(this.urls.gazette)) return;
+      clearTimeout(giveUp);
+      // The gazette site set its login cookie while this tab loaded; the same address works in the portal window.
+      void this.win?.loadURL(url).catch(() => undefined);
+      if (!child.isDestroyed()) child.destroy();
+    };
+    child.webContents.on("did-navigate", arrived);
+    child.webContents.on("did-redirect-navigation", arrived);
+    child.on("closed", () => clearTimeout(giveUp));
   }
 
   page(): PortalPage {
@@ -118,8 +139,14 @@ export class PortalWindow {
     try {
       const page = this.page();
       const url = await page.url();
-      // The operator opened the service themselves: the gazette form is ready.
-      if (url.startsWith(this.urls.gazette) && (await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.form).catch(() => false))) return this.loggedIn();
+      // The operator opened the service themselves: any gazette page means the hand-off happened.
+      if (url.startsWith(this.urls.gazette)) {
+        const onForm = await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.form).catch(() => false);
+        if (onForm) return this.loggedIn();
+        await page.goto(this.urls.gazette + paths.form, 60_000).catch(() => undefined);
+        if (await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.form).catch(() => false)) return this.loggedIn();
+        return;
+      }
       if (!url.startsWith(this.urls.aapleSarkar)) return;
       const inside = await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.aapleLoggedIn).catch(() => false);
       if (!inside) return;

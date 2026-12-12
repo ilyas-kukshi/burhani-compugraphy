@@ -47,28 +47,43 @@ For each selected applicant marked "Update on portal", in the batch's order:
 
 1. **Paid first?** The app reads the portal's list. If the portal shows it paid, it's recorded as Paid
    and nothing is changed ("Already paid on the portal; can't be changed.").
-2. **Reopen** the application by its ID (`/Name/ChangeInName?…&Appid=…&Dist=<district it was made
-   under>…`), and fill **every field** again from the app's details, the same way as a new application
-   (names, salutation, reason, address, pincode, district/taluka/village, minor, account details).
-3. **Preview, then Proceed**: the portal saves the same application (the app checks the ID it shows
-   is unchanged; a different ID stops the run: Needs fix, "check portal").
-4. **Attached documents** (`PressAttach`): delete every document listed, then add the current files slot
-   by slot, then check the list shows exactly the expected documents. Continue → payment summary.
+2. **Reopen** the application by its ID (`/Name/ChangeInName?LoginName=…&Appid=…&Dist=<district it was
+   made under>&Isold=False`, after the gazette site's `/Name?str=…` page, as Open on portal does) and fill
+   **every field** again from the app's details, the same way as a new application.
+3. **Preview, then Proceed**: the form is in update mode (`IsUpdate=True`, same `ApplicationId`), so the
+   portal saves the same application. The next page must be the attached-documents page for the same ID
+   (it shows "Your Application Id : …"); anything else stops: Needs fix, "check portal".
+4. **Attached documents** (`/Aspx/PressAttach.aspx`, seen 12 Dec 2026):
+   - **Delete** every listed document (each row's Delete link; no confirmation; the page reloads).
+   - **Add** each of the app's documents, one at a time: Document Type (Photo Proof 1, Address Proof 2,
+     Age Proof 4, Legal Document 9, Application Form 10, Photo 11) → Related Document **by its name**
+     (e.g. "Adhar Card", "Affidavit", "Downloaded Application Form", "Photo"; the portal tells them apart
+     by name, not value) → the file → Document Information (as the first upload fills it:
+     "PhotoProof", "AddressProof", "LegalDocument", "ApplicationForm", "Photo") → **Add**.
+   - This page takes **only .jpg/.jpeg up to 1 MB per file**. See "PDF documents" below.
+   - Check the list shows exactly the expected documents (type and related document), then **Continue**.
 5. The payment summary must show the same ID and ₹500 → **Submitted** again, "Update on portal"
    cleared, the new payment-summary link saved (spec 0006).
 
-Anything that fails after step 2 → Needs fix "Retry" (the application still exists; Retry runs the
-update again). A portal refusal of a field (for example the location) → Needs fix with its message,
-fixable by Edit.
+Anything that fails after step 3 → Needs fix "Retry" (the application still exists; Retry runs the
+update again from step 2). A portal refusal of a field (for example the location) → Needs fix with its
+message, fixable by Edit.
 
 The journal (What happened) records "Updated on portal" with the steps, as for new submissions.
 
-## Before building: what to see on the real portal
+### PDF documents
 
-The attached-documents page's Delete and Add haven't been used yet. Before building step 4, with the
-owner's go-ahead and on an unpaid application of the owner's choosing, the app's builder looks at that
-page in the logged-in browser (Delete and Add on one document, put back as it was) to learn how they
-work. Steps 2–3 are already known (Open on portal uses them).
+The first upload page takes PDF; the attached-documents page takes only JPG. Documents the app prepares
+as PDF (several numbered pages, or a PDF scan) can't be uploaded there as they are. **To decide:** join
+the pages into one tall JPG under 1 MB, or treat them as Needs fix ("scan it as one JPG").
+
+## Seen on the real portal, 12 Dec 2026 (MUMTAZ ANSARI, 2651990042239600379016, with the owner's go-ahead)
+
+- Reopened by ID, Proceed twice with nothing changed → attached-documents page, same ID, 5 documents.
+- The affidavit was viewed (the View link returns the file itself), deleted, and added back from that
+  copy: the portal stored the same file (checked byte for byte), filed as Legal Document → Affidavit.
+  Done twice, the second time with Document Information "LegalDocument" so the row matches the
+  original exactly. Continue → payment summary, same ID, ₹500. Nothing paid; the application is as it was.
 
 ## Acceptance
 
@@ -81,5 +96,6 @@ work. Steps 2–3 are already known (Open on portal uses them).
 5. Paid on the portal before the update runs → Paid, nothing changed on the portal.
 6. A field the portal refuses → Needs fix with the message; Edit, then Submit again works.
 7. Failure mid-update → Needs fix "Retry"; Retry finishes the update on the same ID.
-8. Fake portal (tests): reopen with changed fields saves them; PressAttach Delete/Add works like the
-   real one (as seen before building step 4).
+8. Fake portal (tests): reopen with changed fields saves them; the attached-documents page works like
+   the real one (category → related document by name → JPG only ≤ 1 MB → Add; Delete per row; View
+   returns the file).

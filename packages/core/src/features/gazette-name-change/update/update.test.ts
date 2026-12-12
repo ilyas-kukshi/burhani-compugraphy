@@ -41,7 +41,7 @@ describe("Change on a submitted application", () => {
     if (!r.ok) throw new Error(r.message);
     expect(r.applicant).toMatchObject({ stage: "ready_to_submit", batchId: "b1", applicationId: "2651990042239600379016", portalUpdate: { requestedAt: ctx.now, requestedBy: ilyas, edited: false } });
     expect(r.applicant.version).toBe(2);
-    expect(summaryOf(r.applicant)).toMatchObject({ updateOnPortal: true });
+    expect(summaryOf(r.applicant)).toMatchObject({ updateOnPortal: { edited: false } });
     expect(summaryOf(r.applicant)).not.toHaveProperty("portalUpdate");
   });
 

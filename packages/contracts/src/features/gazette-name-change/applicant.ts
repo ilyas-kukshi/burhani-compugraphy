@@ -86,7 +86,7 @@ export interface ApplicantSummary {
   /** Set once the applicant has been submitted to the portal. */
   batchId?: string;
   /** A change waits to be sent to the portal: the next Submit updates the same application (spec 0010). */
-  updateOnPortal?: true;
+  updateOnPortal?: { edited: boolean };
   /** ISO 8601 timestamp. */
   updatedAt: string;
   /** Who added it; decides "own" for roles scoped to their own applicants (spec 0003). */

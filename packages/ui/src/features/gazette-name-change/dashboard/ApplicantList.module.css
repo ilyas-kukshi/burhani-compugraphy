@@ -310,3 +310,11 @@
     width: 100%;
   }
 }
+
+/* Spec 0010: a change waiting to be sent to the portal. */
+.update {
+  display: block;
+  margin-top: var(--s1);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}

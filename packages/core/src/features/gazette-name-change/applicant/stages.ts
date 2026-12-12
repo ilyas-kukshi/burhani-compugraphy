@@ -40,7 +40,7 @@ export function detailsEditable(a: {
   portal?: { applicationId: string } | undefined;
   needsFix?: { action: string } | undefined;
   portalUpdate?: unknown;
-  updateOnPortal?: true | undefined;
+  updateOnPortal?: { edited: boolean } | undefined;
 }): boolean {
   // Spec 0010: a change waiting to be sent to the portal is edited like an unsubmitted applicant.
   const updating = Boolean(a.portalUpdate || a.updateOnPortal);

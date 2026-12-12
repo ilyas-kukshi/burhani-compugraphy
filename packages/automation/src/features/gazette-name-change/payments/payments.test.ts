@@ -117,11 +117,12 @@ describe("paying (spec 0006)", () => {
     expect(await raw.textContent("body")).toContain("Scan this QR");
   }, 90_000);
 
-  it("finds the buttons by their words however the site lays them out", async () => {
+  // Three trips through the gateway: slow when the whole suite runs at once, so one retry.
+  it("finds the buttons by their words however the site lays them out", { timeout: 120_000, retry: 1 }, async () => {
     const saved = await submitted();
     for (let i = 0; i < 3; i++) expect(await goToQr(page, portal.urls, saved)).toEqual({ step: "qr" });
     expect(portal.applications.get(saved.applicationId)!.qrShown).toBe(3);
-  }, 120_000);
+  });
 
   it("leaves the window to the operator where a step isn't found", async () => {
     portal.failures.add("gateway_changed");

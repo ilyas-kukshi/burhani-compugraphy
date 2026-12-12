@@ -59,3 +59,10 @@
   justify-content: flex-end;
   gap: var(--s2);
 }
+
+/* Spec 0010: updates an existing application (information, not a problem). */
+.update {
+  margin: var(--s1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}

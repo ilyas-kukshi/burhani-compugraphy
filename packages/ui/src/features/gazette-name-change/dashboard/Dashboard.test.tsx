@@ -127,6 +127,48 @@ describe("editing from the dashboard", () => {
   });
 });
 
+// Spec 0010: changing a submitted application.
+describe("changing a submitted application", () => {
+  it("Change asks first, then moves it to Ready to submit marked Update on portal", async () => {
+    const api = new MockApiClient();
+    const { user } = setup({ ...desktop(), api });
+    await loaded();
+    await openTab(user, "Submitted (6)");
+    const row = screen.getByRole("row", { name: /RAVI KUMAR SHARMA/ });
+    await user.click(within(row).getByRole("button", { name: "Change" }));
+    const dialog = screen.getByRole("dialog", { name: "Change RAVI KUMAR VERMA's application?" });
+    expect(dialog).toHaveTextContent("The next Submit updates application 26517 41652 23960 0444521 on the portal (same ID, all documents uploaded again). Pay isn't available until then.");
+    await user.click(within(dialog).getByRole("button", { name: "Change" }));
+    expect(await screen.findByText(/RAVI KUMAR VERMA is in (Ready to submit|Preparing), marked Update on portal/)).toBeInTheDocument();
+    expect((await api.getApplicant("ap-10")).portalUpdate).toMatchObject({ edited: false });
+    expect(tabs().getByRole("tab", { name: /^Submitted \(5\)/ })).toBeInTheDocument();
+  });
+
+  it("Keep it as submitted changes nothing", async () => {
+    const api = new MockApiClient();
+    const { user } = setup({ ...desktop(), api });
+    await loaded();
+    await openTab(user, "Submitted (6)");
+    await user.click(within(screen.getByRole("row", { name: /RAVI KUMAR SHARMA/ })).getByRole("button", { name: "Change" }));
+    await user.click(screen.getByRole("button", { name: "Keep it as submitted" }));
+    expect((await api.getApplicant("ap-10")).stage).toBe("submitted");
+  });
+
+  it("a waiting change shows Update on portal and can be cancelled until edited", async () => {
+    const api = new MockApiClient();
+    await api.changeApplication("ap-10");
+    const { user } = setup({ ...desktop(), api });
+    await loaded();
+    const stage = (await api.getApplicant("ap-10")).stage === "preparing" ? "Preparing" : "Ready to submit";
+    await openTab(user, new RegExp(`^${stage}`) as unknown as string);
+    const row = screen.getByRole("row", { name: /RAVI KUMAR SHARMA/ });
+    expect(within(row).getByText("Update on portal")).toBeInTheDocument();
+    await user.click(within(row).getByRole("button", { name: "Cancel change" }));
+    expect(await screen.findByText("RAVI KUMAR VERMA is back in Submitted; nothing was changed on the portal.")).toBeInTheDocument();
+    expect((await api.getApplicant("ap-10")).stage).toBe("submitted");
+  });
+});
+
 // AC 11: website hides desktop-only actions and explains in place.
 describe("website vs desktop", () => {
   it("on the website, hides submit, pay and link folder, and shows where to do them", async () => {

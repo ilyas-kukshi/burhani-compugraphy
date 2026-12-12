@@ -199,7 +199,7 @@ export function changeContract(name: string, makeWorld: MakeWorld) {
       const { api, submitted, batchId } = await submittedApplicant();
       const changed = await api.changeApplication(submitted.id);
       expect(changed).toMatchObject({ stage: "ready_to_submit", applicationId: "2651990042239600379016", batchId, portalUpdate: { edited: false, requestedBy: { name: "Ilyas" } } });
-      expect((await api.listApplicants()).find((a) => a.id === submitted.id)).toMatchObject({ stage: "ready_to_submit", updateOnPortal: true });
+      expect((await api.listApplicants()).find((a) => a.id === submitted.id)).toMatchObject({ stage: "ready_to_submit", updateOnPortal: { edited: false } });
       const edited = await api.updateApplicant(submitted.id, { ...changed.details, reason: "DUE TO MARRIAGE" }, changed.version);
       expect(edited.portalUpdate?.edited).toBe(true);
       const regenerated = await api.markFormGenerated(submitted.id, formFingerprint(edited.details));

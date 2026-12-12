@@ -184,7 +184,8 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle(CHANNELS.portalHistory, async () => {
     p.show();
-    await p.window().loadURL(p.urls.gazette + paths.history).catch(() => undefined);
+    // Aaple Sarkar's logged-in home lists every application with its ID ("Your transaction history").
+    await p.window().loadURL(p.urls.aapleSarkar + paths.aapleHome).catch(() => undefined);
   });
   ipcMain.handle(CHANNELS.portalRefresh, () => submissions.refreshLists((done, total) => send(CHANNELS.portalRefreshProgress, done, total)));
   ipcMain.handle(CHANNELS.portalLiveLists, () => locations.all());

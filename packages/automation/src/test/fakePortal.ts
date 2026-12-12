@@ -68,6 +68,20 @@ const UPLOAD_SLOTS: Array<[group: number, id: number, label: string]> = [
   [10, 2622, "Downloaded application form"],
 ];
 
+const DEPARTMENT_STR = "2F09BF67795D3D874F709BF6644642113D2888325892D15A";
+
+/** The portal's salutation options (ids as on the real form, 12 Dec 2026). */
+const SALUTATIONS: Array<[string, string]> = [
+  ["5ccdabed-75f8-4a84-9b43-1842bae435f0", "Shrimati"],
+  ["3cfe4419-d4fc-43fa-af38-2636a1173df5", "Kumar"],
+  ["51639693-5229-4745-af4d-3bf40c74fd10", "Mr."],
+  ["2033f6fc-54d5-465a-8bf0-557d207e3330", "Shri"],
+  ["09c5b7fa-97b9-4044-9f48-bf1b0b61fb0b", "Kumari"],
+  ["f39a957a-c17c-43be-a76f-c554ce5ef41f", "Ms"],
+  ["f368d6c6-4755-40d6-821b-eb2c6271c177", "Mrs"],
+];
+export const MR = "51639693-5229-4745-af4d-3bf40c74fd10";
+
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function cookies(req: IncomingMessage): Record<string, string> {
@@ -88,6 +102,9 @@ export class FakePortal {
   /** Villages removed from the live list since the app's copy was taken. */
   readonly removedVillages = new Set<string>();
   private loginToken: string | undefined;
+  private departmentToken: string | undefined;
+  /** Gazette sessions whose change-of-name page was opened with the hand-off's str (fills the account holder). */
+  private readonly profiles = new Set<string>();
   private nextId = 1;
   private aapleServer: Server | undefined;
   private gazetteServer: Server | undefined;
@@ -141,48 +158,92 @@ export class FakePortal {
     const url = new URL(req.url ?? "/", this.urls.aapleSarkar);
     const session = cookies(req).ASP_AAPLE;
     const loggedIn = this.loginToken !== undefined && session === this.loginToken;
+    const body = async () => new URLSearchParams(await new Response(Readable.toWeb(req) as ReadableStream).text());
 
-    if (req.method === "GET" && (url.pathname === "/en" || url.pathname === "/")) {
-      if (loggedIn) {
-        return this.html(
-          res,
-          page(
-            "Aaple Sarkar",
-            `<header>Welcome, BURHANI COMPUGRAPHY <a href="/en/Logout">Logout</a></header><main><h1>Dashboard</h1><p>Industries, Energy and Labour Department → DGPS → Gazzette Part 2 for Change in Name</p>
-            <button id="btnServiceProceed" onclick="proceed()">Proceed</button></main>
-            <script>
-              // As on the real portal: a blank tab first, pointed at the gazette address once CallService answers.
-              function proceed() {
-                var tab = window.open("", "_blank");
-                fetch("/en/Department/CallService", { method: "POST", headers: { "X-From-Page": "1" }, body: "SID=2239&DeptId=34" })
-                  .then(function (r) { return r.json(); })
-                  .then(function (url) { tab.location.href = url; });
-              }
-            </script>`,
-          ),
-        );
-      }
-      return this.html(res, page("Aaple Sarkar: Login", this.loginForm()));
+    // As on the real portal (12 Dec 2026): "/" and "/en" are the public home even when logged in.
+    if (req.method === "GET" && (url.pathname === "/en" || url.pathname === "/" || url.pathname === "/en/Login/Login")) {
+      return this.html(res, page("Aaple Sarkar", `<h1>Aaple Sarkar</h1>${loggedIn && url.pathname !== "/en/Login/Login" ? "" : this.loginForm()}`));
     }
     if (req.method === "POST" && url.pathname === "/en/Login") {
-      const body = new URLSearchParams(await new Response(Readable.toWeb(req) as ReadableStream).text());
-      if (body.get("UserName") !== OPERATOR.username || body.get("Password") !== OPERATOR.password || body.get("Captcha") !== OPERATOR.captcha) {
+      const form = await body();
+      if (form.get("UserName") !== OPERATOR.username || form.get("Password") !== OPERATOR.password || form.get("Captcha") !== OPERATOR.captcha) {
         return this.html(res, page("Aaple Sarkar: Login", `<p class="error">Invalid username, password or captcha.</p>${this.loginForm()}`));
       }
       this.loginToken = `T${Math.random().toString(36).slice(2)}`;
-      return this.redirect(res, "/en", { "Set-Cookie": `ASP_AAPLE=${this.loginToken}; Path=/; HttpOnly` });
+      return this.redirect(res, "/en/Forms/Home", { "Set-Cookie": `ASP_AAPLE=${this.loginToken}; Path=/; HttpOnly` });
     }
-    if (url.pathname === "/en/Logout") {
+    if (url.pathname === "/en/Login/LogOff") {
       this.loginToken = undefined;
       return this.redirect(res, "/en", { "Set-Cookie": "ASP_AAPLE=; Path=/; Max-Age=0" });
     }
-    if (req.method === "POST" && url.pathname === "/en/Department/CallService") {
-      await new Response(Readable.toWeb(req) as ReadableStream).text();
-      if (!loggedIn) return this.html(res, page("Login", this.loginForm()), 401);
-      // "call_service": only the portal's own button gets an answer (the app's guess of the request is wrong).
-      if (this.failures.has("call_service") && req.headers["x-from-page"] !== "1") return this.html(res, JSON.stringify("Error"), 200, { "Content-Type": "application/json" });
+    if (!loggedIn) {
+      if (req.method === "POST") return this.html(res, page("Login", this.loginForm()), 401);
+      return this.redirect(res, "/en/Login/Login");
+    }
+    if (url.pathname === "/en/Forms/Home") {
+      const rows = [...this.applications.values()].map((a) => `<tr><td>${a.id}</td><td>Gazzette Part 2 for Change in Name</td><td>Payment Pending</td></tr>`).join("");
+      return this.html(
+        res,
+        page(
+          "Aaple Sarkar",
+          `<header>Welcome, BURHANI COMPUGRAPHY <a class="btn-danger" href="/en/Login/LogOff">Logout</a></header>
+          <nav><a href="/en/Department/NotifiedServices?str=${DEPARTMENT_STR}">Industries, Energy and Labour Department</a></nav>
+          <h2>Your transaction history</h2><table>${rows}</table>
+          <button id="btnServiceProceed" onclick="proceed()">Proceed</button>
+          <script>
+            // What the operator's own click does: a blank tab first, pointed at the gazette address once CallService answers.
+            function proceed() {
+              var tab = window.open("", "_blank");
+              fetch("/en/Department/CallService", { method: "POST", headers: { "X-From-Page": "1" }, body: "" })
+                .then(function (r) { return r.json(); })
+                .then(function (url) { tab.location.href = url; });
+            }
+          </script>`,
+        ),
+      );
+    }
+    if (url.pathname === "/en/Department/NotifiedServices") {
+      this.departmentToken = crypto.randomUUID();
+      return this.html(
+        res,
+        page(
+          "Industries, Energy and Labour Department",
+          `<form id="TheForm" method="post" action="/en/Department/NotifiedService">
+            <input type="hidden" id="hdnDepartment" name="Department" value="LabDept">
+            <select id="ddlDepartment" name="Client_Code"><option value="">---Select---</option><option value="DGPS">Directorate of Government Printing and Stationary</option><option value="Labour">Labour Department</option></select>
+            <div id="ServiceName"></div>
+            <input type="button" id="btnProceed" name="Command" value="Proceed">
+            <input type="hidden" id="HdnRbtnVal" name="HdnRbtnVal" value="1">
+            <input type="hidden" id="HdnToken" name="HdnToken" value="${this.departmentToken}">
+          </form>
+          <script>
+            document.getElementById("ddlDepartment").addEventListener("change", function () {
+              fetch("/en/Department/BindServices?Department=" + this.value).then(function (r) { return r.json(); }).then(function (list) {
+                var box = document.getElementById("ServiceName");
+                box.innerHTML = list.map(function (s, i) { return '<div><input type="radio" name="radServices" id="rbtn' + i + '" value="' + s.Value + '" class="rbtncls">' + s.Text + "</div>"; }).join("");
+              });
+            });
+          </script>`,
+        ),
+      );
+    }
+    if (url.pathname === "/en/Department/BindServices") {
+      await new Promise((r) => setTimeout(r, 150));
+      // "call_service": the service isn't offered where the app looks (the operator's own route still works).
+      const list =
+        url.searchParams.get("Department") === "DGPS" && !this.failures.has("call_service")
+          ? [{ Text: "Gazzette Part 2 for Change in Religion", Value: "2238" }, { Text: "Gazzette Part 2 for Change in Name", Value: "2239" }]
+          : [];
       res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify(`${this.urls.gazette.replace("http://", "http://")}/Home/DHome?str=${this.loginToken}&ns=2239&lang=en`));
+      return res.end(JSON.stringify(list));
+    }
+    if (req.method === "POST" && url.pathname === "/en/Department/CallService") {
+      const form = await body();
+      const fromOperator = req.headers["x-from-page"] === "1";
+      const valid = form.get("HdnToken") === this.departmentToken && form.get("Client_Code") === "DGPS" && form.get("radServices") === "2239" && form.get("Department") === "LabDept";
+      res.writeHead(200, { "Content-Type": "application/json" });
+      // The real answer is an http:// address for an https site.
+      return res.end(JSON.stringify(fromOperator || valid ? `${this.urls.gazette}/Home/DHome?str=${this.loginToken}&ns=2239&lang=en` : ""));
     }
     this.html(res, page("Not found", "<h1>404</h1>"), 404);
   }
@@ -206,13 +267,21 @@ export class FakePortal {
     if (path === "/Home/DHome") {
       const token = url.searchParams.get("str");
       if (!token || token !== this.loginToken) return this.html(res, page("Session expired", "<h1>Your session has expired. Please login again through Aaple Sarkar.</h1>"));
-      return this.redirect(res, "/Name", { "Set-Cookie": `ASP_GAZ=${token}; Path=/; HttpOnly` });
+      return this.redirect(res, `/Home?str=S${token}`, { "Set-Cookie": `ASP_GAZ=${token}; Path=/; HttpOnly` });
     }
     const handedOver = this.loginToken !== undefined && cookies(req).ASP_GAZ === this.loginToken;
     if (!handedOver) return this.html(res, page("Session expired", "<h1>Your session has expired. Please login again through Aaple Sarkar.</h1>"));
 
+    if (path === "/Home") {
+      const str = url.searchParams.get("str") ?? "";
+      return this.html(
+        res,
+        page("Gazette", `<p>Welcome BURHANI COMPUGRAPHY</p><a href="/TransactionHist?str=${str}">Transaction History</a> <a href="/Name?str=${str}">Gazette Advertizement (Change Of Name)</a>`),
+      );
+    }
     if (path === "/Name" && req.method === "GET") {
-      return this.html(res, page("Change in Name", `<p>Download Form</p><label><input type="checkbox" id="accept"> I accept above conditions</label><a href="/Name/ChangeInName?LangID=1">Next</a>`));
+      if (url.searchParams.get("str") === `S${this.loginToken}`) this.profiles.add(this.loginToken!);
+      return this.html(res, page("Change in Name", `<p>Download Form</p><label><input type="checkbox" id="chekReg"> I accept above conditions</label><input type="button" id="BtnNext" value="Next" disabled>`));
     }
     if (path === "/Religion/FillDropDownList") {
       const id = url.searchParams.get("id") ?? "";
@@ -230,9 +299,9 @@ export class FakePortal {
         if (!app || url.searchParams.get("LoginName") !== OPERATOR.username || url.searchParams.get("Dist") !== app.fields.DistrictId) {
           return this.html(res, page("Error", "<h1>Application not found.</h1>"));
         }
-        return this.html(res, page("Change in Name", this.form(app)));
+        return this.html(res, page("Change in Name", this.form(this.profiles.has(this.loginToken!), app)));
       }
-      return this.html(res, page("Change in Name", this.form()));
+      return this.html(res, page("Change in Name", this.form(this.profiles.has(this.loginToken!))));
     }
     if (path === "/Name/ChangeInName" && req.method === "POST") {
       const data = await formData(req, url.href);
@@ -286,7 +355,7 @@ export class FakePortal {
     this.html(res, page("Not found", "<h1>404</h1>"), 404);
   }
 
-  private form(app?: FakeApplication) {
+  private form(profile: boolean, app?: FakeApplication) {
     const v = (id: string) => esc(app?.fields[id] ?? "");
     const text = (id: string, label: string, extra = "") => `<label>${label} <input id="${id}" name="${id}" value="${v(id)}" ${extra}></label>`;
     const options = (list: Array<{ Value: string; Text: string }>, selected?: string) =>
@@ -301,9 +370,9 @@ export class FakePortal {
         <label><input type="checkbox" id="OBCCategory" name="OBCCategory" value="true"> OBC</label>
         <label><input type="checkbox" id="isMinor" name="isMinor" value="true"> Minor</label>
       </fieldset>
-      <label>Salutation <select id="ddSalutation" name="ddSalutation" onchange="changeSalutation()"><option value="">--Select--</option><option value="1"${v("ddSalutation") === "1" ? " selected" : ""}>Mr.</option><option value="2">Mrs.</option><option value="3">Ms.</option><option value="4">Dr.</option></select></label>
-      <label>Full name <input id="FullName" name="FullName" value="BURHANI COMPUGRAPHY" disabled></label>
-      <label>Mobile <input id="Mobile" name="Mobile" value="9822000000" disabled></label>
+      <label>Salutation <select id="ddSalutation" name="ddSalutation" onchange="changeSalutation()"><option value="">Select One</option>${SALUTATIONS.map(([id, text]) => `<option value="${id}"${v("ddSalutation") === id ? " selected" : ""}>${text}</option>`).join("")}</select></label>
+      <label>Full name <input id="FullName" name="FullName" value="${profile ? "BURHANI COMPUGRAPHY" : ""}" disabled></label>
+      <label>Mobile <input id="Mobile" name="Mobile" value="${profile ? "9822000000" : ""}" disabled></label>
       <label>Birth date <input id="DOB" name="DOB" value="${v("DOB")}" readonly onblur="DOBlur()"></label> <span id="Age"></span>
       <label>Gender <select id="Gender" name="Gender"><option value="">--Select--</option><option value="M"${v("Gender") === "M" ? " selected" : ""}>Male</option><option value="F">Female</option><option value="T">Transgender</option></select></label>
       ${text("LandLine", "Landline", 'maxlength="11"')}
@@ -319,12 +388,17 @@ export class FakePortal {
       ${text("Reasion", "Reason", 'maxlength="500"')}
       <label><input type="checkbox" id="ChkAccept" onchange="document.getElementById('btnProceed').disabled = !this.checked"> I solemnly declare…</label>
       <button type="button" id="btnProceed" disabled onclick="ValidateData()">Proceed</button>
-      <div id="divPreview" style="display:none"></div>
+      <div id="divPopup" style="display:none">
+        <p>Preview</p>
+        <input type="text" id="FormsPH_lbl_OldFName" readonly> <input type="text" id="FormsPH_lbl_OldLName" readonly>
+        <input type="text" id="FormsPH_lbl_NewFname" readonly> <input type="text" id="FormsPH_lbl_MName" readonly> <input type="text" id="FormsPH_lbl_Lname" readonly>
+      </div>
+      <div id="msgBox" class="msgBox" style="display:none"><div class="msgBoxTitle">Information</div><div class="msgBoxContent"></div></div>
     </form>
     <script>
       var previewed = false;
       var rejectEmail = ${this.failures.has("reject_email")};
-      function changeSalutation() { var s = document.getElementById("ddSalutation").value; if (s === "1") document.getElementById("Gender").value = "M"; }
+      function changeSalutation() { var s = document.getElementById("ddSalutation").value; if (s === "${MR}") document.getElementById("Gender").value = "M"; }
       function clearList(id) { document.getElementById(id).innerHTML = '<option value="">--Select One--</option>'; }
       function loadList(parent, key, target) {
         clearList(target);
@@ -340,24 +414,34 @@ export class FakePortal {
         return age;
       }
       function val(id) { return (document.getElementById(id).value || "").trim(); }
+      function alertPopup(title, text) {
+        var box = document.getElementById("msgBox");
+        box.querySelector(".msgBoxContent").innerHTML = text;
+        box.style.display = "block";
+      }
       function ValidateData() {
         var e = "";
-        if (!document.getElementById("OpenCategory").checked && !document.getElementById("IsBackward").checked && !document.getElementById("OBCCategory").checked) e = "Please select category";
+        if (!val("FullName")) e = "Please Enter Full Name.";
+        else if (!document.getElementById("OpenCategory").checked && !document.getElementById("IsBackward").checked && !document.getElementById("OBCCategory").checked) e = "Please select category";
         else if (!val("ddSalutation")) e = "Please select salutation";
         else if (!val("DOB") || !(DOBlur() >= 18)) e = "Applicant age should be 18 years or above";
         else if (!val("Gender")) e = "Please select gender";
         else if (!val("Address") || val("Address").length > 100) e = "Please enter address";
-        else if (rejectEmail || !/^[^@\\s]+@[^@\\s]+\\.(com|in|org|net|co\\.in|gov\\.in)$/i.test(val("EmailID"))) e = "Enter valid Email ID";
+        else if (rejectEmail || !/^[^@\\s]+@[^@\\s]+\\.(com|in|org|net|co\\.in|gov\\.in)$/i.test(val("EmailID"))) e = "Please enter valid Email Id.";
         else if (!val("DistrictId") || !val("TalukaId") || !val("VillageId")) e = "Please select district, taluka and village";
         else if (!/^4\\d{5}$/.test(val("PinCode"))) e = "Please enter valid pincode";
         else if (!val("FrmFirstName") || !val("ToFrtName")) e = "Please enter first name";
         else if (!val("Reasion")) e = "Please enter reason";
-        if (e) { alert(e); return; }
+        // As on the real portal: errors in its message box, then a preview dialog with the names in read-only boxes.
+        if (e) { alertPopup("Information", "<br /> - " + e); return; }
         if (!previewed) {
           previewed = true;
-          var p = document.getElementById("divPreview");
-          p.innerText = "Preview\\nOld name: " + [val("FrmFirstName"), val("FrmMiddleName"), val("FrmLastName")].join(" ") + "\\nNew name: " + [val("ToFrtName"), val("ToMiddleName"), val("ToLastName")].join(" ") + "\\nClick Proceed again to submit.";
-          p.style.display = "block";
+          document.getElementById("FormsPH_lbl_OldFName").value = val("FrmFirstName");
+          document.getElementById("FormsPH_lbl_OldLName").value = val("FrmLastName");
+          document.getElementById("FormsPH_lbl_NewFname").value = val("ToFrtName");
+          document.getElementById("FormsPH_lbl_MName").value = val("ToMiddleName");
+          document.getElementById("FormsPH_lbl_Lname").value = val("ToLastName");
+          document.getElementById("divPopup").style.display = "block";
           return;
         }
         document.getElementById("frmName").submit();

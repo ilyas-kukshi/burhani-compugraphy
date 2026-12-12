@@ -78,17 +78,30 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
 - Therefore store **applicationId + districtId + serviceId** for every application at creation time.
   The payment-summary URL is a convenient shortcut (it reopened fine ~30 min later) but not essential.
 
-## To confirm on the real portal (spec 0005, first real submission)
+## Seen on the real portal, 12 Dec 2026 (logged in)
 
-The automation follows these notes; the fake portal used by the tests copies them. Not yet seen on the
-real site, so the first real submission checks them (each lives in one place in
-`packages/automation/src/features/gazette-name-change/`):
+- **Logged-in home** is `/en/Forms/Home` (logout link `/en/Login/LogOff`). `/` and `/en` show the public
+  home even when logged in, so they can't tell whether someone is logged in. The logged-in home also lists
+  every application with its ID ("Your transaction history"): used for "Check portal".
+- **Hand-off**: the Industries, Energy and Labour Department page
+  (`/en/Department/NotifiedServices?str=2F09…D15A`, linked from the home page) has `form#TheForm` with
+  `Department=LabDept`, `Client_Code` (select `#ddlDepartment`, choose `DGPS`, which loads the services
+  as radio buttons `radServices` via `/en/Department/BindServices`), `HdnRbtnVal=1` and a one-time
+  `HdnToken`. Proceed posts the serialized form to `/en/Department/CallService`; the answer is a JSON
+  string `http://gazette.mahaonline.gov.in/Home/DHome?str=…` (http, for an https site), which the page
+  opens with `window.open(url, "_blank")`. Loading it directly works (no referrer needed).
+- **Gazette side**: DHome redirects to `/Home?str=S`, whose links carry the same `str`
+  (`/Name?str=S`, `/TransactionHist?str=S`). **Opening `/Name?str=S` is what fills the account holder's
+  name and mobile on the form**; `/Name/ChangeInName?LangID=1` opened without it shows them empty, and the
+  portal refuses the form ("Please Enter Full Name."). After that, the form opens directly.
+- **Form errors** go to a message box (`$.msgBox`, `.msgBoxContent`), lines like "- Please enter valid
+  Email Id."; date-of-birth problems use `alert()`.
+- **Preview**: the first successful Proceed opens a jQuery UI dialog `#divPopup` whose read-only boxes
+  repeat the names (`#FormsPH_lbl_NewFname`, `#FormsPH_lbl_Lname`, …); the second Proceed submits.
+- **Salutations** (`#ddSalutation`, values are ids): Shrimati, Kumar, Mr., Shri, Kumari, Ms, Mrs.
+  Gender: M, F, T. District list starts with "Select One".
 
-- **Logged-in check**: a logout link on `aaplesarkar.mahaonline.gov.in/en` (`portal.ts`, `sel.aapleLoggedIn`).
-- **Hand-off**: the body `CallService` expects (sent as `ServiceId=2239`, `session.ts`). If the answer has
-  no gazette address, the app asks the operator to open the service in the portal window and carries on.
-- **Preview**: after the first Proceed, the page shows the new name as text (`submit.ts`, `preview`).
-- **Salutation options**: matched by text (Mr. / Mrs. / Ms. / Dr.).
-- **Upload page and PressAttach**: the slot ids above, and "View" links counting uploaded documents.
-- **History** for "Check portal": `/TransactionHist` (it errored for this account in December; Aaple
-  Sarkar's own history is the fallback).
+## Still to confirm
+
+On the first real submission: the upload page and PressAttach (the slot ids above, and "View" links
+counting uploaded documents), and the payment summary.

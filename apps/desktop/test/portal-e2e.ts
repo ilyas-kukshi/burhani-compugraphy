@@ -102,7 +102,8 @@ async function main() {
   const shot = await page.screenshot();
   if (shot.length < 100) fail("screenshot is empty");
   await portal.stop();
-  await operatorOpensTheService();
+  await loginInThePortalWindow(false);
+  await loginInThePortalWindow(true);
   console.log("PORTAL E2E OK");
 }
 
@@ -123,10 +124,10 @@ app.whenReady().then(
  * opens a blank tab and points it at the gazette site afterwards; the app must follow it (the bug of
  * 12 Dec: the window went white and the strip stayed on "open Change in Name").
  */
-async function operatorOpensTheService() {
+async function loginInThePortalWindow(serviceFails: boolean) {
   const portal = new FakePortal();
   const urls = await portal.start();
-  portal.failures.add("call_service");
+  if (serviceFails) portal.failures.add("call_service");
   const window = new PortalWindow(urls);
   const states: string[] = [];
   window.onStatus((s) => states.push(s));
@@ -143,10 +144,15 @@ async function operatorOpensTheService() {
       const stop = window.onStatus((s) => s === state && (stop(), resolve()));
       setTimeout(() => reject(new Error(`no "${state}" after ${ms} ms; states: ${states.join(" → ")}`)), ms);
     });
-  await until("needs_service", 20_000);
-  console.log("  the app couldn't open the service; the operator clicks Proceed");
-  await page.click("#btnServiceProceed");
-  await until("ready", 30_000);
+  if (!serviceFails) {
+    await until("ready", 30_000);
+    console.log("  logged in: the app opened Change in Name by itself");
+  } else {
+    await until("needs_service", 30_000);
+    console.log("  the app couldn't open the service; the operator clicks Proceed");
+    await page.click("#btnServiceProceed");
+    await until("ready", 30_000);
+  }
   if (!(await page.url()).includes("/Name/ChangeInName")) fail(`portal window ended on ${await page.url()}`);
   console.log("  followed the portal's new tab to the form");
   window.destroy();

@@ -1,5 +1,5 @@
 import { BrowserWindow, session as electronSession } from "electron";
-import { openService, paths, portalStatus, REAL_PORTAL, sel, type PortalPage, type PortalUrls } from "@bc/automation";
+import { completeHandOff, openService, paths, portalStatus, REAL_PORTAL, sel, type PortalPage, type PortalUrls } from "@bc/automation";
 import type { PortalState } from "@bc/contracts";
 import { electronPage } from "./electronPage.js";
 
@@ -127,12 +127,15 @@ export class PortalWindow {
     const win = this.window();
     win.show();
     win.focus();
-    if (this.state !== "needs_service") await win.loadURL(this.urls.aapleSarkar + paths.aapleHome).catch(() => undefined);
+    if (this.state !== "needs_service") await win.loadURL(this.urls.aapleSarkar + paths.aapleLogin).catch(() => undefined);
     this.stopLoginWatch();
+    this.triedService = false;
     this.loginWatch = setInterval(() => void this.watchLogin(), 2000);
   }
 
   private watching = false;
+  /** The app opens the service once per login; if that fails, the operator's own clicks are left alone. */
+  private triedService = false;
   private async watchLogin() {
     if (this.watching) return;
     this.watching = true;
@@ -141,17 +144,17 @@ export class PortalWindow {
       const url = await page.url();
       // The operator opened the service themselves: any gazette page means the hand-off happened.
       if (url.startsWith(this.urls.gazette)) {
-        const onForm = await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.form).catch(() => false);
-        if (onForm) return this.loggedIn();
-        await page.goto(this.urls.gazette + paths.form, 60_000).catch(() => undefined);
-        if (await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.form).catch(() => false)) return this.loggedIn();
+        if (await completeHandOff(page, this.urls).catch(() => false)) return this.loggedIn();
         return;
       }
       if (!url.startsWith(this.urls.aapleSarkar)) return;
       const inside = await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.aapleLoggedIn).catch(() => false);
-      if (!inside) return;
+      if (!inside || this.triedService) return;
+      this.triedService = true;
       if (await openService(page, this.urls).catch(() => false)) return this.loggedIn();
       this.set("needs_service");
+      // Back to the home page, where the operator can open the service from the menus.
+      await page.goto(this.urls.aapleSarkar + paths.aapleHome).catch(() => undefined);
     } finally {
       this.watching = false;
     }

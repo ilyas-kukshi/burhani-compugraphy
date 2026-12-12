@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { Browser, BrowserContext, Page } from "playwright-core";
 import type { Applicant, PortalAccountInput, SubmissionEvent } from "@bc/contracts";
 import { applySubmissionEvent } from "@bc/core";
-import { FakePortal, OPERATOR } from "../../test/fakePortal.js";
+import { FakePortal, MR, OPERATOR } from "../../test/fakePortal.js";
 import { launchChrome, logInLikeTheOperator, playwrightPage } from "../../test/playwrightPage.js";
 import type { PortalPage } from "../../page.js";
 import { runBatch, type JournalEntry, type RunHooks } from "./run.js";
@@ -168,7 +168,7 @@ describe("submitting (AC 6, 7)", () => {
       expect(onPortal.saves).toBe(1);
       expect(onPortal.fields).toMatchObject({
         OpenCategory: "true",
-        ddSalutation: "1",
+        ddSalutation: MR,
         Gender: "M",
         DOB: "25/05/1967",
         EmailID: "juzar@example.com",
@@ -217,7 +217,7 @@ describe("when something goes wrong (AC 8)", () => {
     const srv = server([applicant("a1", "ANITA")]);
     const { hooks } = hooksFor(srv);
     await run(srv, ["a1"], hooks);
-    expect(srv.get("a1")).toMatchObject({ stage: "needs_fix", needsFix: { action: "edit_details", reason: "The portal didn't accept the form: Enter valid Email ID" } });
+    expect(srv.get("a1")).toMatchObject({ stage: "needs_fix", needsFix: { action: "edit_details", reason: "The portal didn't accept the form: Please enter valid Email Id." } });
     expect(portal.applications.size).toBe(0);
   }, 60_000);
 

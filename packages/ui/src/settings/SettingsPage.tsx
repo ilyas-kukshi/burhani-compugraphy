@@ -12,7 +12,7 @@ export interface SettingsPageProps {
   refreshLists?: (onProgress: (done: number, total: number) => void) => Promise<void>;
 }
 
-const SALUTATION_LABELS: Record<Salutation, string> = { MR: "Mr.", MRS: "Mrs.", MS: "Ms.", DR: "Dr." };
+const SALUTATION_LABELS: Record<Salutation, string> = { MR: "Mr.", MRS: "Mrs", MS: "Ms", SHRI: "Shri", SHRIMATI: "Shrimati", KUMAR: "Kumar", KUMARI: "Kumari" };
 const GENDER_LABELS: Record<PortalGender, string> = { M: "Male", F: "Female", T: "Transgender" };
 const EMPTY: PortalAccountInput = { username: "", salutation: "MR", dateOfBirth: "", gender: "M", email: "" };
 

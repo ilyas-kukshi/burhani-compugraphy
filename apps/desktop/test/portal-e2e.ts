@@ -4,7 +4,7 @@
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { app, BrowserWindow } from "electron";
 import { choose, downloadReceipt, fill, goToQr, portalStatus, readPaymentList, runBatch, type PreparedFile } from "@bc/automation";
 import { FakePortal, OPERATOR } from "@bc/automation/testing";
@@ -108,7 +108,7 @@ async function main() {
   else store.set("a2", { ...changed.applicant, details: { ...changed.applicant.details, address: "14 SHANTI NAGAR, THANE" } });
   const sameId = store.get("a2")!.portal!.applicationId;
   // The attached-documents page takes JPG only.
-  const jpgs: PreparedFile[] = files.map((f) => ({ ...f, path: file(f.path.split("/").pop()!.replace(/\.pdf$/, ".jpg")) }));
+  const jpgs: PreparedFile[] = files.map((f) => ({ ...f, path: file(basename(f.path).replace(/\.pdf$/, ".jpg")) }));
   const update = await runBatch(
     page,
     { batchId: "b2", applicantIds: ["a2"], urls, username: OPERATOR.username },

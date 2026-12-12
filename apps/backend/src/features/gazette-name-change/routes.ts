@@ -13,12 +13,15 @@ import {
   summaryOf,
   warningConfirmedRecord,
   applySubmissionEvent,
+  paidRecord,
+  paymentProblem,
   batchNameFor,
   indiaDayMonth,
   portalAccountProblems,
   submissionEventProblem,
   type RecordResult,
 } from "@bc/core";
+import type { RecordPaymentRequest } from "@bc/contracts";
 import type { ConfirmWarningRequest, CreateBatchRequest, DocumentReport, MarkSignatureRequest, PortalAccountInput, SubmissionEvent } from "@bc/contracts";
 import { conflict, forbidden, invalid, notFound } from "../../http.js";
 import { requirePermission, requireSignIn, type AccessDeps } from "../../access/session.js";
@@ -120,6 +123,22 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
       const result = applySubmissionEvent(current, event, context(req));
       if (!result.ok) throw result.code === "conflict" ? conflict(result.message) : invalid({ event: result.message }, result.message);
       if (await store.applicants.replaceIfVersion(result.applicant, current.version)) {
+        res.json(result.applicant);
+        return;
+      }
+    }
+    throw conflict();
+  });
+
+  /** The portal shows the application as paid (spec 0006). Doesn't bump `version`. */
+  router.post("/applicants/:id/payment", requirePermission("applicants.pay", roles), async (req, res) => {
+    const problem = paymentProblem(req.body);
+    if (problem) throw invalid({ payment: problem }, problem);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const current = await applicantFor(req, "applicants.pay");
+      const result = paidRecord(current, req.body as RecordPaymentRequest, context(req));
+      if (!result.ok) throw invalid({ payment: result.message }, result.message);
+      if (result.applicant === current || (await store.applicants.replaceIfVersion(result.applicant, current.version))) {
         res.json(result.applicant);
         return;
       }

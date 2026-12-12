@@ -116,6 +116,6 @@ export function signatureMarkedRecord(current: Applicant, { box, scan, signed }:
 
 /** The list view of an applicant. */
 export function summaryOf(applicant: Applicant): ApplicantSummary {
-  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, updatedBy: _ub, documents: _docs, portal: _p, submission: _s, ...summary } = applicant;
+  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, updatedBy: _ub, documents: _docs, portal: _p, submission: _s, payment: _pay, ...summary } = applicant;
   return summary;
 }

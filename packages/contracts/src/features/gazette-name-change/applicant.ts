@@ -1,6 +1,7 @@
 import type { PersonRef } from "../../access.js";
 import type { ApplicantDocuments } from "./documents.js";
 import type { PortalApplication, SubmissionProgress } from "./submission.js";
+import type { PaymentRecord } from "./payment.js";
 
 /**
  * Applicant data for the Gazette change-of-name feature, as exchanged between
@@ -128,6 +129,8 @@ export interface Applicant extends ApplicantSummary {
   portal?: PortalApplication;
   /** A submission in progress (spec 0005). */
   submission?: SubmissionProgress;
+  /** The payment, once the portal shows it (spec 0006). */
+  payment?: PaymentRecord;
 }
 
 /** A group of applicants submitted to the portal together. */

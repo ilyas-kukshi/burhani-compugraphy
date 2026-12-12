@@ -12,6 +12,7 @@ import {
   type PortalAccount,
   type PortalAccountInput,
   type SubmissionEvent,
+  type RecordPaymentRequest,
   type PublicConfig,
   type Session,
   type UpdatePersonRequest,
@@ -66,6 +67,8 @@ export interface ApiClient {
   createBatch(applicantIds: string[]): Promise<Batch>;
   /** What the desktop app did on the portal for one applicant. Throws ApiConflictError for a second, different ID. */
   reportSubmission(id: string, event: SubmissionEvent): Promise<Applicant>;
+  /** The portal shows the application as paid (spec 0006). Needs applicants.pay. */
+  recordPayment(id: string, payment: RecordPaymentRequest): Promise<Applicant>;
   /** Settings → Portal account; undefined until an Owner fills it in. */
   getPortalAccount(): Promise<PortalAccount | undefined>;
   /** Owner only (settings.manage). Throws ApiValidationError with a message per field. */

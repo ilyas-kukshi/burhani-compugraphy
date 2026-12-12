@@ -16,6 +16,7 @@ import type {
   Session,
   SignInResponse,
   SubmissionEvent,
+  RecordPaymentRequest,
   UpdatePersonRequest,
 } from "@bc/contracts";
 import {
@@ -155,6 +156,10 @@ export class HttpApiClient implements ApiClient {
 
   reportSubmission(id: string, event: SubmissionEvent) {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/submission-events`, event);
+  }
+
+  recordPayment(id: string, payment: RecordPaymentRequest) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/payment`, payment);
   }
 
   async getPortalAccount() {

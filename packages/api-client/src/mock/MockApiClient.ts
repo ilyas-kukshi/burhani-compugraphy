@@ -14,6 +14,7 @@ import {
   type PortalAccount,
   type PortalAccountInput,
   type SubmissionEvent,
+  type RecordPaymentRequest,
   type PublicConfig,
   type RoleId,
   type Session,
@@ -33,6 +34,8 @@ import {
   signatureMarkedRecord,
   warningConfirmedRecord,
   applySubmissionEvent,
+  paidRecord,
+  paymentProblem,
   batchNameFor,
   indiaDayMonth,
   portalAccountProblems,
@@ -324,6 +327,17 @@ export class MockApiClient implements ApiClient {
     const current = this.applicantFor(id, "applicants.submit");
     const result = applySubmissionEvent(current, event, { by: refOf(this.me()), now: this.backend.now() });
     if (!result.ok) throw result.code === "conflict" ? new ApiConflictError(result.message) : new ApiValidationError({ event: result.message }, result.message);
+    this.replace(result.applicant);
+    return clone(result.applicant);
+  }
+
+  async recordPayment(id: string, payment: RecordPaymentRequest): Promise<Applicant> {
+    await this.respond();
+    const problem = paymentProblem(payment);
+    if (problem) throw new ApiValidationError({ payment: problem }, problem);
+    const current = this.applicantFor(id, "applicants.pay");
+    const result = paidRecord(current, payment, { by: refOf(this.me()), now: this.backend.now() });
+    if (!result.ok) throw new ApiValidationError({ payment: result.message }, result.message);
     this.replace(result.applicant);
     return clone(result.applicant);
   }

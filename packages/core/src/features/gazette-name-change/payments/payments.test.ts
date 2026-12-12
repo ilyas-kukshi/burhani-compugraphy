@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import type { Applicant } from "@bc/contracts";
+import { makeDetails } from "../applicant/testing.js";
+import { paymentFor, paymentRows, type PortalTable } from "./history.js";
+import { paidRecord, paymentProblem } from "./records.js";
+
+const ilyas = { id: "u1", name: "Ilyas" };
+const ctx = { by: ilyas, now: "2026-12-12T10:00:00.000Z" };
+
+// As on the real list (12 Dec 2026): columns found by name; IDs are long digit strings.
+const table: PortalTable = {
+  headers: ["Sr.No", "Application ID", "Service Name", "Payment Date", "Current Status", "Pending User Action", "Payment Receipt", "Department Dashboard"],
+  rows: [
+    { cells: ["1", "2651990042239600378808", "Gazzette Part 2 for Change in Name", "12/12/2026", "Under Scrutiny", "", "Download", "Go To Department Dashboard"], links: [null, null, null, null, null, null, "https://aaplesarkar.mahaonline.gov.in/en/Receipt?id=1", null] },
+    { cells: ["2", "2651990042239600378900", "Gazzette Part 2 for Change in Name", "", "Payment Pending", "", "", ""], links: [null, null, null, null, null, null, null, null] },
+    { cells: ["", "Total", "", "", "", "", "", ""], links: [] },
+  ],
+};
+
+// Spec 0006 AC 1.
+describe("the portal's list", () => {
+  it("reads each application's payment by column name", () => {
+    expect(paymentRows(table)).toEqual([
+      { applicationId: "2651990042239600378808", service: "Gazzette Part 2 for Change in Name", paidOn: "12/12/2026", status: "Under Scrutiny", receiptUrl: "https://aaplesarkar.mahaonline.gov.in/en/Receipt?id=1" },
+      { applicationId: "2651990042239600378900", service: "Gazzette Part 2 for Change in Name", status: "Payment Pending" },
+    ]);
+  });
+
+  it("says paid only for the right application, with a date", () => {
+    const rows = paymentRows(table);
+    expect(paymentFor(rows, "2651990042239600378808")?.paidOn).toBe("12/12/2026");
+    expect(paymentFor(rows, "2651990042239600378900")).toBeUndefined();
+    expect(paymentFor(rows, "999")).toBeUndefined();
+  });
+
+  it("finds nothing in a table without the column", () => {
+    expect(paymentRows({ headers: ["Name"], rows: [{ cells: ["x"], links: [] }] })).toEqual([]);
+  });
+});
+
+function submitted(over: Partial<Applicant> = {}): Applicant {
+  return {
+    id: "a1",
+    oldName: { first: "JON", last: "DOE" },
+    newName: { first: "JOHN", last: "DOE" },
+    source: "generated_form",
+    stage: "submitted",
+    details: makeDetails(),
+    applicationId: "2651990042239600378808",
+    portal: { applicationId: "2651990042239600378808", districtId: "519", serviceId: "2239", createdAt: ctx.now, createdBy: ilyas },
+    version: 4,
+    createdAt: ctx.now,
+    createdBy: ilyas,
+    updatedAt: ctx.now,
+    updatedBy: ilyas,
+    ...over,
+  };
+}
+
+// Spec 0006 AC 2, 9.
+describe("recording a payment", () => {
+  it("moves Submitted to Paid with the portal's date, without bumping the version", () => {
+    const r = paidRecord(submitted(), { paidOn: "12/12/2026", amount: 500, reference: "MH-123/45" }, ctx);
+    expect(r.ok && r.applicant).toMatchObject({ stage: "paid", version: 4, payment: { paidOn: "12/12/2026", amount: 500, reference: "MH-123/45", recordedBy: ilyas } });
+  });
+
+  it("is idempotent and never goes back", () => {
+    const paid = paidRecord(submitted(), { paidOn: "12/12/2026" }, ctx);
+    const again = paidRecord((paid as { applicant: Applicant }).applicant, { paidOn: "13/12/2026" }, ctx);
+    expect(again.ok && again.applicant.payment?.paidOn).toBe("12/12/2026");
+  });
+
+  it("only pays submitted applications", () => {
+    expect(paidRecord(submitted({ stage: "ready_to_submit" }), { paidOn: "12/12/2026" }, ctx).ok).toBe(false);
+    expect(paidRecord(submitted({ portal: undefined } as never), { paidOn: "12/12/2026" }, ctx).ok).toBe(false);
+  });
+
+  it("checks what arrives", () => {
+    expect(paymentProblem({ paidOn: "12/12/2026" })).toBeUndefined();
+    expect(paymentProblem({ paidOn: "2026-12-12" })).toMatch(/dd\/mm/);
+    expect(paymentProblem({ paidOn: "31/02/2026" })).toMatch(/dd\/mm/);
+    expect(paymentProblem({ paidOn: "12/12/2026", amount: -5 })).toMatch(/amount/);
+    expect(paymentProblem({ paidOn: "12/12/2026", reference: "<script>" })).toMatch(/reference/);
+    expect(paymentProblem({ paidOn: "12/12/2026", path: "/x" })).toMatch(/Unexpected/);
+  });
+});

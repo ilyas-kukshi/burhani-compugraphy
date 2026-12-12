@@ -69,6 +69,44 @@ export function PortalStrip({ portal, view }: Props) {
     );
   }
 
+  const payment = view.payment;
+  if (payment) {
+    const who = `${payment.name} (application ${payment.applicationId})`;
+    const until = payment.qrExpiresAt ? new Date(payment.qrExpiresAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+    const label =
+      payment.step === "qr"
+        ? `Scan the QR in the portal window to pay ₹500 for ${who}. It expires at ${until}.`
+        : payment.step === "opening" || payment.step === "checking"
+          ? `Paying ${who}: ${payment.message ?? "one moment…"}`
+          : `${payment.name}: ${payment.message ?? ""}`;
+    const tone = payment.step === "paid" ? "ok" : payment.step === "qr" || payment.step === "opening" || payment.step === "checking" ? "busy" : "warn";
+    const open = payment.step === "qr" || payment.step === "manual" || payment.step === "not_yet";
+    return (
+      <Strip tone={tone} label={label}>
+        {open && (
+          <Button variant="primary" onClick={() => void portal.paidCheck()}>
+            {payment.step === "not_yet" ? "Check again" : "I've paid"}
+          </Button>
+        )}
+        {open && (
+          <Button variant="quiet" onClick={() => void portal.newQr()}>
+            Show a new QR
+          </Button>
+        )}
+        {payment.step !== "paid" && payment.step !== "failed" && (
+          <Button variant="quiet" onClick={() => void portal.cancelPayment()}>
+            Cancel
+          </Button>
+        )}
+        {(payment.step === "paid" || payment.step === "failed") && (
+          <Button variant="quiet" onClick={view.dismissPayment}>
+            Dismiss
+          </Button>
+        )}
+      </Strip>
+    );
+  }
+
   if (interrupted) {
     return (
       <Strip tone="warn" label={`Submitting stopped at applicant ${interrupted.reached} of ${interrupted.applicantIds.length} when the app closed.`}>

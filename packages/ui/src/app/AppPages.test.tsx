@@ -74,3 +74,31 @@ describe("submitting from the dashboard (desktop)", () => {
     expect(screen.getByRole("button", { name: "Refresh lists" })).toBeInTheDocument();
   });
 });
+
+// Spec 0006: Pay, Receipt and Check payments.
+describe("paying from the dashboard (desktop)", () => {
+  it("Pay starts the payment for that applicant", async () => {
+    const { user, portal } = setup();
+    await openTab(user, /^Submitted/);
+    const ravi = await screen.findByRole("row", { name: /RAVI KUMAR SHARMA/ });
+    await user.click(within(ravi).getByRole("button", { name: "Pay" }));
+    expect(portal.calls).toContainEqual(["pay", "ap-10"]);
+  });
+
+  it("Receipt opens the saved receipt", async () => {
+    const { user, portal } = setup();
+    await openTab(user, /^Paid/);
+    const rows = await screen.findAllByRole("button", { name: "Receipt" });
+    await user.click(rows[0]!);
+    expect(portal.calls.some((c) => c[0] === "openReceipt")).toBe(true);
+  });
+
+  it("Check payments reports what moved to Paid", async () => {
+    const portal = samplePortal("ready");
+    portal.checkPaymentsResult = { paid: 2, receiptsMissing: 1 };
+    const { user } = setup(portal);
+    await openTab(user, /^Submitted/);
+    await user.click(screen.getByRole("button", { name: "Check payments" }));
+    expect(await screen.findByText("2 moved to Paid. 1 receipt couldn't be downloaded yet.")).toBeInTheDocument();
+  });
+});

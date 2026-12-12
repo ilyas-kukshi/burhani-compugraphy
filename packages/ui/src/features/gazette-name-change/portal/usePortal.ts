@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import type { InterruptedRun, PortalState, RunView } from "@bc/contracts";
+import type { InterruptedRun, PayView, PortalState, RunView } from "@bc/contracts";
 import type { DesktopPortal } from "./adapter";
 
 export interface PortalView {
   status: PortalState;
   run: RunView | undefined;
+  /** A payment in progress (spec 0006). */
+  payment: PayView | undefined;
+  dismissPayment: () => void;
   interrupted: InterruptedRun | undefined;
   /** The portal window is showing (Watch). */
   watching: boolean;
@@ -17,6 +20,7 @@ export interface PortalView {
 export function usePortal(portal: DesktopPortal | undefined): PortalView | undefined {
   const [status, setStatus] = useState<PortalState>("checking");
   const [run, setRun] = useState<RunView | undefined>();
+  const [payment, setPayment] = useState<PayView | undefined>();
   const [interrupted, setInterrupted] = useState<InterruptedRun | undefined>();
   const [watching, setWatchingState] = useState(false);
 
@@ -26,6 +30,8 @@ export function usePortal(portal: DesktopPortal | undefined): PortalView | undef
     void portal.status().then((s) => live && setStatus(s));
     void portal.run().then((r) => live && setRun(r));
     void portal.interrupted().then((i) => live && setInterrupted(i));
+    void portal.payment().then((p) => live && setPayment(p));
+    const offPay = portal.onPayment(setPayment);
     const offStatus = portal.onStatus(setStatus);
     const offRun = portal.onRun((r) => {
       setRun(r);
@@ -35,6 +41,7 @@ export function usePortal(portal: DesktopPortal | undefined): PortalView | undef
       live = false;
       offStatus();
       offRun();
+      offPay();
     };
   }, [portal]);
 
@@ -50,6 +57,8 @@ export function usePortal(portal: DesktopPortal | undefined): PortalView | undef
   return {
     status,
     run,
+    payment,
+    dismissPayment: () => setPayment(undefined),
     interrupted,
     watching,
     setWatching,

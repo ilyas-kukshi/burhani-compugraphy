@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { app, BrowserWindow } from "electron";
-import { choose, fill, portalStatus, runBatch, type PreparedFile } from "@bc/automation";
+import { choose, downloadReceipt, fill, goToQr, portalStatus, readPaymentList, runBatch, type PreparedFile } from "@bc/automation";
 import { FakePortal, OPERATOR } from "@bc/automation/testing";
 import type { Applicant, SubmissionEvent } from "@bc/contracts";
 import { applySubmissionEvent } from "@bc/core";
@@ -101,6 +101,20 @@ async function main() {
   }
   const shot = await page.screenshot();
   if (shot.length < 100) fail("screenshot is empty");
+
+  // Spec 0006: paying one of them, through the app's window adapter; the list read in a second window.
+  const paying = store.get("a1")!.portal!;
+  const qr = await goToQr(page, urls, { username: OPERATOR.username, applicationId: paying.applicationId, districtId: paying.districtId });
+  if (qr.step !== "qr") fail(`payment stopped at ${JSON.stringify(qr)}`);
+  if (portal.applications.get(paying.applicationId)!.paidOn) fail("something approved the payment");
+  console.log("  payment: reached the QR");
+  const reader = electronPage(new BrowserWindow({ show: false, webPreferences: { partition: "e2e-portal", sandbox: true, contextIsolation: true } }).webContents);
+  portal.approvePayment(paying.applicationId, "12/12/2026");
+  const row = (await readPaymentList(reader, urls)).find((r) => r.applicationId === paying.applicationId);
+  if (row?.paidOn !== "12/12/2026" || !row.receiptUrl) fail(`list: ${JSON.stringify(row)}`);
+  const receipt = await downloadReceipt(reader, urls, row!.receiptUrl!);
+  if (receipt.ext !== "pdf" || !Buffer.from(receipt.bytes).toString().includes(paying.applicationId)) fail("receipt");
+  console.log("  payment: paid on the portal's list, receipt downloaded");
   await portal.stop();
   await loginInThePortalWindow(false);
   await loginInThePortalWindow(true);

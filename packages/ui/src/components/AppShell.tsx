@@ -20,6 +20,8 @@ export interface AppShellProps {
   pages?: ShellNavItem[];
   /** The signed-in person (spec 0003). */
   account?: ShellAccount;
+  /** A one-line notice above every page (e.g. an update ready to install). */
+  notice?: ReactNode;
   children: ReactNode;
 }
 
@@ -40,7 +42,7 @@ function NavList({ label, items }: { label: string; items: ShellNavItem[] }) {
 }
 
 /** Sidebar with the business name, its automations, other pages and who's signed in, plus the page content. */
-export function AppShell({ automations, pages = [], account, children }: AppShellProps) {
+export function AppShell({ automations, pages = [], account, notice, children }: AppShellProps) {
   return (
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
@@ -60,7 +62,10 @@ export function AppShell({ automations, pages = [], account, children }: AppShel
           </div>
         )}
       </aside>
-      <div className={styles.content}>{children}</div>
+      <div className={styles.content}>
+        {notice}
+        {children}
+      </div>
     </div>
   );
 }

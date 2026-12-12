@@ -5,14 +5,18 @@ import { portalAccountProblems } from "@bc/core";
 import { Button } from "../components/Button";
 import { useCan } from "../access/SessionContext";
 import styles from "./SettingsPage.module.css";
+import { AboutApp } from "../app/updates/AboutApp";
+import type { UpdatesView } from "../app/updates/useUpdates";
 
 export interface SettingsPageProps {
   api: ApiClient;
   /** Desktop only: Refresh lists from the portal, with progress. */
   refreshLists?: (onProgress: (done: number, total: number) => void) => Promise<void>;
+  /** Desktop only: version and updates (spec 0007). */
+  updates?: UpdatesView;
 }
 
-const SALUTATION_LABELS: Record<Salutation, string> = { MR: "Mr.", MRS: "Mrs.", MS: "Ms.", DR: "Dr." };
+const SALUTATION_LABELS: Record<Salutation, string> = { MR: "Mr.", MRS: "Mrs", MS: "Ms", SHRI: "Shri", SHRIMATI: "Shrimati", KUMAR: "Kumar", KUMARI: "Kumari" };
 const GENDER_LABELS: Record<PortalGender, string> = { M: "Male", F: "Female", T: "Transgender" };
 const EMPTY: PortalAccountInput = { username: "", salutation: "MR", dateOfBirth: "", gender: "M", email: "" };
 
@@ -22,7 +26,7 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready" };
  * Settings (spec 0005). Portal account: the account holder's details the portal needs on every
  * application (the applicant on the portal is always the account holder). Only an Owner changes them.
  */
-export function SettingsPage({ api, refreshLists }: SettingsPageProps) {
+export function SettingsPage({ api, refreshLists, updates }: SettingsPageProps) {
   const can = useCan();
   const editable = can("settings.manage");
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -167,6 +171,8 @@ export function SettingsPage({ api, refreshLists }: SettingsPageProps) {
           </form>
         )}
       </section>
+
+      {updates && <AboutApp view={updates} classes={{ section: styles.section!, heading: styles.heading!, intro: styles.intro!, inline: styles.inline!, muted: styles.muted! }} />}
 
       {refreshLists && (
         <section className={styles.section} aria-labelledby="location-lists">

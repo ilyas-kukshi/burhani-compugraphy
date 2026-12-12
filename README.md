@@ -48,13 +48,24 @@ npm run start -w @bc/desktop     # build and open the desktop app (BC_BACKEND_UR
 npm run dist -w @bc/desktop      # build an installer for this computer into apps/desktop/release/
 ```
 
-Installers for Mac (`.dmg`, Apple Silicon and Intel) and Windows (`.exe`) are built by the **desktop**
-workflow on GitHub (Actions → desktop → a run → Artifacts). They're unsigned for now, so the first open
-shows a warning once:
+**Installing**: download the latest installer from
+https://github.com/ilyas-kukshi/burhani-compugraphy-releases/releases/latest (Mac: the `.dmg` for your
+processor, `arm64` for Apple Silicon; Windows: the `setup.exe`). After that the app **updates itself**
+(spec 0007): it checks when it opens and every 2 hours, downloads in the background, and shows "Update
+ready · Restart to update". Settings → About this app shows the version.
+
+The app has no paid signature, so the first open shows a warning once:
 
 - **Mac:** open the app, click **Done** on the warning, then System Settings → Privacy & Security →
-  **Open Anyway** next to "Burhani Compugraphy", and confirm.
+  **Open Anyway** next to "Burhani Compugraphy", and confirm. Keep the app in **Applications** so it can
+  update itself.
 - **Windows:** on "Windows protected your PC", click **More info → Run anyway**.
+
+**Releases**: the desktop workflow publishes each merge to main as `0.1.<run number>` to the releases
+repo (proof-of-concept mode). For release mode (v1), set the repository variable `AUTO_RELEASE` to
+`false` (Settings → Secrets and variables → Actions → Variables); then publish with Actions → desktop →
+**Run workflow** on main. Publishing uses the `RELEASES_TOKEN` secret (write access to the releases repo
+only).
 
 Submitting to Aaple Sarkar (spec 0005) runs in a hidden window inside the app. Its tests use a fake
 portal (`packages/automation/src/test/fakePortal.ts`): `npx vitest run packages/automation` drives Chrome

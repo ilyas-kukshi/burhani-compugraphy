@@ -11,6 +11,7 @@ import { Journal } from "./journal.js";
 import { LocationsStore } from "./locationsStore.js";
 import { PortalWindow } from "./portalWindow.js";
 import { Submissions } from "./submissions.js";
+import { Updates } from "./updates/index.js";
 
 /**
  * The desktop app's main process (spec 0004): the window, signing in, and local folders.
@@ -23,6 +24,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 let window: BrowserWindow | undefined;
 let portal: PortalWindow | undefined;
+let updates: Updates | undefined;
 let api: HttpApiClient | undefined;
 
 const data = () => app.getPath("userData");
@@ -148,7 +150,20 @@ app.whenReady().then(async () => {
     changed: (id) => send(CHANNELS.changed, id),
   });
   portal.onStatus((state) => send(CHANNELS.portalStatusChanged, state));
-  submissions.onChange((run) => send(CHANNELS.portalRunChanged, run));
+  submissions.onChange((run) => {
+    send(CHANNELS.portalRunChanged, run);
+    if (run?.result) updates?.submissionFinished();
+  });
+
+  // The app keeping itself up to date (spec 0007).
+  const running = () => Boolean(submissions.current && !submissions.current.result);
+  updates = new Updates(running);
+  const u = updates;
+  u.onState((state) => send(CHANNELS.updatesChanged, state));
+  ipcMain.handle(CHANNELS.updatesState, () => ({ version: u.version, state: u.state, waiting: u.waitingToRestart }));
+  ipcMain.handle(CHANNELS.updatesCheck, () => u.check());
+  ipcMain.handle(CHANNELS.updatesRestart, () => u.restart());
+  if (!smokeTest) u.start();
   const p = portal;
   ipcMain.handle(CHANNELS.portalStatus, () => (p.status === "checking" ? p.check() : p.status));
   ipcMain.handle(CHANNELS.portalRecheck, () => p.check());
@@ -184,7 +199,8 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle(CHANNELS.portalHistory, async () => {
     p.show();
-    await p.window().loadURL(p.urls.gazette + paths.history).catch(() => undefined);
+    // Aaple Sarkar's logged-in home lists every application with its ID ("Your transaction history").
+    await p.window().loadURL(p.urls.aapleSarkar + paths.aapleHome).catch(() => undefined);
   });
   ipcMain.handle(CHANNELS.portalRefresh, () => submissions.refreshLists((done, total) => send(CHANNELS.portalRefreshProgress, done, total)));
   ipcMain.handle(CHANNELS.portalLiveLists, () => locations.all());
@@ -201,6 +217,16 @@ app.on("second-instance", () => {
   if (window?.isMinimized()) window.restore();
   window?.focus();
 });
-app.on("before-quit", () => portal?.destroy());
+// A ready update goes in place as the app closes (not while a submission runs; spec 0007).
+let updatePlaced = false;
+app.on("before-quit", (e) => {
+  if (!updatePlaced && updates?.state.status === "ready") {
+    e.preventDefault();
+    updatePlaced = true;
+    void updates.beforeQuit().finally(() => app.quit());
+    return;
+  }
+  portal?.destroy();
+});
 // The main window closing ends the app (the hidden portal window doesn't keep it open).
 app.on("window-all-closed", () => app.quit());

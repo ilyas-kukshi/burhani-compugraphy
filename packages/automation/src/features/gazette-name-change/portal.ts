@@ -18,10 +18,18 @@ export const REAL_PORTAL: PortalUrls = {
 };
 
 export const SERVICE_ID = "2239";
+/** The sub-department that offers the gazette services. */
+export const SUB_DEPARTMENT = "DGPS";
 
 export const paths = {
-  aapleHome: "/en",
+  /** The logged-in home ("/en" shows the public home even when logged in). Has the transaction history. */
+  aapleHome: "/en/Forms/Home",
+  aapleLogin: "/en/Login/Login",
+  /** Industries, Energy and Labour Department's services (the link on the logged-in home; seen 12 Dec 2026). */
+  department: "/en/Department/NotifiedServices?str=2F09BF67795D3D874F709BF6644642113D2888325892D15A",
   callService: "/en/Department/CallService",
+  /** The gazette site's change-of-name page; visiting it (with the hand-off's str) fills the account's name and mobile on the form. */
+  nameLanding: (str: string) => `/Name?str=${encodeURIComponent(str)}`,
   form: "/Name/ChangeInName?LangID=1",
   reopen: (username: string, applicationId: string, districtId: string) =>
     `/Name/ChangeInName?LoginName=${encodeURIComponent(username)}&Appid=${encodeURIComponent(applicationId)}&Dist=${encodeURIComponent(districtId)}&Isold=False`,
@@ -31,6 +39,18 @@ export const paths = {
 export const sel = {
   /** Something only a logged-in Aaple Sarkar page has. */
   aapleLoggedIn: "a[href*='Logout' i], a[href*='LogOff' i], a[href*='SignOut' i]",
+  /** On the department page: sub-department list, the services' radio buttons, its form. */
+  departmentList: "#ddlDepartment",
+  serviceRadio: (serviceId: string) => `input[name='radServices'][value='${serviceId}']`,
+  departmentForm: "#TheForm",
+  /** The account holder's name, filled by the portal once the hand-off is complete. */
+  accountName: "#FullName",
+  /** The preview dialog the first Proceed opens; its read-only boxes repeat the names. */
+  preview: "#divPopup",
+  previewNewFirst: "#FormsPH_lbl_NewFname",
+  previewNewLast: "#FormsPH_lbl_Lname",
+  /** The portal's message box (jquery.msgBox), used for its form errors. */
+  messageBox: ".msgBoxContent",
   form: "#frmName",
   openCategory: "#OpenCategory",
   salutation: "#ddSalutation",

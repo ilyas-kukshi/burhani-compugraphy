@@ -11,6 +11,7 @@ import { FakePortal, OPERATOR } from "@bc/automation/testing";
 import type { Applicant, SubmissionEvent } from "@bc/contracts";
 import { applySubmissionEvent } from "@bc/core";
 import { electronPage } from "../src/main/electronPage.js";
+import { PortalWindow } from "../src/main/portalWindow.js";
 
 const fail = (message: string): never => {
   throw new Error(message);
@@ -101,6 +102,8 @@ async function main() {
   const shot = await page.screenshot();
   if (shot.length < 100) fail("screenshot is empty");
   await portal.stop();
+  await loginInThePortalWindow(false);
+  await loginInThePortalWindow(true);
   console.log("PORTAL E2E OK");
 }
 
@@ -115,3 +118,43 @@ app.whenReady().then(
     ),
   () => app.exit(1),
 );
+
+/**
+ * When the app can't open the service itself, the operator clicks Proceed on Aaple Sarkar. The portal
+ * opens a blank tab and points it at the gazette site afterwards; the app must follow it (the bug of
+ * 12 Dec: the window went white and the strip stayed on "open Change in Name").
+ */
+async function loginInThePortalWindow(serviceFails: boolean) {
+  const portal = new FakePortal();
+  const urls = await portal.start();
+  if (serviceFails) portal.failures.add("call_service");
+  const window = new PortalWindow(urls);
+  const states: string[] = [];
+  window.onStatus((s) => states.push(s));
+  await window.login();
+  const page = window.page();
+  await page.evaluate("() => new Promise((r) => document.readyState === 'complete' ? r() : addEventListener('load', r))");
+  await fill(page, "#UserName", OPERATOR.username);
+  await fill(page, "#Password", OPERATOR.password);
+  await fill(page, "#Captcha", OPERATOR.captcha);
+  await page.click("#btnLogin", { navigation: true });
+  const until = (state: string, ms: number) =>
+    new Promise<void>((resolve, reject) => {
+      if (window.status === state) return resolve();
+      const stop = window.onStatus((s) => s === state && (stop(), resolve()));
+      setTimeout(() => reject(new Error(`no "${state}" after ${ms} ms; states: ${states.join(" → ")}`)), ms);
+    });
+  if (!serviceFails) {
+    await until("ready", 30_000);
+    console.log("  logged in: the app opened Change in Name by itself");
+  } else {
+    await until("needs_service", 30_000);
+    console.log("  the app couldn't open the service; the operator clicks Proceed");
+    await page.click("#btnServiceProceed");
+    await until("ready", 30_000);
+  }
+  if (!(await page.url()).includes("/Name/ChangeInName")) fail(`portal window ended on ${await page.url()}`);
+  console.log("  followed the portal's new tab to the form");
+  window.destroy();
+  await portal.stop();
+}

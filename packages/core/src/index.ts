@@ -41,3 +41,4 @@ export * from "./features/gazette-name-change/submission/ready.js";
 export * from "./features/gazette-name-change/submission/resume.js";
 export * from "./features/gazette-name-change/submission/outcomes.js";
 export * from "./features/gazette-name-change/submission/records.js";
+export * from "./desktop/updates.js";

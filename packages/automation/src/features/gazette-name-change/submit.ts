@@ -43,8 +43,10 @@ async function openForm(page: PortalPage, url: string, urls: PortalUrls): Promis
     } catch {
       return false;
     }
-    // The form is in the page as it loads; a short wait covers slow scripts.
-    return waitFor(page, sel.form, 3000);
+    // The form is in the page as it loads; a short wait covers slow scripts. Without the full hand-off
+    // it opens with the account holder's name empty, and the portal refuses it: not ready.
+    if (!(await waitFor(page, sel.form, 3000))) return false;
+    return page.evaluate<boolean>("(s) => Boolean(document.querySelector(s)?.value?.trim())", sel.accountName);
   };
   if (await tryOpen()) return;
   // Not the form: is the login gone, or only the gazette hand-off, or is the page itself broken?
@@ -106,7 +108,11 @@ async function rejection(page: PortalPage): Promise<string | undefined> {
   const alerts = page.takeDialogs().filter((d) => d.kind === "alert" && d.message.trim()).map((d) => d.message.trim());
   if (alerts.length) return alerts.join(" ");
   const messages = await page.evaluate<string[]>(
-    "() => [...document.querySelectorAll('.field-validation-error, .error, .text-danger')].map((e) => e.innerText.trim()).filter(Boolean)",
+    `(box) => [...document.querySelectorAll(box + ", .field-validation-error, .error, .text-danger")]
+      .filter((e) => e.offsetParent !== null)
+      .map((e) => e.innerText.replace(/\\s+/g, " ").trim().replace(/^-\\s*/, ""))
+      .filter(Boolean)`,
+    sel.messageBox,
   );
   return messages.length ? messages.join(" ") : undefined;
 }
@@ -120,8 +126,16 @@ async function preview(page: PortalPage, input: SubmitInput): Promise<void> {
   for (;;) {
     const refused = await rejection(page);
     if (refused) throw new SubmissionStopped({ kind: "portal_rejected", message: refused });
-    const text = (await pageText(page)).toUpperCase();
-    if (text.includes(newName.first.toUpperCase()) && text.includes(newName.last.toUpperCase())) return;
+    // The portal's preview is a dialog whose read-only boxes repeat the new name.
+    const shown = await page.evaluate<{ open: boolean; first: string; last: string }>(
+      `([box, first, last]) => ({
+        open: Boolean(document.querySelector(box)?.offsetParent),
+        first: document.querySelector(first)?.value ?? "",
+        last: document.querySelector(last)?.value ?? "",
+      })`,
+      [sel.preview, sel.previewNewFirst, sel.previewNewLast],
+    );
+    if (shown.open && shown.first.trim().toUpperCase() === newName.first.toUpperCase() && shown.last.trim().toUpperCase() === newName.last.toUpperCase()) return;
     if (Date.now() > until) throw new SubmissionStopped({ kind: "stopped_before_create", detail: "the preview didn't show what was filled" });
     await new Promise((r) => setTimeout(r, 300));
   }

@@ -1,5 +1,5 @@
 import { BrowserWindow, session as electronSession } from "electron";
-import { openService, paths, portalStatus, REAL_PORTAL, sel, type PortalPage, type PortalUrls } from "@bc/automation";
+import { completeHandOff, openService, paths, portalStatus, REAL_PORTAL, sel, type PortalPage, type PortalUrls } from "@bc/automation";
 import type { PortalState } from "@bc/contracts";
 import { electronPage } from "./electronPage.js";
 
@@ -59,11 +59,17 @@ export class PortalWindow {
       title: "Aaple Sarkar",
       webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
     });
-    // The portal opens the gazette site in a new tab; keep everything in this one window.
-    win.webContents.setWindowOpenHandler(({ url }) => {
-      void win.loadURL(url);
-      return { action: "deny" };
-    });
+    // The portal opens the gazette site in a new tab, often as a blank tab first that it points at the
+    // gazette address once its request returns (or a form posted into it). Let that tab open, hidden,
+    // in the same login, and bring the gazette page back into this window as soon as it arrives.
+    win.webContents.setWindowOpenHandler(() => ({
+      action: "allow",
+      overrideBrowserWindowOptions: {
+        show: false,
+        webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
+      },
+    }));
+    win.webContents.on("did-create-window", (child) => this.adoptTab(child));
     win.on("close", (e) => {
       if (this.quitting) return;
       e.preventDefault();
@@ -74,6 +80,21 @@ export class PortalWindow {
     this.win = win;
     this.pageCache = electronPage(win.webContents);
     return win;
+  }
+
+  /** A tab the portal opened: once it reaches the gazette site, its page moves into the portal window. */
+  private adoptTab(child: BrowserWindow) {
+    const giveUp = setTimeout(() => !child.isDestroyed() && child.destroy(), 120_000);
+    const arrived = (_e: unknown, url: string) => {
+      if (!url.startsWith(this.urls.gazette)) return;
+      clearTimeout(giveUp);
+      // The gazette site set its login cookie while this tab loaded; the same address works in the portal window.
+      void this.win?.loadURL(url).catch(() => undefined);
+      if (!child.isDestroyed()) child.destroy();
+    };
+    child.webContents.on("did-navigate", arrived);
+    child.webContents.on("did-redirect-navigation", arrived);
+    child.on("closed", () => clearTimeout(giveUp));
   }
 
   page(): PortalPage {
@@ -106,25 +127,34 @@ export class PortalWindow {
     const win = this.window();
     win.show();
     win.focus();
-    if (this.state !== "needs_service") await win.loadURL(this.urls.aapleSarkar + paths.aapleHome).catch(() => undefined);
+    if (this.state !== "needs_service") await win.loadURL(this.urls.aapleSarkar + paths.aapleLogin).catch(() => undefined);
     this.stopLoginWatch();
+    this.triedService = false;
     this.loginWatch = setInterval(() => void this.watchLogin(), 2000);
   }
 
   private watching = false;
+  /** The app opens the service once per login; if that fails, the operator's own clicks are left alone. */
+  private triedService = false;
   private async watchLogin() {
     if (this.watching) return;
     this.watching = true;
     try {
       const page = this.page();
       const url = await page.url();
-      // The operator opened the service themselves: the gazette form is ready.
-      if (url.startsWith(this.urls.gazette) && (await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.form).catch(() => false))) return this.loggedIn();
+      // The operator opened the service themselves: any gazette page means the hand-off happened.
+      if (url.startsWith(this.urls.gazette)) {
+        if (await completeHandOff(page, this.urls).catch(() => false)) return this.loggedIn();
+        return;
+      }
       if (!url.startsWith(this.urls.aapleSarkar)) return;
       const inside = await page.evaluate<boolean>("(s) => !!document.querySelector(s)", sel.aapleLoggedIn).catch(() => false);
-      if (!inside) return;
+      if (!inside || this.triedService) return;
+      this.triedService = true;
       if (await openService(page, this.urls).catch(() => false)) return this.loggedIn();
       this.set("needs_service");
+      // Back to the home page, where the operator can open the service from the menus.
+      await page.goto(this.urls.aapleSarkar + paths.aapleHome).catch(() => undefined);
     } finally {
       this.watching = false;
     }

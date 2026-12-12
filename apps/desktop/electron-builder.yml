@@ -1,5 +1,7 @@
-# Installers for the desktop app (spec 0004). Unsigned for now: the first open shows the system's
-# warning (Mac: System Settings → Privacy & Security → Open Anyway; Windows: More info → Run anyway).
+# Installers for the desktop app (spec 0004) and its updates (spec 0007). No paid signature: the first
+# open shows the system's warning (Mac: System Settings → Privacy & Security → Open Anyway; Windows: More
+# info → Run anyway). The Mac app is signed ad hoc, so macOS treats it as one consistent app instead of
+# calling it "damaged".
 appId: com.burhanicompugraphy.desktop
 electronVersion: 45.7.0
 productName: Burhani Compugraphy
@@ -22,7 +24,13 @@ mac:
   target:
     - target: dmg
       arch: [arm64, x64]
-  identity: null
+    # The zip is what the app downloads to update itself (spec 0007).
+    - target: zip
+      arch: [arm64, x64]
+  artifactName: Burhani-Compugraphy-${version}-mac-${arch}.${ext}
+  identity: "-"
+  # Ad-hoc signing with the hardened runtime would refuse Electron's own (differently signed) frameworks.
+  hardenedRuntime: false
 dmg:
   artifactName: Burhani-Compugraphy-${version}-mac-${arch}.dmg
 win:
@@ -33,3 +41,9 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   artifactName: Burhani-Compugraphy-${version}-windows-setup.exe
+# Where the Windows updater looks (written into the app as app-update.yml). Releases are uploaded by
+# the desktop workflow's release job, never by electron-builder itself (--publish never).
+publish:
+  provider: github
+  owner: ilyas-kukshi
+  repo: burhani-compugraphy-releases

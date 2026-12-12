@@ -2,7 +2,7 @@
 // Builds the desktop app into apps/desktop/app/, the folder electron-builder packages:
 //   app/main.cjs, app/preload.cjs     (main process and preload, bundled with esbuild)
 //   app/dist/renderer/                 (the screens, built with Vite)
-//   app/package.json                   (only sharp, the one native dependency, is installed there)
+//   app/package.json                   (sharp, the one native dependency, and electron-updater are installed there)
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -16,7 +16,7 @@ const pkg = JSON.parse(readFileSync(join(here, "package.json"), "utf8"));
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
-const common = { bundle: true, platform: "node", format: "cjs", target: "node22", sourcemap: false, logLevel: "warning", external: ["electron", "sharp"] };
+const common = { bundle: true, platform: "node", format: "cjs", target: "node22", sourcemap: false, logLevel: "warning", external: ["electron", "sharp", "electron-updater"] };
 await build({ ...common, entryPoints: [join(here, "src/main/index.ts")], outfile: join(out, "main.cjs") });
 await build({ ...common, entryPoints: [join(here, "src/preload.ts")], outfile: join(out, "preload.cjs") });
 
@@ -33,7 +33,7 @@ writeFileSync(
       description: "Burhani Compugraphy desktop app",
       author: "Burhani Compugraphy",
       main: "main.cjs",
-      dependencies: { sharp: pkg.dependencies.sharp },
+      dependencies: { sharp: pkg.dependencies.sharp, "electron-updater": pkg.dependencies["electron-updater"] },
     },
     null,
     2,

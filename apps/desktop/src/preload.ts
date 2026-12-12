@@ -27,6 +27,12 @@ const bridge: DesktopBridge = {
       return () => ipcRenderer.removeListener(CHANNELS.changed, handler);
     },
   },
+  updates: {
+    state: () => ipcRenderer.invoke(CHANNELS.updatesState),
+    onState: (listener) => on(CHANNELS.updatesChanged, listener),
+    check: () => ipcRenderer.invoke(CHANNELS.updatesCheck),
+    restart: () => ipcRenderer.invoke(CHANNELS.updatesRestart),
+  },
   portal: {
     status: () => ipcRenderer.invoke(CHANNELS.portalStatus),
     recheck: () => ipcRenderer.invoke(CHANNELS.portalRecheck),

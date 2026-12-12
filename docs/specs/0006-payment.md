@@ -1,6 +1,6 @@
 # Spec 0006: Paying, and receipts
 
-Status: **draft, questions answered** (2026-12-12)
+Status: **approved** (2026-12-12)
 Workflow: spec → plan → build (tests first)
 Depends on: spec 0005 (Submitted applicants with their application ID; the portal window and login).
 Portal facts: `docs/portals/gazette-name-change.md` (payment summary, gateway).

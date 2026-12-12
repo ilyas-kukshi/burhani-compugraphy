@@ -1,6 +1,6 @@
 # Plan 0006: Paying, and receipts
 
-Implements [spec 0006](../specs/0006-payment.md). Status: **draft** (2026-12-12).
+Implements [spec 0006](../specs/0006-payment.md). Status: **approved** (2026-12-12).
 
 ## Approach in one paragraph
 

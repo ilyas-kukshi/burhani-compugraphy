@@ -18,6 +18,10 @@ on:
 jobs:
   mac:
     runs-on: macos-latest
+    env:
+      # Sign ad hoc on pull requests too (electron-builder skips signing there by default), so what's
+      # tested is what's released. Without it the app's signature is incomplete: macOS's "damaged".
+      CSC_FOR_PULL_REQUEST: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

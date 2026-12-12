@@ -95,7 +95,7 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
               {view ? "Link folder again" : "Link folder"}
             </Button>
           )}
-          <p className={styles.muted}>Name each file for its slot: photo, photo-proof-aadhaar, address-proof-electricity-bill, legal-affidavit, application-form…</p>
+          <p className={styles.muted}>Name each file for its slot, for example: photo, form, aadhaar, pp-pan, ap-eb, aff, mc.</p>
         </section>
       </main>
     );

@@ -1,12 +1,17 @@
 import { SLOT_KINDS, type SlotGroup, type SlotId } from "@bc/contracts";
 
 /**
- * Upload slots from file names (spec 0004, feature notes "Documents"). Any case; spaces, hyphens and
- * underscores are the same; .jpg, .jpeg or .pdf; "-<n>" at the end numbers the pages. Unknown names
- * are reported, never guessed.
+ * Upload slots from file names (spec 0004; short forms spec 0008). Any case; spaces, hyphens and
+ * underscores are the same; .jpg, .jpeg or .pdf; "-<n>" at the end numbers the pages. A name is an
+ * optional group, then the document, spelled exactly as in the tables below. Unknown names are reported,
+ * never guessed.
  */
+export type FlexibleDocument = "aadhaar" | "birth";
+
 export type ParsedName =
   | { kind: "file"; slot: SlotId; page?: number }
+  /** Aadhaar or birth certificate without a group: placed after the other files (spec 0008). */
+  | { kind: "flexible"; document: FlexibleDocument; page?: number }
   | { kind: "ignored" }
   | { kind: "unknown"; reason: "name" | "type" };
 
@@ -22,24 +27,66 @@ export interface FolderNames {
   problems: FileProblem[];
 }
 
-const GROUP_PREFIX: Record<SlotGroup, string> = {
-  photo: "photo",
-  photo_proof: "photo-proof",
-  address_proof: "address-proof",
-  legal: "legal",
-  age_proof: "age-proof",
-  application_form: "application-form",
+type GroupWithKinds = "photo_proof" | "address_proof" | "legal" | "age_proof";
+
+/** Group short forms (spec 0008). */
+const GROUP_NAMES: Record<GroupWithKinds, string[]> = {
+  photo_proof: ["photo-proof", "pp", "id", "id-proof"],
+  address_proof: ["address-proof", "ap", "addr", "add", "address"],
+  legal: ["legal", "lgl"],
+  age_proof: ["age-proof", "age", "agp"],
 };
 
-/** Every slot, keyed by its normalised file name (e.g. "photo-proof-aadhaar"). */
-const BY_NAME: Map<string, SlotId> = new Map(
-  (Object.keys(SLOT_KINDS) as SlotGroup[]).flatMap((group) => {
-    const kinds = SLOT_KINDS[group] as readonly string[];
-    return kinds.length === 0
-      ? [[GROUP_PREFIX[group], group as SlotId] as const]
-      : kinds.map((kind) => [`${GROUP_PREFIX[group]}-${kind}`, `${group}:${kind}` as SlotId] as const);
-  }),
-);
+interface DocumentName {
+  spellings: string[];
+  /** Group → the slot kind in that group. */
+  in: Partial<Record<GroupWithKinds, string>>;
+  /** Without a group: one slot, or placed later (Aadhaar, birth certificate). */
+  alone: SlotId | FlexibleDocument;
+}
+
+const AADHAAR = ["aadhaar", "aadhar", "adhaar", "adhar", "adhr", "aadhr", "adh", "uid", "uidai", "aadhaar-card"];
+
+/** Document spellings (spec 0008 tables). The long names of spec 0004 are among them. */
+const DOCUMENTS: DocumentName[] = [
+  { spellings: AADHAAR, in: { photo_proof: "aadhaar", address_proof: "aadhaar" }, alone: "aadhaar" },
+  { spellings: ["pan", "pan-card", "pancard"], in: { photo_proof: "pan" }, alone: "photo_proof:pan" },
+  { spellings: ["driving-licence", "driving-license", "driving", "licence", "license", "dl"], in: { photo_proof: "driving-licence" }, alone: "photo_proof:driving-licence" },
+  { spellings: ["election-card", "election", "voter", "voter-id", "voterid", "epic", "ec"], in: { photo_proof: "election-card" }, alone: "photo_proof:election-card" },
+  { spellings: ["passport", "ppt"], in: { photo_proof: "passport" }, alone: "photo_proof:passport" },
+  {
+    spellings: ["electricity-bill", "electricity", "electric", "elec", "eb", "ebill", "light-bill", "lightbill", "bill", "mseb", "msedcl"],
+    in: { address_proof: "electricity-bill" },
+    alone: "address_proof:electricity-bill",
+  },
+  { spellings: ["ration-card", "ration", "rc"], in: { address_proof: "ration-card" }, alone: "address_proof:ration-card" },
+  { spellings: ["affidavit", "aff", "affi", "afdvt", "affidavid", "afidavit", "affadavit"], in: { legal: "affidavit" }, alone: "legal:affidavit" },
+  { spellings: ["marriage-certificate", "marriage", "mc", "mrg"], in: { legal: "marriage-certificate" }, alone: "legal:marriage-certificate" },
+  { spellings: ["leaving-certificate", "leaving", "slc", "school-leaving", "lc"], in: { legal: "leaving-certificate" }, alone: "legal:leaving-certificate" },
+  { spellings: ["birth-certificate", "birth", "bc", "birth-cert"], in: { legal: "birth-certificate", age_proof: "birth-certificate" }, alone: "birth" },
+  { spellings: ["lc-bonafide", "bonafide", "bona-fide"], in: { age_proof: "lc-bonafide" }, alone: "age_proof:lc-bonafide" },
+  { spellings: ["photo", "pic", "picture"], in: {}, alone: "photo" },
+  { spellings: ["application-form", "form", "app-form", "appform", "application"], in: {}, alone: "application_form" },
+];
+
+const BY_SPELLING = new Map(DOCUMENTS.flatMap((d) => d.spellings.map((sp) => [sp, d] as const)));
+/** Longest first, so "id-proof-pan" is read as "id-proof" + "pan", not "id" + "proof-pan". */
+const GROUP_PREFIXES = (Object.entries(GROUP_NAMES) as Array<[GroupWithKinds, string[]]>)
+  .flatMap(([group, names]) => names.map((name) => ({ group, prefix: `${name}-` })))
+  .sort((a, b) => b.prefix.length - a.prefix.length);
+
+type Target = { slot: SlotId } | { document: FlexibleDocument };
+
+function target(base: string): Target | undefined {
+  const alone = BY_SPELLING.get(base);
+  if (alone) return alone.alone === "aadhaar" || alone.alone === "birth" ? { document: alone.alone } : { slot: alone.alone };
+  for (const { group, prefix } of GROUP_PREFIXES) {
+    if (!base.startsWith(prefix)) continue;
+    const kind = BY_SPELLING.get(base.slice(prefix.length))?.in[group];
+    if (kind) return { slot: `${group}:${kind}` as SlotId };
+  }
+  return undefined;
+}
 
 const IGNORED = /^(\.|~\$)|^(thumbs\.db|desktop\.ini)$/i;
 const EXTENSION = /\.(jpe?g|pdf)$/i;
@@ -55,11 +102,13 @@ export function parseFileName(name: string): ParsedName {
   const dot = name.lastIndexOf(".");
   const base = normalise(dot > 0 ? name.slice(0, dot) : name);
   const pageMatch = /^(.*)-(\d+)$/.exec(base);
-  const known = BY_NAME.get(base) ?? (pageMatch ? BY_NAME.get(pageMatch[1]!) : undefined);
-  if (!known) return { kind: "unknown", reason: "name" };
+  const whole = target(base);
+  const paged = whole ? undefined : pageMatch ? target(pageMatch[1]!) : undefined;
+  const found = whole ?? paged;
+  if (!found) return { kind: "unknown", reason: "name" };
   if (!EXTENSION.test(name)) return { kind: "unknown", reason: "type" };
-  if (BY_NAME.get(base)) return { kind: "file", slot: known };
-  return { kind: "file", slot: known, page: Number(pageMatch![2]) };
+  const page = paged ? { page: Number(pageMatch![2]) } : {};
+  return "slot" in found ? { kind: "file", slot: found.slot, ...page } : { kind: "flexible", document: found.document, ...page };
 }
 
 /** "photo proof (driving licence)", "application form". */
@@ -75,12 +124,17 @@ const shortName = (slot: SlotId) => {
   return group === "legal" && kind ? kind.replace(/-/g, " ") : group.replace(/_/g, " ");
 };
 
-export function readFileNames(names: string[]): FolderNames {
+export function readFileNames(names: string[], { minor = false }: { minor?: boolean } = {}): FolderNames {
   const problems: FileProblem[] = [];
   const bySlot = new Map<SlotId, Array<{ name: string; page?: number }>>();
+  const flexible = new Map<FlexibleDocument, Array<{ name: string; page?: number }>>();
   for (const name of [...names].sort()) {
     const parsed = parseFileName(name);
     if (parsed.kind === "ignored") continue;
+    if (parsed.kind === "flexible") {
+      flexible.set(parsed.document, [...(flexible.get(parsed.document) ?? []), { name, ...(parsed.page !== undefined ? { page: parsed.page } : {}) }]);
+      continue;
+    }
     if (parsed.kind === "unknown") {
       problems.push({
         file: name,
@@ -91,6 +145,23 @@ export function readFileNames(names: string[]): FolderNames {
     const list = bySlot.get(parsed.slot) ?? [];
     list.push({ name, ...(parsed.page !== undefined ? { page: parsed.page } : {}) });
     bySlot.set(parsed.slot, list);
+  }
+
+  // Spec 0008: Aadhaar and birth certificate without a group go where no other file does.
+  const groupFilled = (group: SlotGroup) => [...bySlot.keys()].some((slot) => slot.startsWith(`${group}:`));
+  const aadhaar = flexible.get("aadhaar");
+  if (aadhaar) {
+    const into = (["photo_proof", "address_proof"] as const).filter((g) => !groupFilled(g));
+    if (into.length === 0) {
+      for (const f of aadhaar) problems.push({ file: f.name, message: `${f.name} isn't needed: photo proof and address proof are already there. Remove it.` });
+    }
+    for (const group of into) bySlot.set(`${group}:aadhaar` as SlotId, [...(bySlot.get(`${group}:aadhaar` as SlotId) ?? []), ...aadhaar]);
+  }
+  const birth = flexible.get("birth");
+  if (birth) {
+    const ageProof = minor && !groupFilled("age_proof");
+    bySlot.set("legal:birth-certificate", [...(bySlot.get("legal:birth-certificate") ?? []), ...birth]);
+    if (ageProof) bySlot.set("age_proof:birth-certificate", [...birth]);
   }
 
   const slots: Partial<Record<SlotId, string[]>> = {};

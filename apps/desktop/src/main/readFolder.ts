@@ -45,7 +45,7 @@ export async function readApplicantFolder({ applicantId, folder, details, prepar
 
   const entries = await readdir(folder, { withFileTypes: true });
   const names = entries.filter((e) => e.isFile()).map((e) => e.name);
-  const { slots: byName, problems } = readFileNames(names);
+  const { slots: byName, problems } = readFileNames(names, { minor: details.minor });
   const preparedDir = join(preparedRoot, applicantId);
   await rm(preparedDir, { recursive: true, force: true });
   await mkdir(preparedDir, { recursive: true });

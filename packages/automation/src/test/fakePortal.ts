@@ -68,6 +68,9 @@ const UPLOAD_SLOTS: Array<[group: number, id: number, label: string]> = [
   [10, 2622, "Downloaded application form"],
 ];
 
+/** The real form opens with one unrelated village already in the list (seen 12 Dec 2026: "Kari"). */
+const STALE_VILLAGE = '<option value="">Select One</option><option value="901109">Kari</option>';
+
 const DEPARTMENT_STR = "2F09BF67795D3D874F709BF6644642113D2888325892D15A";
 
 /** The portal's salutation options (ids as on the real form, 12 Dec 2026). */
@@ -286,7 +289,7 @@ export class FakePortal {
     if (path === "/Religion/FillDropDownList") {
       const id = url.searchParams.get("id") ?? "";
       const key = url.searchParams.get("key");
-      await new Promise((r) => setTimeout(r, 150));
+      await new Promise((r) => setTimeout(r, 400));
       const list = key === "SubDistrict" ? (TALUKAS[id] ?? []) : key === "Village" ? (VILLAGES[id] ?? []).filter((v) => !this.removedVillages.has(v.Value)) : [];
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify(list));
@@ -379,9 +382,9 @@ export class FakePortal {
       ${text("Address", "Address", 'maxlength="100"')}
       ${text("EmailID", "Email")}
       ${text("Uid", "Aadhaar")}
-      <label>District <select id="DistrictId" name="DistrictId" onchange="loadList(this.value, 'SubDistrict', 'TalukaId'); clearList('VillageId')">${options(DISTRICTS, d)}</select></label>
+      <label>District <select id="DistrictId" name="DistrictId" onchange="loadList(this.value, 'SubDistrict', 'TalukaId')">${options(DISTRICTS, d)}</select></label>
       <label>Taluka <select id="TalukaId" name="TalukaId" onchange="loadList(this.value, 'Village', 'VillageId')">${options(d ? (TALUKAS[d] ?? []) : [], t)}</select></label>
-      <label>Village <select id="VillageId" name="VillageId">${options(t ? (VILLAGES[t] ?? []) : [], app?.fields.VillageId)}</select></label>
+      <label>Village <select id="VillageId" name="VillageId">${t ? options(VILLAGES[t] ?? [], app?.fields.VillageId) : STALE_VILLAGE}</select></label>
       ${text("PinCode", "Pincode")}
       ${text("FrmFirstName", "Old first name")} ${text("FrmMiddleName", "Old middle name")} ${text("FrmLastName", "Old last name")}
       ${text("ToFrtName", "New first name")} ${text("ToMiddleName", "New middle name")} ${text("ToLastName", "New last name")}
@@ -399,11 +402,12 @@ export class FakePortal {
       var previewed = false;
       var rejectEmail = ${this.failures.has("reject_email")};
       function changeSalutation() { var s = document.getElementById("ddSalutation").value; if (s === "${MR}") document.getElementById("Gender").value = "M"; }
-      function clearList(id) { document.getElementById(id).innerHTML = '<option value="">--Select One--</option>'; }
+      // As the real portal's FillDropdownList: the old options stay until the answer arrives, then
+      // "Select One" (value -1) and the new ones. Nothing clears the village list when the district changes.
       function loadList(parent, key, target) {
-        clearList(target);
         fetch("/Religion/FillDropDownList?id=" + parent + "&key=" + key).then(function (r) { return r.json(); }).then(function (list) {
           var el = document.getElementById(target);
+          el.innerHTML = '<option value="-1">Select One</option>';
           list.forEach(function (o) { var opt = document.createElement("option"); opt.value = o.Value; opt.text = o.Text; el.appendChild(opt); });
         });
       }

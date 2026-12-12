@@ -138,7 +138,8 @@ app.whenReady().then(async () => {
   portal = new PortalWindow(aaple && gazette ? { aapleSarkar: aaple, gazette } : undefined);
   const journal = new Journal(join(data(), "journal"));
   void journal.prune();
-  const locations = new LocationsStore(join(data(), "live-lists.json"));
+  // v2: lists saved before 0.1.14 could hold the form's stale village box instead of the portal's list.
+  const locations = new LocationsStore(join(data(), "live-lists-v2.json"));
   const send = (channel: string, ...args: unknown[]) => window?.webContents.send(channel, ...args);
   const submissions = new Submissions({
     api: () => api,

@@ -22,7 +22,7 @@ export async function readAllLists(
       `async ([id, key]) => {
         const r = await fetch("/Religion/FillDropDownList?id=" + encodeURIComponent(id) + "&key=" + key, { credentials: "include" });
         if (!r.ok) throw new Error("List " + key + " " + id + ": " + r.status);
-        return (await r.json()).map((o) => ({ id: String(o.Value), name: String(o.Text).trim() })).filter((o) => o.id && o.id !== "0");
+        return (await r.json()).map((o) => ({ id: String(o.Value), name: String(o.Text).trim() })).filter((o) => o.id && o.id !== "0" && o.id !== "-1");
       }`,
       [id, key],
     );

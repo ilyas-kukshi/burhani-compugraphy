@@ -98,6 +98,12 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
   Email Id."; date-of-birth problems use `alert()`.
 - **Preview**: the first successful Proceed opens a jQuery UI dialog `#divPopup` whose read-only boxes
   repeat the names (`#FormsPH_lbl_NewFname`, `#FormsPH_lbl_Lname`, …); the second Proceed submits.
+- **Taluka and village lists** (`FillTaluka()` / `FillVillage()` → `FillDropdownList`): the page asks
+  `/Religion/FillDropDownList?id=<parent>&key=SubDistrict|Village` and only then replaces the list box
+  ("Select One" is value `-1`). Until the answer arrives (100–500 ms) the box keeps its old options, and a
+  new form opens with an unrelated village already in the village box ("Kari", 901109). So the app reads
+  the lists with the same request, never from the boxes, and waits for the box to contain its choice.
+  Mumbai City → taluka Mumbai City (9004) → village Mumbai City (900004).
 - **Salutations** (`#ddSalutation`, values are ids): Shrimati, Kumar, Mr., Shri, Kumari, Ms, Mrs.
   Gender: M, F, T. District list starts with "Select One".
 

@@ -24,15 +24,15 @@ describe("Settings: Portal account", () => {
     const { user, backend } = setup();
     const username = await screen.findByLabelText("Aaple Sarkar username");
     await user.type(username, "burhani");
-    await user.type(screen.getByLabelText("Date of birth"), "1967-05-25");
+    await user.type(screen.getByLabelText("Date of birth"), "1970-08-15");
     await user.type(screen.getByLabelText("Email"), "juzar@gmail.com");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Enter the date of birth as dd/mm/yyyy.")).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Date of birth"));
-    await user.type(screen.getByLabelText("Date of birth"), "25/05/1967");
+    await user.type(screen.getByLabelText("Date of birth"), "15/08/1970");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved. Every new application uses these details.")).toBeInTheDocument();
-    expect(backend.portalAccount).toMatchObject({ username: "burhani", salutation: "MR", gender: "M", dateOfBirth: "25/05/1967", email: "juzar@gmail.com" });
+    expect(backend.portalAccount).toMatchObject({ username: "burhani", salutation: "MR", gender: "M", dateOfBirth: "15/08/1970", email: "juzar@gmail.com" });
   });
 
   it("shows the details read-only to Staff", async () => {

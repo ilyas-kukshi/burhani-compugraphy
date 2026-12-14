@@ -112,7 +112,7 @@ describe("What happened", () => {
 
 // Spec 0006: paying, in the strip.
 describe("paying", () => {
-  const base = { applicantId: "ap-10", name: "JOHN DOE", applicationId: "2651990042239600378808" };
+  const base = { applicantId: "ap-10", name: "JOHN DOE", applicationId: "2651990000000000978808" };
 
   it("shows the QR step with I've paid, Show a new QR and Cancel", async () => {
     const portal = samplePortal("ready");

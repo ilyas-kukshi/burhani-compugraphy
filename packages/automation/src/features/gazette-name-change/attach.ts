@@ -23,7 +23,7 @@ const T = (category: number, related: RegExp, info: string): Target => ({ catego
 const ATTACH: Record<SlotId, Target> = {
   photo: T(11, /^photo$/i, "Photo"),
   "photo_proof:aadhaar": T(1, /adh?a+r/i, "PhotoProof"),
-  "photo_proof:pan": T(1, /\bpan\b/i, "PhotoProof"),
+  "photo_proof:pan": T(1, /^pan\b|^pan\s*card|pancard/i, "PhotoProof"), // the portal writes "PanCard"
   "photo_proof:driving-licence": T(1, /driving|licen[cs]e/i, "PhotoProof"),
   "photo_proof:election-card": T(1, /election|voter/i, "PhotoProof"),
   "photo_proof:passport": T(1, /passport/i, "PhotoProof"),
@@ -38,6 +38,30 @@ const ATTACH: Record<SlotId, Target> = {
   "legal:birth-certificate": T(9, /birth/i, "LegalDocument"),
   application_form: T(10, /application form/i, "ApplicationForm"),
 };
+/**
+ * The Related Document options on the real page (read 15 Dec 2026, every Document Type), for tests: each
+ * slot must match exactly one option of its type.
+ */
+export const REAL_RELATED: Record<number, string[]> = {
+  1: ["Adhar Card", "Driving licence", "PanCard", "Election Card", "Passport"],
+  2: ["Adhar Card", "Ration Card", "Electricity Bill"],
+  4: ["Birth Certificate", "LC / Bonafide certificate"],
+  9: ["Marriage Certificate", "Affidavit", "Leaving Certificate", "Birth Certificate"],
+  10: ["Downloaded Application Form"],
+  11: ["Photo"],
+};
+
+/** The option a slot takes from a list of its type's options (exactly one), for tests and the page alike. */
+export function relatedOptionFor(slot: SlotId, options: string[]): string[] {
+  const target = ATTACH[slot];
+  const matches = options.filter((o) => target.related.test(o));
+  return matches.length === 0 && SINGLE_KIND.has(target.category) && options.length === 1 ? options : matches;
+}
+
+export const categoryOf = (slot: SlotId) => ATTACH[slot].category;
+
+/** Document Types with one kind of document: Application Form (10), Photo (11). */
+const SINGLE_KIND = new Set([10, 11]);
 const TYPE_NAMES: Record<number, RegExp> = { 1: /photo proof/i, 2: /address proof/i, 4: /age proof/i, 9: /legal/i, 10: /application form/i, 11: /^photo$/i };
 
 const sel = {
@@ -82,6 +106,17 @@ async function refusal(page: PortalPage): Promise<string | undefined> {
 
 const stop = (applicationId: string, detail: string) => new SubmissionStopped({ kind: "update_failed", applicationId, detail });
 
+/** The Related Document options once the portal has filled them for this type (all carry its number). */
+async function relatedListFor(page: PortalPage, category: number, timeoutMs = 20_000): Promise<Array<{ value: string; text: string }>> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const options = (await waitForOptions(page, sel.related, 1_000).catch(() => [])).filter((o) => o.text && !/^-+\s*select\s*-+$/i.test(o.text.trim()));
+    if (options.length > 0 && options.every((o) => o.value === String(category))) return options;
+    if (Date.now() > until) return [];
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
+
 /** Deletes every listed document, one row at a time (each Delete reloads the page). */
 export async function deleteAll(page: PortalPage, applicationId: string): Promise<void> {
   for (let guard = 0; guard < 40; guard++) {
@@ -100,9 +135,13 @@ export async function addDocument(page: PortalPage, applicationId: string, slot:
   const label = slot.replace(/[_:-]/g, " ");
   const before = (await readAttached(page)).length;
   await choose(page, sel.category, String(target.category));
-  // The related list is filled a moment later by the portal; its options all carry the type's number.
-  const options = await waitForOptions(page, sel.related).catch(() => []);
-  const matches = options.filter((o) => o.text && !/^-+\s*select\s*-+$/i.test(o.text) && target.related.test(o.text));
+  // The related list is refilled a moment later by the portal; until then it still shows the previous
+  // type's list (after an Add, the page comes back on the last choice, e.g. Address Proof → Adhar Card).
+  // The new list is the one whose options all carry this type's number.
+  const options = await relatedListFor(page, target.category);
+  // Photo and Application Form hold one kind each: their only option, whatever its exact wording.
+  const names = relatedOptionFor(slot, options.map((o) => o.text));
+  const matches = options.filter((o) => names.includes(o.text));
   if (matches.length !== 1) throw stop(applicationId, matches.length ? `the portal lists several kinds that fit the ${label}` : `the portal has no place for the ${label}`);
   // By name: every option carries the same value (the type's number); the portal reads the name.
   const picked = await page.evaluate<boolean>(
@@ -116,13 +155,15 @@ export async function addDocument(page: PortalPage, applicationId: string, slot:
     }`,
     [sel.related, matches[0]!.text.trim()],
   );
-  if (!picked) throw stop(applicationId, `the ${label} couldn't be chosen on the portal`);
+  const state = await page.evaluate<string>(`() => (document.querySelector("#CascadingDropAttach_ClientState") || {}).value || ""`);
+  if (!picked || (state && !state.startsWith(`${target.category}:::`))) throw stop(applicationId, `the ${label} couldn't be chosen on the portal`);
   await page.setFiles(sel.file, [path]);
   await fill(page, sel.info, target.info);
   page.takeDialogs();
   await page.click(sel.add, { navigation: true, timeoutMs: LONG }).catch(() => undefined);
   const rows = await readAttached(page);
-  if (rows.length !== before + 1 || !rows.some((r) => TYPE_NAMES[target.category]!.test(r.type) && target.related.test(r.related))) {
+  const fits = (r: AttachedRow) => TYPE_NAMES[target.category]!.test(r.type) && (SINGLE_KIND.has(target.category) || target.related.test(r.related));
+  if (rows.length !== before + 1 || !rows.some(fits)) {
     const refused = await refusal(page);
     throw stop(applicationId, refused ? `the portal didn't take the ${label}: ${refused}` : `the ${label} wasn't added`);
   }
@@ -133,6 +174,8 @@ export async function replaceDocuments(page: PortalPage, applicationId: string, 
   await deleteAll(page, applicationId);
   for (const f of files) await addDocument(page, applicationId, f.slot, f.path);
   const rows = await readAttached(page);
-  const all = files.every((f) => rows.filter((r) => TYPE_NAMES[ATTACH[f.slot].category]!.test(r.type) && ATTACH[f.slot].related.test(r.related)).length === 1);
+  const all = files.every(
+    (f) => rows.filter((r) => TYPE_NAMES[ATTACH[f.slot].category]!.test(r.type) && (SINGLE_KIND.has(ATTACH[f.slot].category) || ATTACH[f.slot].related.test(r.related))).length === 1,
+  );
   if (rows.length !== files.length || !all) throw stop(applicationId, `the portal lists ${rows.length} documents, expected ${files.length}`);
 }

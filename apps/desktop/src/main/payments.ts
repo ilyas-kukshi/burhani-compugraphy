@@ -165,7 +165,7 @@ export class Payments {
     this.quietRunning = true;
     try {
       const api = this.deps.api();
-      if (!api || !(await api.listApplicants()).some((a) => a.stage === "submitted" && a.applicationId)) return;
+      if (!api || !(await api.listApplicants()).some((a) => a.stage !== "paid" && a.applicationId)) return;
       await this.checkAll();
     } catch (e) {
       console.error("Payment check failed:", e);
@@ -233,13 +233,16 @@ export class Payments {
     this.update({ step: "failed", message: e instanceof Error ? e.message : "Something went wrong; nothing was paid." });
   }
 
-  /** Check payments: every Submitted applicant the portal shows as paid moves to Paid, with its receipt. */
+  /**
+   * Check payments: every applicant the portal has (Submitted, Needs fix after creation, a change waiting)
+   * that its pay slip shows paid moves to Paid, with its receipt.
+   */
   async checkAll(): Promise<{ paid: number; receiptsMissing: number }> {
     if (this.deps.submissionRunning()) throw new Error("Wait for the submission to finish.");
     const api = this.api();
     let paid = 0;
     let receiptsMissing = 0;
-    for (const summary of (await api.listApplicants()).filter((a) => a.stage === "submitted" && a.applicationId)) {
+    for (const summary of (await api.listApplicants()).filter((a) => a.stage !== "paid" && a.applicationId)) {
       const applicant = await api.getApplicant(summary.id);
       if (!applicant.portal) continue;
       let row: Paid | undefined;

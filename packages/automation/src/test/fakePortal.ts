@@ -34,6 +34,8 @@ export type Failure =
   | "receipt_empty"
   /** The attached-documents page refuses an added document. */
   | "attach_refused"
+  /** The attached-documents page names the one Photo / Application Form option differently. */
+  | "attach_other_wording"
   /** A saved payment-summary address no longer works when opened directly (only by following the portal's own links). */
   | "summary_link_expired"
   /** CallService doesn't give the gazette address (the operator must open the service). */
@@ -90,8 +92,8 @@ const UPLOAD_SLOTS: Array<[group: number, id: number, label: string]> = [
 
 /**
  * The attached-documents page (spec 0010, as seen 12 Dec 2026): Document Type numbers, the related
- * document names (seen: "Adhar Card", the legal ones, "Downloaded Application Form", "Photo"; the rest
- * assumed), and the Information the first upload fills in.
+ * document names (every list read on the real page 15 Dec 2026), and the Information the first upload
+ * fills in.
  */
 const ATTACH_CATEGORIES: Array<[number, string, string]> = [
   [1, "Photo Proof", "PhotoProof"],
@@ -102,9 +104,9 @@ const ATTACH_CATEGORIES: Array<[number, string, string]> = [
   [11, "Photo", "Photo"],
 ];
 const RELATED: Record<number, string> = {
-  2606: "Driving Licence", 2608: "PAN Card", 2610: "Election Card", 2612: "Passport", 2756: "Adhar Card",
+  2606: "Driving licence", 2608: "PanCard", 2610: "Election Card", 2612: "Passport", 2756: "Adhar Card",
   1586: "Ration Card", 1587: "Electricity Bill", 2614: "Adhar Card",
-  2616: "Birth Certificate", 2618: "LC / Bonafide Certificate",
+  2616: "Birth Certificate", 2618: "LC / Bonafide certificate",
   1611: "Affidavit", 2936: "Leaving Certificate", 2938: "Birth Certificate", 2762: "Marriage Certificate",
   2622: "Downloaded Application Form",
 };
@@ -115,7 +117,8 @@ function attachedAs(key: string): [number, string] | undefined {
   return m && RELATED[Number(m[2])] ? [Number(m[1]), RELATED[Number(m[2])]!] : undefined;
 }
 function keyFor(category: number, related: string): string | undefined {
-  if (category === 11 && related === "Photo") return "Photoupload";
+  if (category === 11) return "Photoupload";
+  if (category === 10) return "file_10_2622";
   const id = Object.entries(RELATED).find(([id, name]) => name === related && UPLOAD_SLOTS.some(([g, i]) => g === category && i === Number(id)))?.[0];
   return id ? `file_${category}_${id}` : undefined;
 }
@@ -608,8 +611,13 @@ export class FakePortal {
     const app = this.applications.get(url.searchParams.get("str") ?? "");
     if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
     let message = "";
+    // As on the real page: after a postback the two lists come back showing the last choice.
+    let lastCategory = "";
+    let lastRelated = "";
     if (req.method === "POST") {
       const data = await formData(req, url.href);
+      lastCategory = String(data.get("ddlDocumentCategory") ?? "");
+      lastRelated = /^\d+:::(.+?):::/.exec(String(data.get("CascadingDropAttach_ClientState") ?? ""))?.[1] ?? "";
       const target = String(data.get("__EVENTTARGET") ?? "");
       const rows = Object.keys(app.files);
       const row = /^AttachmentDisplayGrid\$ctl(\d+)\$(LinkButton1|lnbkDelete)$/.exec(target);
@@ -647,8 +655,14 @@ export class FakePortal {
           <td><a id="AttachmentDisplayGrid_lnbkDelete_${i}" href="javascript:__doPostBack('AttachmentDisplayGrid$ctl${ctl}$lnbkDelete','')">Delete</a></td></tr>`;
       })
       .join("");
+    const other = this.failures.has("attach_other_wording");
     const lists = JSON.stringify(
-      Object.fromEntries(ATTACH_CATEGORIES.map(([c]) => [c, UPLOAD_SLOTS.filter(([g]) => g === c).map(([, id]) => RELATED[id]!).concat(c === 11 ? ["Photo"] : [])])),
+      Object.fromEntries(
+        ATTACH_CATEGORIES.map(([c]) => [
+          c,
+          other && c === 11 ? ["Passport Size Photograph"] : other && c === 10 ? ["Signed Form"] : UPLOAD_SLOTS.filter(([g]) => g === c).map(([, id]) => RELATED[id]!).concat(c === 11 ? ["Photo"] : []),
+        ]),
+      ),
     );
     return this.html(
       res,
@@ -673,11 +687,23 @@ export class FakePortal {
         const LISTS = ${lists};
         function __doPostBack(t, a) { document.getElementById("__EVENTTARGET").value = t; document.getElementById("form1").submit(); }
         const cat = document.getElementById("ddlDocumentCategory"), rel = document.getElementById("DropAttach");
+        const fill = (c) => {
+          rel.innerHTML = '<option value="">---Select---</option>';
+          for (const name of LISTS[c] || []) rel.add(new Option(name, c));
+        };
+        // The last choice, restored after the postback (seen on the real page: Address Proof → Adhar Card).
+        const last = ${JSON.stringify({ category: lastCategory, related: lastRelated })};
+        if (last.category) {
+          cat.value = last.category;
+          fill(last.category);
+          const i = [...rel.options].findIndex((o) => o.text === last.related);
+          if (i > 0) rel.selectedIndex = i;
+        }
         cat.addEventListener("change", () => {
           document.getElementById("DocumentCascading_ClientState").value = cat.value + ":::" + cat.selectedOptions[0].text + ":::";
-          rel.innerHTML = '<option value="">---Select---</option>';
-          // Filled a moment later by a web service, every option carrying the category number.
-          setTimeout(() => { for (const name of LISTS[cat.value] || []) rel.add(new Option(name, cat.value)); }, 300);
+          // The old list stays until the web service answers, every new option carrying the category number.
+          const c = cat.value;
+          setTimeout(() => fill(c), 600);
         });
         rel.addEventListener("change", () => {
           document.getElementById("CascadingDropAttach_ClientState").value = rel.value + ":::" + rel.selectedOptions[0].text + ":::";

@@ -151,8 +151,20 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
   whose options all carry the category number as value; the choice travels by name in
   `#CascadingDropAttach_ClientState` ("9:::Affidavit:::") → `#FileUpload1` → optional `#txt_DocInfo`
   (the first upload sets "LegalDocument" etc.) → Add. "Upload only .jpeg, .jpg file of size upto 1MB."
-- Related documents seen: Legal: Marriage Certificate, Affidavit, Leaving Certificate, Birth
-  Certificate; Photo/Address proof: "Adhar Card"; "Downloaded Application Form"; "Photo".
+- After each Add (or Delete) the page comes back with the **last choice still selected** (e.g. Address
+  Proof → Adhar Card) and choosing a new Document Type leaves that old Related Document list in place
+  until the new one arrives. The app waits until every option carries the new type's number before
+  choosing (fixed 15 Dec 2026, after a Retry failed at the application form).
+- **Related Document options, every type** (read 15 Dec 2026 on a dummy application; option values are
+  the type's number):
+  - 1 Photo Proof: Adhar Card, Driving licence, **PanCard** (one word), Election Card, Passport
+  - 2 Address Proof: Adhar Card, Ration Card, Electricity Bill
+  - 4 Age Proof(In Case of Minor): Birth Certificate, LC / Bonafide certificate
+  - 9 Legal Document: Marriage Certificate, Affidavit, Leaving Certificate, Birth Certificate
+  - 10 Application Form: Downloaded Application Form
+  - 11 Photo: Photo
+- Documents from the first upload page can be PDF, and their Related Document column may just repeat
+  the type ("Address Proof", "Photo Proof", "Application Form").
 - **Continue** is `#Countinue` (sic) → payment summary.
 - **Per-application hand-off**: Aaple Sarkar's list calls `/en/Department/GridCallService?Serviceid=2239&
   UlbId=NA&ULBDistrict1=NA&Appid=<id>`, which answers a gazette `DHome?str=…&Appid=<id>` address.

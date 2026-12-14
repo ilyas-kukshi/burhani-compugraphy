@@ -217,7 +217,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         )}
         <StageTabs counts={counts} selected={stage} onSelect={setStage} controls={LIST_ID} inactive={query.trim() !== ""} />
       </div>
-      {capabilities.desktop && portal && stage === "submitted" && (
+      {capabilities.desktop && portal && (stage === "submitted" || stage === "needs_fix") && (
         <div className={styles.paymentsBar}>
           <Button
             variant="quiet"

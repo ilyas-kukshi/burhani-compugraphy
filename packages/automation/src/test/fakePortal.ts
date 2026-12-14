@@ -608,8 +608,13 @@ export class FakePortal {
     const app = this.applications.get(url.searchParams.get("str") ?? "");
     if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
     let message = "";
+    // As on the real page: after a postback the two lists come back showing the last choice.
+    let lastCategory = "";
+    let lastRelated = "";
     if (req.method === "POST") {
       const data = await formData(req, url.href);
+      lastCategory = String(data.get("ddlDocumentCategory") ?? "");
+      lastRelated = /^\d+:::(.+?):::/.exec(String(data.get("CascadingDropAttach_ClientState") ?? ""))?.[1] ?? "";
       const target = String(data.get("__EVENTTARGET") ?? "");
       const rows = Object.keys(app.files);
       const row = /^AttachmentDisplayGrid\$ctl(\d+)\$(LinkButton1|lnbkDelete)$/.exec(target);
@@ -673,11 +678,23 @@ export class FakePortal {
         const LISTS = ${lists};
         function __doPostBack(t, a) { document.getElementById("__EVENTTARGET").value = t; document.getElementById("form1").submit(); }
         const cat = document.getElementById("ddlDocumentCategory"), rel = document.getElementById("DropAttach");
+        const fill = (c) => {
+          rel.innerHTML = '<option value="">---Select---</option>';
+          for (const name of LISTS[c] || []) rel.add(new Option(name, c));
+        };
+        // The last choice, restored after the postback (seen on the real page: Address Proof → Adhar Card).
+        const last = ${JSON.stringify({ category: lastCategory, related: lastRelated })};
+        if (last.category) {
+          cat.value = last.category;
+          fill(last.category);
+          const i = [...rel.options].findIndex((o) => o.text === last.related);
+          if (i > 0) rel.selectedIndex = i;
+        }
         cat.addEventListener("change", () => {
           document.getElementById("DocumentCascading_ClientState").value = cat.value + ":::" + cat.selectedOptions[0].text + ":::";
-          rel.innerHTML = '<option value="">---Select---</option>';
-          // Filled a moment later by a web service, every option carrying the category number.
-          setTimeout(() => { for (const name of LISTS[cat.value] || []) rel.add(new Option(name, cat.value)); }, 300);
+          // The old list stays until the web service answers, every new option carrying the category number.
+          const c = cat.value;
+          setTimeout(() => fill(c), 600);
         });
         rel.addEventListener("change", () => {
           document.getElementById("CascadingDropAttach_ClientState").value = rel.value + ":::" + rel.selectedOptions[0].text + ":::";

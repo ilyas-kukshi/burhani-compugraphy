@@ -82,6 +82,17 @@ async function refusal(page: PortalPage): Promise<string | undefined> {
 
 const stop = (applicationId: string, detail: string) => new SubmissionStopped({ kind: "update_failed", applicationId, detail });
 
+/** The Related Document options once the portal has filled them for this type (all carry its number). */
+async function relatedListFor(page: PortalPage, category: number, timeoutMs = 20_000): Promise<Array<{ value: string; text: string }>> {
+  const until = Date.now() + timeoutMs;
+  for (;;) {
+    const options = (await waitForOptions(page, sel.related, 1_000).catch(() => [])).filter((o) => o.text && !/^-+\s*select\s*-+$/i.test(o.text.trim()));
+    if (options.length > 0 && options.every((o) => o.value === String(category))) return options;
+    if (Date.now() > until) return [];
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
+
 /** Deletes every listed document, one row at a time (each Delete reloads the page). */
 export async function deleteAll(page: PortalPage, applicationId: string): Promise<void> {
   for (let guard = 0; guard < 40; guard++) {
@@ -100,9 +111,11 @@ export async function addDocument(page: PortalPage, applicationId: string, slot:
   const label = slot.replace(/[_:-]/g, " ");
   const before = (await readAttached(page)).length;
   await choose(page, sel.category, String(target.category));
-  // The related list is filled a moment later by the portal; its options all carry the type's number.
-  const options = await waitForOptions(page, sel.related).catch(() => []);
-  const matches = options.filter((o) => o.text && !/^-+\s*select\s*-+$/i.test(o.text) && target.related.test(o.text));
+  // The related list is refilled a moment later by the portal; until then it still shows the previous
+  // type's list (after an Add, the page comes back on the last choice, e.g. Address Proof → Adhar Card).
+  // The new list is the one whose options all carry this type's number.
+  const options = await relatedListFor(page, target.category);
+  const matches = options.filter((o) => target.related.test(o.text));
   if (matches.length !== 1) throw stop(applicationId, matches.length ? `the portal lists several kinds that fit the ${label}` : `the portal has no place for the ${label}`);
   // By name: every option carries the same value (the type's number); the portal reads the name.
   const picked = await page.evaluate<boolean>(
@@ -116,7 +129,8 @@ export async function addDocument(page: PortalPage, applicationId: string, slot:
     }`,
     [sel.related, matches[0]!.text.trim()],
   );
-  if (!picked) throw stop(applicationId, `the ${label} couldn't be chosen on the portal`);
+  const state = await page.evaluate<string>(`() => (document.querySelector("#CascadingDropAttach_ClientState") || {}).value || ""`);
+  if (!picked || (state && !state.startsWith(`${target.category}:::`))) throw stop(applicationId, `the ${label} couldn't be chosen on the portal`);
   await page.setFiles(sel.file, [path]);
   await fill(page, sel.info, target.info);
   page.takeDialogs();

@@ -151,6 +151,10 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
   whose options all carry the category number as value; the choice travels by name in
   `#CascadingDropAttach_ClientState` ("9:::Affidavit:::") → `#FileUpload1` → optional `#txt_DocInfo`
   (the first upload sets "LegalDocument" etc.) → Add. "Upload only .jpeg, .jpg file of size upto 1MB."
+- After each Add (or Delete) the page comes back with the **last choice still selected** (e.g. Address
+  Proof → Adhar Card) and choosing a new Document Type leaves that old Related Document list in place
+  until the new one arrives. The app waits until every option carries the new type's number before
+  choosing (fixed 15 Dec 2026, after a Retry failed at the application form).
 - Related documents seen: Legal: Marriage Certificate, Affidavit, Leaving Certificate, Birth
   Certificate; Photo/Address proof: "Adhar Card"; "Downloaded Application Form"; "Photo".
 - **Continue** is `#Countinue` (sic) → payment summary.

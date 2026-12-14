@@ -94,9 +94,13 @@ describe("recording a payment", () => {
     expect(again.ok && again.applicant.payment?.paidOn).toBe("12/12/2026");
   });
 
-  it("only pays submitted applications", () => {
-    expect(paidRecord(submitted({ stage: "ready_to_submit" }), { paidOn: "12/12/2026" }, ctx).ok).toBe(false);
-    expect(paidRecord(submitted({ portal: undefined } as never), { paidOn: "12/12/2026" }, ctx).ok).toBe(false);
+  it("pays any application the portal has, Needs fix included; never one it doesn't", () => {
+    const fixing = submitted({ stage: "needs_fix", needsFix: { reason: "x", action: "retry_automation", fromStage: "ready_to_submit" } } as Partial<Applicant>);
+    const r = paidRecord(fixing, { paidOn: "12/12/2026" }, ctx);
+    expect(r.ok && r.applicant.stage).toBe("paid");
+    expect(r.ok && r.applicant).not.toHaveProperty("needsFix");
+    const { portal: _p, applicationId: _a, ...notOnPortal } = submitted({ stage: "ready_to_submit" });
+    expect(paidRecord(notOnPortal as Applicant, { paidOn: "12/12/2026" }, ctx).ok).toBe(false);
   });
 
   it("checks what arrives", () => {

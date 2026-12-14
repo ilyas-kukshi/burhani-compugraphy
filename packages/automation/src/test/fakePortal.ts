@@ -34,6 +34,8 @@ export type Failure =
   | "receipt_empty"
   /** The attached-documents page refuses an added document. */
   | "attach_refused"
+  /** The attached-documents page names the one Photo / Application Form option differently. */
+  | "attach_other_wording"
   /** A saved payment-summary address no longer works when opened directly (only by following the portal's own links). */
   | "summary_link_expired"
   /** CallService doesn't give the gazette address (the operator must open the service). */
@@ -115,7 +117,8 @@ function attachedAs(key: string): [number, string] | undefined {
   return m && RELATED[Number(m[2])] ? [Number(m[1]), RELATED[Number(m[2])]!] : undefined;
 }
 function keyFor(category: number, related: string): string | undefined {
-  if (category === 11 && related === "Photo") return "Photoupload";
+  if (category === 11) return "Photoupload";
+  if (category === 10) return "file_10_2622";
   const id = Object.entries(RELATED).find(([id, name]) => name === related && UPLOAD_SLOTS.some(([g, i]) => g === category && i === Number(id)))?.[0];
   return id ? `file_${category}_${id}` : undefined;
 }
@@ -652,8 +655,14 @@ export class FakePortal {
           <td><a id="AttachmentDisplayGrid_lnbkDelete_${i}" href="javascript:__doPostBack('AttachmentDisplayGrid$ctl${ctl}$lnbkDelete','')">Delete</a></td></tr>`;
       })
       .join("");
+    const other = this.failures.has("attach_other_wording");
     const lists = JSON.stringify(
-      Object.fromEntries(ATTACH_CATEGORIES.map(([c]) => [c, UPLOAD_SLOTS.filter(([g]) => g === c).map(([, id]) => RELATED[id]!).concat(c === 11 ? ["Photo"] : [])])),
+      Object.fromEntries(
+        ATTACH_CATEGORIES.map(([c]) => [
+          c,
+          other && c === 11 ? ["Passport Size Photograph"] : other && c === 10 ? ["Signed Form"] : UPLOAD_SLOTS.filter(([g]) => g === c).map(([, id]) => RELATED[id]!).concat(c === 11 ? ["Photo"] : []),
+        ]),
+      ),
     );
     return this.html(
       res,

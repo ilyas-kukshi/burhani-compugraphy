@@ -38,6 +38,8 @@ const ATTACH: Record<SlotId, Target> = {
   "legal:birth-certificate": T(9, /birth/i, "LegalDocument"),
   application_form: T(10, /application form/i, "ApplicationForm"),
 };
+/** Document Types with one kind of document: Application Form (10), Photo (11). */
+const SINGLE_KIND = new Set([10, 11]);
 const TYPE_NAMES: Record<number, RegExp> = { 1: /photo proof/i, 2: /address proof/i, 4: /age proof/i, 9: /legal/i, 10: /application form/i, 11: /^photo$/i };
 
 const sel = {
@@ -115,7 +117,9 @@ export async function addDocument(page: PortalPage, applicationId: string, slot:
   // type's list (after an Add, the page comes back on the last choice, e.g. Address Proof → Adhar Card).
   // The new list is the one whose options all carry this type's number.
   const options = await relatedListFor(page, target.category);
-  const matches = options.filter((o) => target.related.test(o.text));
+  let matches = options.filter((o) => target.related.test(o.text));
+  // Photo and Application Form hold one kind each: their only option, whatever its exact wording.
+  if (matches.length === 0 && SINGLE_KIND.has(target.category) && options.length === 1) matches = options;
   if (matches.length !== 1) throw stop(applicationId, matches.length ? `the portal lists several kinds that fit the ${label}` : `the portal has no place for the ${label}`);
   // By name: every option carries the same value (the type's number); the portal reads the name.
   const picked = await page.evaluate<boolean>(
@@ -136,7 +140,8 @@ export async function addDocument(page: PortalPage, applicationId: string, slot:
   page.takeDialogs();
   await page.click(sel.add, { navigation: true, timeoutMs: LONG }).catch(() => undefined);
   const rows = await readAttached(page);
-  if (rows.length !== before + 1 || !rows.some((r) => TYPE_NAMES[target.category]!.test(r.type) && target.related.test(r.related))) {
+  const fits = (r: AttachedRow) => TYPE_NAMES[target.category]!.test(r.type) && (SINGLE_KIND.has(target.category) || target.related.test(r.related));
+  if (rows.length !== before + 1 || !rows.some(fits)) {
     const refused = await refusal(page);
     throw stop(applicationId, refused ? `the portal didn't take the ${label}: ${refused}` : `the ${label} wasn't added`);
   }
@@ -147,6 +152,8 @@ export async function replaceDocuments(page: PortalPage, applicationId: string, 
   await deleteAll(page, applicationId);
   for (const f of files) await addDocument(page, applicationId, f.slot, f.path);
   const rows = await readAttached(page);
-  const all = files.every((f) => rows.filter((r) => TYPE_NAMES[ATTACH[f.slot].category]!.test(r.type) && ATTACH[f.slot].related.test(r.related)).length === 1);
+  const all = files.every(
+    (f) => rows.filter((r) => TYPE_NAMES[ATTACH[f.slot].category]!.test(r.type) && (SINGLE_KIND.has(ATTACH[f.slot].category) || ATTACH[f.slot].related.test(r.related))).length === 1,
+  );
   if (rows.length !== files.length || !all) throw stop(applicationId, `the portal lists ${rows.length} documents, expected ${files.length}`);
 }

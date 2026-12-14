@@ -16,16 +16,17 @@ export function paymentProblem(body: unknown): string | undefined {
 }
 
 /**
- * Submitted → Paid, with the payment date the portal shows (spec 0006). Recording the same payment again
+ * → Paid, with the payment date the portal shows (spec 0006): any application on the portal, since the
+ * portal is the authority (Submitted, Needs fix after creation, a change waiting to be sent). Recording the same payment again
  * changes nothing; a Paid applicant never goes back. Doesn't bump `version`.
  */
 export function paidRecord(current: Applicant, input: RecordPaymentRequest, { by, now }: ChangeContext): PaymentResult {
   const problem = paymentProblem(input);
   if (problem) return { ok: false, code: "invalid", message: problem };
   if (current.stage === "paid") return { ok: true, applicant: current };
-  // Spec 0010: a change waiting to go to the portal is overtaken by a payment the portal shows.
-  const awaitingUpdate = Boolean(current.portalUpdate) && current.portal !== undefined;
-  if ((current.stage !== "submitted" && !awaitingUpdate) || !current.portal) return { ok: false, code: "invalid", message: "Only submitted applications can be paid." };
+  // The portal is the authority: once it shows the application paid, it's Paid, whatever the app was
+  // doing with it (Submitted, a change waiting to be sent (spec 0010), or Needs fix after creation).
+  if (!current.portal) return { ok: false, code: "invalid", message: "Only applications on the portal can be paid." };
   const { portalUpdate: _u, needsFix: _n, checklist: _c, submission: _s, ...rest } = current;
   return {
     ok: true,

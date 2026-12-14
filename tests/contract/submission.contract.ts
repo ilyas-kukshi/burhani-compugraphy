@@ -162,6 +162,18 @@ export function paymentContract(name: string, makeWorld: MakeWorld) {
       expect((await api.listApplicants()).find((a) => a.id === submitted.id)).toMatchObject({ stage: "paid" });
     });
 
+    it("moves an application in Needs fix to Paid when the portal shows it paid", async () => {
+      const { api, submitted } = await submittedApplicant();
+      await api.changeApplication(submitted.id);
+      await api.reportSubmission(submitted.id, { type: "started", batchId: (await api.createBatch([submitted.id])).id });
+      const failed = await api.reportSubmission(submitted.id, { type: "failed", reason: "Updating stopped: the form wasn't added.", action: "retry_automation" });
+      expect(failed.stage).toBe("needs_fix");
+      const paid = await api.recordPayment(submitted.id, { paidOn: "12/12/2026" });
+      expect(paid).toMatchObject({ stage: "paid", applicationId: "2651990000000000978808" });
+      expect(paid).not.toHaveProperty("needsFix");
+      expect(paid).not.toHaveProperty("portalUpdate");
+    });
+
     it("refuses unsubmitted applications and malformed payments", async () => {
       const { api, submitted } = await submittedApplicant();
       await expect(api.recordPayment(submitted.id, { paidOn: "2026-12-12" })).rejects.toBeInstanceOf(ApiValidationError);

@@ -7,16 +7,20 @@ name: desktop
 #   - on every push to main, unless the repository variable AUTO_RELEASE is "false" (release mode);
 #   - on "Run workflow" from main, always.
 # Version: 0.1.<run number>.
+#
+# Actions minutes (13 Dec 2026): on a private repo macOS minutes count 10x and Windows 2x, so these jobs
+# run ONLY when publishing (push to main with app changes in proof-of-concept mode, or Run workflow), never
+# on pull requests. Pull requests get the Linux checks in check.yml, which include the desktop app's
+# end-to-end test in Electron. Changes to this file alone don't publish.
 on:
   push:
     branches: [main]
-    paths: [apps/desktop/**, packages/**, package.json, package-lock.json, .github/workflows/desktop.yml]
-  pull_request:
-    paths: [apps/desktop/**, packages/**, package.json, package-lock.json, .github/workflows/desktop.yml]
+    paths: [apps/desktop/**, packages/**, package.json, package-lock.json]
   workflow_dispatch:
 
 jobs:
   mac:
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_RELEASE != 'false'
     runs-on: macos-latest
     env:
       # Sign ad hoc on pull requests too (electron-builder skips signing there by default), so what's
@@ -63,6 +67,7 @@ jobs:
           retention-days: 30
 
   windows:
+    if: github.event_name == 'workflow_dispatch' || vars.AUTO_RELEASE != 'false'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

@@ -92,14 +92,14 @@ describe("resuming an applicant (AC 3)", () => {
 });
 
 describe("portal field values (AC 6)", () => {
-  const account: PortalAccountInput = { username: "burhani", salutation: "MR", dateOfBirth: "25/05/1967", gender: "M", email: "a@b.com" };
+  const account: PortalAccountInput = { username: "burhani", salutation: "MR", dateOfBirth: "15/08/1970", gender: "M", email: "a@b.com" };
 
   it("takes the account holder's details from Settings and the applicant's from their details", () => {
     const details = makeDetails({ oldName: { first: "ANITA", middle: "SURESH", last: "PATIL" }, newName: { first: "ANITA", last: "SHAH" } });
     const v = portalFieldValues(details, account);
     expect(v.salutation).toBe("MR");
     expect(v.gender).toBe("M");
-    expect(v.dateOfBirth).toBe("25/05/1967");
+    expect(v.dateOfBirth).toBe("15/08/1970");
     expect(v.text).toEqual({
       EmailID: "a@b.com",
       Address: details.address,
@@ -122,7 +122,7 @@ describe("portal field values (AC 6)", () => {
 });
 
 describe("portal account settings", () => {
-  const good: PortalAccountInput = { username: "burhani", salutation: "MR", dateOfBirth: "25/05/1967", gender: "M", email: "juzar@gmail.com" };
+  const good: PortalAccountInput = { username: "burhani", salutation: "MR", dateOfBirth: "15/08/1970", gender: "M", email: "juzar@gmail.com" };
   const now = new Date("2026-12-12T00:00:00Z");
 
   it("accepts complete details", () => {

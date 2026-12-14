@@ -26,7 +26,7 @@ const FIRST = [
   { slot: "legal:affidavit" as const, path: file("aff.jpg") },
   { slot: "application_form" as const, path: file("form.jpg") },
 ];
-const ACCOUNT = { username: OPERATOR.username, salutation: "MR" as const, dateOfBirth: "25/05/1967", gender: "M" as const, email: "a@example.com" };
+const ACCOUNT = { username: OPERATOR.username, salutation: "MR" as const, dateOfBirth: "15/08/1970", gender: "M" as const, email: "a@example.com" };
 const THANE = { district: { id: "517", name: "Thane" }, taluka: { id: "4202", name: "Kalyan" }, village: { id: "5600", name: "Titwala" } };
 
 let browser: Browser;
@@ -77,14 +77,14 @@ function hooksFor(get: () => Applicant, set: (a: Applicant) => void, files: () =
 async function submittedThenChanged(edit: (a: Applicant) => Applicant = (a) => a) {
   let a: Applicant = {
     id: "a1",
-    oldName: { first: "MUMTAZ", last: "SHAIKH" },
-    newName: { first: "MUMTAZ", last: "ANSARI" },
+    oldName: { first: "SANA", last: "SHAIKH" },
+    newName: { first: "SANA", last: "KHAN" },
     source: "handwritten_form",
     stage: "ready_to_submit",
     details: {
       source: "handwritten_form",
-      oldName: { first: "MUMTAZ", last: "SHAIKH" },
-      newName: { first: "MUMTAZ", last: "ANSARI" },
+      oldName: { first: "SANA", last: "SHAIKH" },
+      newName: { first: "SANA", last: "KHAN" },
       reason: "DUE TO MARRIAGE",
       address: "1 MARINE DRIVE, MUMBAI",
       pincode: "400020",

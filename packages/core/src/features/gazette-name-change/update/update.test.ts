@@ -28,8 +28,8 @@ function submitted(over: Partial<Applicant> = {}): Applicant {
     ...r.applicant,
     stage: "submitted",
     batchId: "b1",
-    applicationId: "2651990042239600379016",
-    portal: { applicationId: "2651990042239600379016", districtId: "519", serviceId: "2239", createdAt: ctx.now, createdBy: ilyas, submittedAt: ctx.now, submittedBy: ilyas },
+    applicationId: "2651990000000000979016",
+    portal: { applicationId: "2651990000000000979016", districtId: "519", serviceId: "2239", createdAt: ctx.now, createdBy: ilyas, submittedAt: ctx.now, submittedBy: ilyas },
     documents: { report: report(), reportedAt: ctx.now, confirmations: [], signatureMarks: [] },
     ...over,
   } as Applicant;
@@ -39,7 +39,7 @@ describe("Change on a submitted application", () => {
   it("goes back to Ready to submit, marked for an update, keeping its ID and batch", () => {
     const r = changeRequestedRecord(submitted(), ctx);
     if (!r.ok) throw new Error(r.message);
-    expect(r.applicant).toMatchObject({ stage: "ready_to_submit", batchId: "b1", applicationId: "2651990042239600379016", portalUpdate: { requestedAt: ctx.now, requestedBy: ilyas, edited: false } });
+    expect(r.applicant).toMatchObject({ stage: "ready_to_submit", batchId: "b1", applicationId: "2651990000000000979016", portalUpdate: { requestedAt: ctx.now, requestedBy: ilyas, edited: false } });
     expect(r.applicant.version).toBe(2);
     expect(summaryOf(r.applicant)).toMatchObject({ updateOnPortal: { edited: false } });
     expect(summaryOf(r.applicant)).not.toHaveProperty("portalUpdate");
@@ -65,7 +65,7 @@ describe("Change on a submitted application", () => {
     const edited = editedApplicantRecord(changed.applicant, { ...changed.applicant.details, address: "5 MARINE DRIVE, MUMBAI" }, ctx);
     if (!edited.ok) throw new Error();
     expect(edited.applicant.portalUpdate).toMatchObject({ edited: true });
-    expect(edited.applicant.applicationId).toBe("2651990042239600379016");
+    expect(edited.applicant.applicationId).toBe("2651990000000000979016");
   });
 
   it("can be cancelled back to Submitted only while nothing was edited", () => {
@@ -86,7 +86,7 @@ describe("Change on a submitted application", () => {
     if (!started.ok) throw new Error(started.message);
     expect(started.applicant.batchId).toBe("b1"); // keeps its batch
     const done = applySubmissionEvent(started.applicant, { type: "submitted" }, ctx);
-    expect(done.ok && done.applicant).toMatchObject({ stage: "submitted", applicationId: "2651990042239600379016" });
+    expect(done.ok && done.applicant).toMatchObject({ stage: "submitted", applicationId: "2651990000000000979016" });
     expect(done.ok && done.applicant).not.toHaveProperty("portalUpdate");
   });
 

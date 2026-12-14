@@ -28,7 +28,7 @@ should let the operator change it, and its Submit should update **the same appli
 
 - Submitted rows (desktop and website) get **Change**, which asks first:
   "Change JOHN DOE's application? It goes back to Ready to submit. The next Submit updates application
-  26519 90042 23960 0379016 on the portal (same ID, all documents uploaded again). Pay isn't available
+  26519 90000 00000 0979016 on the portal (same ID, all documents uploaded again). Pay isn't available
   until then."
 - On confirming, the server records the request (who, when) and the applicant moves to **Ready to
   submit** (or **Preparing** if its documents are no longer ready, as for any applicant). It keeps its
@@ -82,7 +82,7 @@ the documents are JPG, Submit runs the update.
 Later (the owner would prefer it): check whether the page accepts a PDF despite its note, on an
 application the owner chooses, and if so upload PDFs as they are.
 
-## Seen on the real portal, 12 Dec 2026 (MUMTAZ ANSARI, 2651990042239600379016, with the owner's go-ahead)
+## Seen on the real portal, 12 Dec 2026 (an unpaid application of the owner's, with the owner's go-ahead)
 
 - Reopened by ID, Proceed twice with nothing changed → attached-documents page, same ID, 5 documents.
 - The affidavit was viewed (the View link returns the file itself), deleted, and added back from that

@@ -83,7 +83,7 @@ async function submitted() {
     page,
     { batchId: "b1", applicantIds: ["a1"], urls: portal.urls, username: OPERATOR.username },
     {
-      prepare: async () => ({ ok: true, applicant: a, files: FILES, account: { username: OPERATOR.username, salutation: "MR", dateOfBirth: "25/05/1967", gender: "M", email: "a@example.com" } }),
+      prepare: async () => ({ ok: true, applicant: a, files: FILES, account: { username: OPERATOR.username, salutation: "MR", dateOfBirth: "15/08/1970", gender: "M", email: "a@example.com" } }),
       report: async (_id, e: SubmissionEvent) => {
         const r = applySubmissionEvent(a, e, { by: ilyas, now: new Date().toISOString() });
         if (!r.ok) throw new Error(r.message);
@@ -197,7 +197,7 @@ describe("paying (spec 0006)", () => {
     const saved = await submitted();
     expect(await readPaySlip(page, portal.urls, saved)).toEqual({ applicationId: saved.applicationId });
     portal.approvePayment(saved.applicationId, "11/12/2026");
-    for (let i = 0; i < 5; i++) portal.applications.set(`265199004223960037910${i}`, { id: `265199004223960037910${i}`, fields: { DistrictId: "517" }, files: {}, saves: 1 });
+    for (let i = 0; i < 5; i++) portal.applications.set(`265199000000000097910${i}`, { id: `265199000000000097910${i}`, fields: { DistrictId: "517" }, files: {}, saves: 1 });
     expect((await readPaymentList(page, portal.urls)).some((r) => r.applicationId === saved.applicationId)).toBe(false);
     const slip = await readPaySlip(page, portal.urls, saved);
     expect(slip).toMatchObject({ applicationId: saved.applicationId, paidOn: "11/12/2026" });

@@ -11,8 +11,8 @@ const ctx = { by: ilyas, now: "2026-12-12T10:00:00.000Z" };
 const table: PortalTable = {
   headers: ["Sr.No", "Application ID", "Service Name", "Payment Date", "Current Status", "Pending User Action", "Payment Receipt", "Department Dashboard"],
   rows: [
-    { cells: ["1", "2651990042239600378808", "Gazzette Part 2 for Change in Name", "12/12/2026", "Under Scrutiny", "", "Download", "Go To Department Dashboard"], links: [null, null, null, null, null, null, "https://aaplesarkar.mahaonline.gov.in/en/Receipt?id=1", null] },
-    { cells: ["2", "2651990042239600378900", "Gazzette Part 2 for Change in Name", "", "Payment Pending", "", "", ""], links: [null, null, null, null, null, null, null, null] },
+    { cells: ["1", "2651990000000000978808", "Gazzette Part 2 for Change in Name", "12/12/2026", "Under Scrutiny", "", "Download", "Go To Department Dashboard"], links: [null, null, null, null, null, null, "https://aaplesarkar.mahaonline.gov.in/en/Receipt?id=1", null] },
+    { cells: ["2", "2651990000000000978900", "Gazzette Part 2 for Change in Name", "", "Payment Pending", "", "", ""], links: [null, null, null, null, null, null, null, null] },
     { cells: ["", "Total", "", "", "", "", "", ""], links: [] },
   ],
 };
@@ -21,21 +21,21 @@ const table: PortalTable = {
 describe("the portal's list", () => {
   it("reads each application's payment by column name", () => {
     expect(paymentRows(table)).toEqual([
-      { applicationId: "2651990042239600378808", service: "Gazzette Part 2 for Change in Name", paidOn: "12/12/2026", status: "Under Scrutiny", receiptUrl: "https://aaplesarkar.mahaonline.gov.in/en/Receipt?id=1" },
-      { applicationId: "2651990042239600378900", service: "Gazzette Part 2 for Change in Name", status: "Payment Pending" },
+      { applicationId: "2651990000000000978808", service: "Gazzette Part 2 for Change in Name", paidOn: "12/12/2026", status: "Under Scrutiny", receiptUrl: "https://aaplesarkar.mahaonline.gov.in/en/Receipt?id=1" },
+      { applicationId: "2651990000000000978900", service: "Gazzette Part 2 for Change in Name", status: "Payment Pending" },
     ]);
   });
 
   it("says paid only for the right application, with a date", () => {
     const rows = paymentRows(table);
-    expect(paymentFor(rows, "2651990042239600378808")?.paidOn).toBe("12/12/2026");
-    expect(paymentFor(rows, "2651990042239600378900")).toBeUndefined();
+    expect(paymentFor(rows, "2651990000000000978808")?.paidOn).toBe("12/12/2026");
+    expect(paymentFor(rows, "2651990000000000978900")).toBeUndefined();
     expect(paymentFor(rows, "999")).toBeUndefined();
   });
 
   it("reads the payment date however the portal writes it, as dd/mm/yyyy", () => {
     const one = (date: string) =>
-      paymentRows({ headers: ["Application ID", "Payment Date"], rows: [{ cells: ["2651990042239600378808", date], links: [] }] })[0]?.paidOn;
+      paymentRows({ headers: ["Application ID", "Payment Date"], rows: [{ cells: ["2651990000000000978808", date], links: [] }] })[0]?.paidOn;
     expect(one("12/12/2026")).toBe("12/12/2026");
     expect(one("12-12-2026")).toBe("12/12/2026");
     expect(one("2/1/2026")).toBe("02/01/2026");
@@ -52,9 +52,9 @@ describe("the portal's list", () => {
   it("finds the columns under slightly different names", () => {
     const rows = paymentRows({
       headers: ["Sr. No.", "Application No.", "Date of Payment", "Status", "Receipt"],
-      rows: [{ cells: ["1", "2651 9900 4223 9600 378808", "12/12/2026", "Under Scrutiny", "Download"], links: [null, null, null, null, "https://aaplesarkar.mahaonline.gov.in/en/Payment/Receipt?x=1"] }],
+      rows: [{ cells: ["1", "2651 9900 0000 0000 978808", "12/12/2026", "Under Scrutiny", "Download"], links: [null, null, null, null, "https://aaplesarkar.mahaonline.gov.in/en/Payment/Receipt?x=1"] }],
     });
-    expect(rows).toEqual([{ applicationId: "2651990042239600378808", paidOn: "12/12/2026", status: "Under Scrutiny", receiptUrl: "https://aaplesarkar.mahaonline.gov.in/en/Payment/Receipt?x=1" }]);
+    expect(rows).toEqual([{ applicationId: "2651990000000000978808", paidOn: "12/12/2026", status: "Under Scrutiny", receiptUrl: "https://aaplesarkar.mahaonline.gov.in/en/Payment/Receipt?x=1" }]);
   });
 
   it("finds nothing in a table without the column", () => {
@@ -70,8 +70,8 @@ function submitted(over: Partial<Applicant> = {}): Applicant {
     source: "generated_form",
     stage: "submitted",
     details: makeDetails(),
-    applicationId: "2651990042239600378808",
-    portal: { applicationId: "2651990042239600378808", districtId: "519", serviceId: "2239", createdAt: ctx.now, createdBy: ilyas },
+    applicationId: "2651990000000000978808",
+    portal: { applicationId: "2651990000000000978808", districtId: "519", serviceId: "2239", createdAt: ctx.now, createdBy: ilyas },
     version: 4,
     createdAt: ctx.now,
     createdBy: ilyas,

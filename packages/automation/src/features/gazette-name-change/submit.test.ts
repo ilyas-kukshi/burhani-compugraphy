@@ -17,7 +17,7 @@ import { portalStatus } from "./session.js";
  * Spec 0005 AC 4–12 against the fake portal, with real Chrome through Playwright. The same flow code
  * runs in the app on an Electron window.
  */
-const account: PortalAccountInput = { username: OPERATOR.username, salutation: "MR", dateOfBirth: "25/05/1967", gender: "M", email: "juzar@example.com" };
+const account: PortalAccountInput = { username: OPERATOR.username, salutation: "MR", dateOfBirth: "15/08/1970", gender: "M", email: "juzar@example.com" };
 const ilyas = { id: "u1", name: "Ilyas" };
 
 const dir = mkdtempSync(join(tmpdir(), "bc-prepared-"));
@@ -170,7 +170,7 @@ describe("submitting (AC 6, 7)", () => {
         OpenCategory: "true",
         ddSalutation: MR,
         Gender: "M",
-        DOB: "25/05/1967",
+        DOB: "15/08/1970",
         EmailID: "juzar@example.com",
         Address: "12 SHANTI NAGAR, THANE",
         PinCode: "400601",

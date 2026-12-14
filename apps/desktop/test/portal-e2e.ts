@@ -75,7 +75,7 @@ async function main() {
       updatedBy: by,
     });
   }
-  const account = { username: OPERATOR.username, salutation: "MR" as const, dateOfBirth: "25/05/1967", gender: "M" as const, email: "e2e@example.com" };
+  const account = { username: OPERATOR.username, salutation: "MR" as const, dateOfBirth: "15/08/1970", gender: "M" as const, email: "e2e@example.com" };
   const result = await runBatch(
     page,
     { batchId: "b1", applicantIds: ["a1", "a2", "a3"], urls, username: OPERATOR.username },
@@ -97,7 +97,7 @@ async function main() {
   if (portal.applications.size !== 3) fail(`portal has ${portal.applications.size} applications`);
   for (const a of portal.applications.values()) {
     if (Object.keys(a.files).sort().join(",") !== "Photoupload,file_10_2622,file_1_2608,file_2_2614") fail(`files on ${a.id}: ${Object.keys(a.files).join(",")}`);
-    if (a.fields.VillageId !== "5600" || a.fields.DOB !== "25/05/1967") fail(`fields on ${a.id}`);
+    if (a.fields.VillageId !== "5600" || a.fields.DOB !== "15/08/1970") fail(`fields on ${a.id}`);
   }
   const shot = await page.screenshot();
   if (shot.length < 100) fail("screenshot is empty");

@@ -92,8 +92,8 @@ const UPLOAD_SLOTS: Array<[group: number, id: number, label: string]> = [
 
 /**
  * The attached-documents page (spec 0010, as seen 12 Dec 2026): Document Type numbers, the related
- * document names (seen: "Adhar Card", the legal ones, "Downloaded Application Form", "Photo"; the rest
- * assumed), and the Information the first upload fills in.
+ * document names (every list read on the real page 15 Dec 2026), and the Information the first upload
+ * fills in.
  */
 const ATTACH_CATEGORIES: Array<[number, string, string]> = [
   [1, "Photo Proof", "PhotoProof"],
@@ -104,9 +104,9 @@ const ATTACH_CATEGORIES: Array<[number, string, string]> = [
   [11, "Photo", "Photo"],
 ];
 const RELATED: Record<number, string> = {
-  2606: "Driving Licence", 2608: "PAN Card", 2610: "Election Card", 2612: "Passport", 2756: "Adhar Card",
+  2606: "Driving licence", 2608: "PanCard", 2610: "Election Card", 2612: "Passport", 2756: "Adhar Card",
   1586: "Ration Card", 1587: "Electricity Bill", 2614: "Adhar Card",
-  2616: "Birth Certificate", 2618: "LC / Bonafide Certificate",
+  2616: "Birth Certificate", 2618: "LC / Bonafide certificate",
   1611: "Affidavit", 2936: "Leaving Certificate", 2938: "Birth Certificate", 2762: "Marriage Certificate",
   2622: "Downloaded Application Form",
 };

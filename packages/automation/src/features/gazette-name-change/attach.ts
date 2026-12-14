@@ -23,7 +23,7 @@ const T = (category: number, related: RegExp, info: string): Target => ({ catego
 const ATTACH: Record<SlotId, Target> = {
   photo: T(11, /^photo$/i, "Photo"),
   "photo_proof:aadhaar": T(1, /adh?a+r/i, "PhotoProof"),
-  "photo_proof:pan": T(1, /\bpan\b/i, "PhotoProof"),
+  "photo_proof:pan": T(1, /^pan\b|^pan\s*card|pancard/i, "PhotoProof"), // the portal writes "PanCard"
   "photo_proof:driving-licence": T(1, /driving|licen[cs]e/i, "PhotoProof"),
   "photo_proof:election-card": T(1, /election|voter/i, "PhotoProof"),
   "photo_proof:passport": T(1, /passport/i, "PhotoProof"),
@@ -38,6 +38,28 @@ const ATTACH: Record<SlotId, Target> = {
   "legal:birth-certificate": T(9, /birth/i, "LegalDocument"),
   application_form: T(10, /application form/i, "ApplicationForm"),
 };
+/**
+ * The Related Document options on the real page (read 15 Dec 2026, every Document Type), for tests: each
+ * slot must match exactly one option of its type.
+ */
+export const REAL_RELATED: Record<number, string[]> = {
+  1: ["Adhar Card", "Driving licence", "PanCard", "Election Card", "Passport"],
+  2: ["Adhar Card", "Ration Card", "Electricity Bill"],
+  4: ["Birth Certificate", "LC / Bonafide certificate"],
+  9: ["Marriage Certificate", "Affidavit", "Leaving Certificate", "Birth Certificate"],
+  10: ["Downloaded Application Form"],
+  11: ["Photo"],
+};
+
+/** The option a slot takes from a list of its type's options (exactly one), for tests and the page alike. */
+export function relatedOptionFor(slot: SlotId, options: string[]): string[] {
+  const target = ATTACH[slot];
+  const matches = options.filter((o) => target.related.test(o));
+  return matches.length === 0 && SINGLE_KIND.has(target.category) && options.length === 1 ? options : matches;
+}
+
+export const categoryOf = (slot: SlotId) => ATTACH[slot].category;
+
 /** Document Types with one kind of document: Application Form (10), Photo (11). */
 const SINGLE_KIND = new Set([10, 11]);
 const TYPE_NAMES: Record<number, RegExp> = { 1: /photo proof/i, 2: /address proof/i, 4: /age proof/i, 9: /legal/i, 10: /application form/i, 11: /^photo$/i };
@@ -117,9 +139,9 @@ export async function addDocument(page: PortalPage, applicationId: string, slot:
   // type's list (after an Add, the page comes back on the last choice, e.g. Address Proof → Adhar Card).
   // The new list is the one whose options all carry this type's number.
   const options = await relatedListFor(page, target.category);
-  let matches = options.filter((o) => target.related.test(o.text));
   // Photo and Application Form hold one kind each: their only option, whatever its exact wording.
-  if (matches.length === 0 && SINGLE_KIND.has(target.category) && options.length === 1) matches = options;
+  const names = relatedOptionFor(slot, options.map((o) => o.text));
+  const matches = options.filter((o) => names.includes(o.text));
   if (matches.length !== 1) throw stop(applicationId, matches.length ? `the portal lists several kinds that fit the ${label}` : `the portal has no place for the ${label}`);
   // By name: every option carries the same value (the type's number); the portal reads the name.
   const picked = await page.evaluate<boolean>(

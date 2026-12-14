@@ -198,8 +198,13 @@
   color: var(--ink-3);
 }
 
+/* Actions wrap onto a second line rather than pushing the names out of view (spec 0011 added Archive). */
 .actions {
+  min-width: 13rem;
   text-align: right;
+}
+
+.actions > button {
   white-space: nowrap;
 }
 

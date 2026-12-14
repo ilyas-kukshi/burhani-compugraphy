@@ -76,7 +76,7 @@ export class FolderKeeper {
     const api = this.api();
     if (!folder || !api) return undefined;
     const applicant = await api.getApplicant(applicantId).catch(() => undefined);
-    if (!applicant) return undefined;
+    if (!applicant || applicant.archived) return undefined; // spec 0011: archived ones are read-only
     const { view, report } = await readApplicantFolder({ applicantId, folder, details: applicant.details, preparedRoot: this.preparedRoot });
     this.views.set(applicantId, view);
     if (!this.watchers.has(applicantId)) this.watchers.set(applicantId, watchFolder(folder, () => void this.refresh(applicantId)));

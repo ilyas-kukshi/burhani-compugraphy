@@ -10,6 +10,10 @@ export const PERMISSION_NAMES = [
   "applicants.generateForm",
   "applicants.submit",
   "applicants.pay",
+  /** Spec 0011: hide an applicant (soft delete). */
+  "applicants.archive",
+  /** Spec 0011: see archived applicants and bring them back. */
+  "applicants.restore",
   "users.manage",
   /** Portal account details in Settings (spec 0005). */
   "settings.manage",

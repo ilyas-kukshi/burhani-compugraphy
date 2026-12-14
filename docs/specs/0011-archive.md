@@ -1,6 +1,6 @@
 # Spec 0011: Archive an applicant (soft delete), restored by an Owner
 
-Status: **draft** (2026-12-15)
+Status: **approved** (2026-12-15)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0001 (dashboard), spec 0003 (permissions).
 

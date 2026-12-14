@@ -23,6 +23,7 @@ export function applySubmissionEvent(current: Applicant, event: SubmissionEvent,
 
   switch (event.type) {
     case "started": {
+      if (current.archived) return fail("It's archived; an Owner can restore it.");
       if (!event.batchId) return fail("Name the batch.");
       if (current.submission?.creatingAt && !current.portal) return fail("The portal may already have created this application. Check the portal first.");
       const retrying = current.stage === "needs_fix" && current.needsFix && RETRYABLE.has(current.needsFix.action) && current.needsFix.fromStage === "ready_to_submit";

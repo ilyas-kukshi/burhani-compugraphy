@@ -41,8 +41,11 @@ export interface ApiClient {
   addPerson(request: AddPersonRequest): Promise<Person>;
   updatePerson(id: string, change: UpdatePersonRequest): Promise<Person>;
 
-  /** Gazette change-of-name applicants the signed-in person may see. */
-  listApplicants(): Promise<ApplicantSummary[]>;
+  /**
+   * Gazette change-of-name applicants the signed-in person may see. Archived ones are left out;
+   * `{ archived: true }` lists only them and needs applicants.restore (spec 0011).
+   */
+  listApplicants(options?: { archived?: boolean }): Promise<ApplicantSummary[]>;
   /** Batches, newest first. */
   listBatches(): Promise<Batch[]>;
   /** One applicant with all their details. */
@@ -71,6 +74,10 @@ export interface ApiClient {
   changeApplication(id: string): Promise<Applicant>;
   /** Undo Change while nothing was edited: back to Submitted. Needs applicants.submit. */
   cancelChange(id: string): Promise<Applicant>;
+  /** Hide an applicant (soft delete, spec 0011). Needs applicants.archive. */
+  archiveApplicant(id: string, reason?: string): Promise<Applicant>;
+  /** Bring an archived applicant back, exactly as it was. Needs applicants.restore. */
+  restoreApplicant(id: string): Promise<Applicant>;
   /** The portal shows the application as paid (spec 0006). Needs applicants.pay. */
   recordPayment(id: string, payment: RecordPaymentRequest): Promise<Applicant>;
   /** Settings → Portal account; undefined until an Owner fills it in. */

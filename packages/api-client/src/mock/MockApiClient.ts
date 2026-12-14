@@ -22,6 +22,11 @@ import {
 } from "@bc/contracts";
 import {
   ROLES,
+  ARCHIVED_MESSAGE,
+  archiveProblem,
+  archivedRefuses,
+  archivedRecord,
+  restoredRecord,
   addPersonProblem,
   base64url,
   can,
@@ -238,10 +243,12 @@ export class MockApiClient implements ApiClient {
     return clone(target);
   }
 
-  async listApplicants(): Promise<ApplicantSummary[]> {
+  async listApplicants(options?: { archived?: boolean }): Promise<ApplicantSummary[]> {
     await this.respond();
     const me = this.allowed("applicants.view");
-    return clone(this.backend.applicants.filter((a) => can(me, "applicants.view", a, this.backend.roles)).map(summaryOf));
+    const archivedOnly = Boolean(options?.archived);
+    if (archivedOnly) this.allowed("applicants.restore");
+    return clone(this.backend.applicants.filter((a) => Boolean(a.archived) === archivedOnly && can(me, "applicants.view", a, this.backend.roles)).map(summaryOf));
   }
 
   async listBatches(): Promise<Batch[]> {
@@ -350,6 +357,27 @@ export class MockApiClient implements ApiClient {
     return clone(result.applicant);
   }
 
+  async archiveApplicant(id: string, reason?: string): Promise<Applicant> {
+    await this.respond();
+    const input = reason ? { reason } : {};
+    const problem = archiveProblem(input);
+    if (problem) throw new ApiValidationError({ reason: problem }, problem);
+    const current = this.applicantFor(id, "applicants.archive");
+    const result = archivedRecord(current, input, { by: refOf(this.me()), now: this.backend.now() });
+    if (!result.ok) throw new ApiValidationError({}, result.message);
+    this.replace(result.applicant);
+    return clone(result.applicant);
+  }
+
+  async restoreApplicant(id: string): Promise<Applicant> {
+    await this.respond();
+    const current = this.applicantFor(id, "applicants.restore");
+    const result = restoredRecord(current, { by: refOf(this.me()), now: this.backend.now() });
+    if (!result.ok) throw new ApiValidationError({}, result.message);
+    this.replace(result.applicant);
+    return clone(result.applicant);
+  }
+
   async recordPayment(id: string, payment: RecordPaymentRequest): Promise<Applicant> {
     await this.respond();
     const problem = paymentProblem(payment);
@@ -399,6 +427,7 @@ export class MockApiClient implements ApiClient {
     const found = this.backend.applicants.find((a) => a.id === id);
     if (!found || !can(me, "applicants.view", found, this.backend.roles)) throw new ApiNotFoundError();
     if (!can(me, action, found, this.backend.roles)) throw new ApiForbiddenError();
+    if (archivedRefuses(found, action)) throw new ApiValidationError({}, ARCHIVED_MESSAGE);
     return found;
   }
 

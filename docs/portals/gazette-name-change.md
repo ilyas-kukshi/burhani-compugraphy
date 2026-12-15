@@ -190,3 +190,35 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
 
 On the first real payment: the receipt link's address and what it returns (PDF or page), the words on
 each payment-site step, and how soon the list shows the payment date.
+
+## After payment: the registration and the published gazette (researched 16 Dec 2026)
+
+**Published gazette (public, no login, no CAPTCHA).** `https://egazzete.mahaonline.gov.in/Forms/GazetteSearch.aspx`
+(official spelling "egazzete"). ASP.NET WebForms page:
+- `#CPH_ddldivision`: 1 CENTRAL SECTION, 2 KOKAN, 3 PUNE, 4 NASIK, 5 NAGPUR, 6 AMRAVATI, 7 AURANGABAD.
+- `#CPH_ddlSection`: 6 = "Part two (Change In Name)".
+- `#CPH_txtfromDate`, `#CPH_txtToDate` (DD/MM/YYYY); `#CPH_ddlGazetteType` 0 Ordinary; `#CPH_btnSearch`.
+- Results grid `GridView2`: one issue per division per week, Thursday to Wednesday (e.g. 2026/12/10–2026/12/16),
+  subject in Marathi; "View" is `__doPostBack('ctl00$CPH$GridView2$ctlNN$LinkButton1','')`, whose response is
+  the PDF itself (`application/pdf`, no Content-Disposition).
+- Central Section, 10–16 Dec 2026: 1,056 pages, 5.5 MB, < 1 s. PDF 1.7, linearized, has an `/Encrypt`
+  dictionary (opens without a password: permission restrictions), a font on every page, only 3 images:
+  born-digital text. Text extraction not yet confirmed (check with pdf.js in the app).
+- Page 1: masthead "महाराष्ट्र शासन राजपत्र, भाग दोन—नाव, वय व धर्म बदलण्याच्या जाहिरातींचा विभाग", RNI
+  MAHBIL/2009/31874, week, notice. Then a two-column grid per page: "OLD NAME WITH REGISTRATION No." (name,
+  then `(M-26489302)`) | "NEW NAME AND ADDRESS". Some old names are in Devanagari: match on the registration
+  number. Older issues show other prefixes by division (P- Pune, NR- Nagpur).
+
+**Gazette site (after the Aaple Sarkar hand-off).** Menu: Transaction History, the three applications,
+Sankirna, Appeal Form. No "Rajpatra Status" item. Transaction History's `GET /TransactionHist/GetData?
+SelectedValue=2239&IsOld=false&UserName=…` still answers an error page for this account (a jqGrid; there is
+also `GetOldData`). The site's public login page carries hidden SEO-spam links (gambling): never follow links
+on it.
+
+**Aaple Sarkar "Download Certificate"** (every row): `DownloadCertificate(appId, '2239')` →
+`POST /en/Forms/CallCertificateAPI` form `ApplicationID`, `ServiceID` → JSON `{Status: "True", FileName,
+FileContentsBase64, Message}`; otherwise an alert with Message. Not yet tried (all recent applications were
+under scrutiny); try on one past scrutiny before relying on it, and watch that the session survives.
+
+**DGPS manual (E-Gazette user manual):** once approved, the application gets a Registration Number; "Rajpatra
+Status" finds it by Application ID or Registration Number and shows "View Gazette" once published.

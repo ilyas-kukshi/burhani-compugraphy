@@ -10,6 +10,7 @@ export type ChangeResult = { ok: true; applicant: Applicant } | { ok: false; mes
 
 /** Change: Submitted (not paid) → Ready to submit, or Preparing if its documents aren't ready. */
 export function changeRequestedRecord(current: Applicant, { by, now }: ChangeContext): ChangeResult {
+  if (current.archived) return { ok: false, message: "It's archived; an Owner can restore it." };
   if (current.stage === "paid" || current.payment) return { ok: false, message: "This application is paid; it can't be changed." };
   if (current.portalUpdate) return { ok: true, applicant: current };
   if (current.stage !== "submitted" || !current.portal) return { ok: false, message: "Only submitted applications can be changed this way." };

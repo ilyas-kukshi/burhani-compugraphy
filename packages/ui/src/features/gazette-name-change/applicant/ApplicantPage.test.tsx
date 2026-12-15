@@ -302,3 +302,27 @@ describe("once the portal has the application", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 });
+
+// Spec 0011.
+describe("archiving from the applicant page", () => {
+  it("archives after asking, and returns to the dashboard with a message", async () => {
+    const { user, api, onDone } = setup({ applicantId: "ap-06" });
+    expect(await screen.findByRole("heading", { name: "Edit applicant" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Archive" }));
+    await user.click(within(screen.getByRole("dialog", { name: /^Archive / })).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: "ap-06" }), expect.stringMatching(/ is archived\. Restore it from Archived\.$/)));
+    expect((await api.getApplicant("ap-06")).archived).toBeDefined();
+  });
+
+  it("shows an archived applicant read-only, with who archived it and why, and Restore", async () => {
+    const api = new MockApiClient();
+    await api.archiveApplicant("ap-06", "Duplicate entry");
+    const { user, onDone } = setup({ api, applicantId: "ap-06" });
+    expect(await screen.findByRole("heading", { name: "Applicant" })).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent(/Archived by .*: Duplicate entry\. It's read-only until an Owner restores it\./);
+    expect(field("Address")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Archive" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.not.objectContaining({ archived: expect.anything() }), expect.stringMatching(/ is restored, in /)));
+  });
+});

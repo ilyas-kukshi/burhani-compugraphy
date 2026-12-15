@@ -20,6 +20,7 @@ import { Button } from "../../../components/Button";
 import { useCan, useSession } from "../../../access/SessionContext";
 import { LocationPicker, type LocationSource } from "./LocationPicker";
 import { FormReady } from "./FormReady";
+import { ArchiveDialog } from "../dashboard/ArchiveDialog";
 import styles from "./ApplicantPage.module.css";
 
 export interface ApplicantPageProps {
@@ -81,6 +82,8 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
   const can = useCan();
   const session = useSession();
   const [ready, setReady] = useState<Ready | undefined>();
+  // Spec 0011.
+  const [archiving, setArchiving] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -237,14 +240,48 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
             Last changed by {loaded.applicant.updatedBy.name}, {changedAt.format(new Date(loaded.applicant.updatedAt))}
           </p>
         )}
+        {loaded.applicant && !loaded.applicant.archived && can("applicants.archive", loaded.applicant) && (
+          <Button variant="quiet" className={styles.archive} onClick={() => setArchiving(true)}>
+            Archive
+          </Button>
+        )}
       </div>
 
-      {locked && (
+      {loaded.applicant?.archived ? (
+        <div className={styles.lockedNote} role="note">
+          <p className={styles.archivedText}>
+            Archived by {loaded.applicant.archived.by.name}, {changedAt.format(new Date(loaded.applicant.archived.at))}
+            {loaded.applicant.archived.reason ? `: ${loaded.applicant.archived.reason}` : ""}. It's read-only until an Owner restores it.
+          </p>
+          {can("applicants.restore", loaded.applicant) && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                const a = loaded.applicant!;
+                api.restoreApplicant(a.id).then(
+                  (restored) => onDone(restored, `${nameOf(restored)} is restored, in ${STAGE_LABELS[restored.stage]}.`),
+                  (e: unknown) => setProblem(e instanceof Error ? e.message : "Couldn't restore it. Try again."),
+                );
+              }}
+            >
+              Restore
+            </Button>
+          )}
+        </div>
+      ) : locked && (
         <p className={styles.lockedNote} role="note">
           {loaded.applicant!.portal?.applicationId
             ? `Created on the portal as ${formatApplicationId(loaded.applicant!.portal.applicationId)}. The app doesn't change details on the portal, so they're read-only here. Use Open on portal to see it there.`
             : "This application may already be on the portal, so its details are read-only until you check the portal."}
         </p>
+      )}
+      {archiving && loaded.applicant && (
+        <ArchiveDialog
+          api={api}
+          applicant={{ id: loaded.applicant.id, newName: loaded.applicant.newName, stage: loaded.applicant.stage, ...(loaded.applicant.applicationId ? { applicationId: loaded.applicant.applicationId } : {}) }}
+          onCancel={() => setArchiving(false)}
+          onArchived={(a) => onDone(a, `${nameOf(a)} is archived.${can("applicants.restore", a) ? " Restore it from Archived." : " An Owner can restore it."}`)}
+        />
       )}
       <form
         className={styles.form}

@@ -114,8 +114,8 @@ export class HttpApiClient implements ApiClient {
     return this.request<Person>("PATCH", `/api/people/${encodeURIComponent(id)}`, change);
   }
 
-  listApplicants() {
-    return this.request<ApplicantSummary[]>("GET", "/api/gazette-name-change/applicants");
+  listApplicants(options?: { archived?: boolean }) {
+    return this.request<ApplicantSummary[]>("GET", `/api/gazette-name-change/applicants${options?.archived ? "?archived=true" : ""}`);
   }
 
   listBatches() {
@@ -164,6 +164,14 @@ export class HttpApiClient implements ApiClient {
 
   cancelChange(id: string) {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/cancel-change`);
+  }
+
+  archiveApplicant(id: string, reason?: string) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/archive`, reason ? { reason } : {});
+  }
+
+  restoreApplicant(id: string) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/restore`);
   }
 
   recordPayment(id: string, payment: RecordPaymentRequest) {

@@ -6,6 +6,11 @@ import {
   documentsReportedRecord,
   changeCancelledRecord,
   changeRequestedRecord,
+  archiveProblem,
+  archivedRefuses,
+  ARCHIVED_MESSAGE,
+  archivedRecord,
+  restoredRecord,
   editedApplicantRecord,
   formGeneratedRecord,
   newApplicantRecord,
@@ -40,6 +45,7 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
     const found = await store.applicants.byId(String(req.params.id));
     if (!found || !can(req.person!, "applicants.view", found, roles)) throw notFound();
     if (!can(req.person!, action, found, roles)) throw forbidden();
+    if (archivedRefuses(found, action)) throw invalid({}, ARCHIVED_MESSAGE);
     return found;
   }
 
@@ -51,7 +57,10 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
   const context = (req: Request) => ({ by: refOf(req.person!), now: now() });
 
   router.get("/applicants", requirePermission("applicants.view", roles), async (req, res) => {
-    const visible = (await store.applicants.list()).filter((a) => can(req.person!, "applicants.view", a, roles));
+    // Spec 0011: archived applicants are left out; ?archived=true lists only them, for Owners.
+    const archivedOnly = req.query.archived === "true";
+    if (archivedOnly && !can(req.person!, "applicants.restore", undefined, roles)) throw forbidden();
+    const visible = (await store.applicants.list()).filter((a) => Boolean(a.archived) === archivedOnly && can(req.person!, "applicants.view", a, roles));
     res.json(visible.map(summaryOf));
   });
 
@@ -147,6 +156,26 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
     });
   }
 
+  // Spec 0011: archive (soft delete) and restore.
+  router.post("/applicants/:id/archive", requirePermission("applicants.archive", roles), async (req, res) => {
+    const body = req.body ?? {};
+    const problem = archiveProblem(body);
+    if (problem) throw invalid({ reason: problem }, problem);
+    const current = await applicantFor(req, "applicants.archive");
+    const result = archivedRecord(current, body, context(req));
+    if (!result.ok) throw invalid({}, result.message);
+    if (!(await store.applicants.replaceIfVersion(result.applicant, current.version))) throw conflict();
+    res.json(result.applicant);
+  });
+
+  router.post("/applicants/:id/restore", requirePermission("applicants.restore", roles), async (req, res) => {
+    const current = await applicantFor(req, "applicants.restore");
+    const result = restoredRecord(current, context(req));
+    if (!result.ok) throw invalid({}, result.message);
+    if (!(await store.applicants.replaceIfVersion(result.applicant, current.version))) throw conflict();
+    res.json(result.applicant);
+  });
+
   router.post("/applicants/:id/payment", requirePermission("applicants.pay", roles), async (req, res) => {
     const problem = paymentProblem(req.body);
     if (problem) throw invalid({ payment: problem }, problem);
@@ -175,6 +204,7 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
       const found = await store.applicants.byId(id);
       if (!found || !can(req.person!, "applicants.view", found, roles)) throw notFound();
       if (!can(req.person!, "applicants.submit", found, roles)) throw forbidden();
+      if (archivedRefuses(found, "applicants.submit")) throw invalid({ applicantIds: "An archived applicant can't be submitted." });
     }
     const createdAt = now();
     const { day, monthIndex } = indiaDayMonth(createdAt);

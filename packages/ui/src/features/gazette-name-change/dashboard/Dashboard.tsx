@@ -19,6 +19,8 @@ import { Button } from "../../../components/Button";
 import { Dialog } from "../../../components/Dialog";
 import { useCan, useSession } from "../../../access/SessionContext";
 import { ApplicantList } from "./ApplicantList";
+import { ArchiveDialog } from "./ArchiveDialog";
+import { ArchivedList } from "./ArchivedList";
 import { BatchSelector } from "./BatchSelector";
 import { SubmitDialog } from "./SubmitDialog";
 import type { LocationSource } from "../applicant/LocationPicker";
@@ -75,7 +77,12 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   const [changeProblem, setChangeProblem] = useState<string | undefined>();
   const [changeNote, setChangeNote] = useState<string | undefined>();
   const [confirming, setConfirming] = useState(false);
+  // Spec 0011: archive, and the Owners' archived list.
+  const [archiving, setArchiving] = useState<ApplicantSummary | undefined>();
+  const [archivedCount, setArchivedCount] = useState(0);
+  const [showArchived, setShowArchived] = useState(false);
   const can = useCan();
+  const mayRestore = can("applicants.restore");
   const session = useSession();
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -102,6 +109,15 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   useEffect(() => {
     void fetchAll();
   }, [fetchAll]);
+
+  const countArchived = useCallback(() => {
+    if (!mayRestore) return;
+    api.listApplicants({ archived: true }).then(
+      (list) => setArchivedCount(list.length),
+      () => undefined,
+    );
+  }, [api, mayRestore]);
+  useEffect(() => countArchived(), [countArchived]);
 
   // While submitting, the list follows the run without flashing "Connecting…".
   const reloadQuietly = useCallback(async () => {
@@ -156,12 +172,19 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         <h1 className={styles.title}>Gazette: change of name</h1>
         {capabilities.desktop && portal && view && <PortalStrip portal={portal} view={view} />}
       </div>
-      {/* The empty state has its own New applicant button; one clear action is enough. */}
-      {!isEmpty && can("applicants.create") && (
-        <Button variant="primary" onClick={onNewApplicant}>
-          New applicant
-        </Button>
-      )}
+      <div className={styles.headerActions}>
+        {mayRestore && archivedCount > 0 && !showArchived && (
+          <Button variant="quiet" onClick={() => setShowArchived(true)}>
+            Archived ({archivedCount})
+          </Button>
+        )}
+        {/* The empty state has its own New applicant button; one clear action is enough. */}
+        {!isEmpty && can("applicants.create") && (
+          <Button variant="primary" onClick={onNewApplicant}>
+            New applicant
+          </Button>
+        )}
+      </div>
     </header>
   );
 
@@ -178,6 +201,25 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
       <main className={styles.page}>
         {header}
         <Unreachable onRetry={() => void fetchAll()} />
+      </main>
+    );
+  }
+  if (showArchived) {
+    return (
+      <main className={styles.page}>
+        {header}
+        <ArchivedList
+          api={api}
+          onBack={() => {
+            setShowArchived(false);
+            countArchived();
+          }}
+          onRestored={(_a, message) => {
+            setChangeNote(message);
+            setArchivedCount((n) => Math.max(0, n - 1));
+            void reloadQuietly();
+          }}
+        />
       </main>
     );
   }
@@ -272,6 +314,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
             (e: unknown) => setChangeNote(e instanceof Error ? e.message : "Couldn't cancel the change."),
           );
         }}
+        onArchive={(a) => setArchiving(a)}
         selected={effectiveSelection}
         onToggleSelected={(a) => setSelected(toggleSelected(effectiveSelection, a))}
         onSelectAll={(on) => setSelected(on ? selectAllShown(visible) : new Set())}
@@ -311,6 +354,20 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
             </Button>
           </div>
         </Dialog>
+      )}
+      {archiving && (
+        <ArchiveDialog
+          api={api}
+          applicant={archiving}
+          onCancel={() => setArchiving(undefined)}
+          onArchived={() => {
+            const who = archiving;
+            setArchiving(undefined);
+            setChangeNote(`${fullName(who.newName)} is archived.${mayRestore ? " Restore it from Archived." : " An Owner can restore it."}`);
+            setArchivedCount((n) => n + 1);
+            void reloadQuietly();
+          }}
+        />
       )}
       {confirming && portal && view && locations && (
         <SubmitDialog

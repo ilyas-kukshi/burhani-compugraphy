@@ -248,3 +248,56 @@ export function changeContract(name: string, makeWorld: MakeWorld) {
     });
   });
 }
+
+// Spec 0011, for any backend.
+export function archiveContract(name: string, makeWorld: MakeWorld) {
+  describe(`${name}: archiving`, () => {
+    async function readyApplicant() {
+      const world = await makeWorld();
+      const api = await world.as(world.ownerEmail, "owner", "Ilyas");
+      const created = await api.createApplicant(details({ location }));
+      await api.markFormGenerated(created.id, formFingerprint(created.details));
+      const ready = await api.reportDocuments(created.id, complete);
+      return { world, api, ready };
+    }
+
+    it("hides it from the list, shows it in the archived list, and restores it as it was", async () => {
+      const { api, ready } = await readyApplicant();
+      const archived = await api.archiveApplicant(ready.id, "Duplicate entry");
+      expect(archived).toMatchObject({ stage: "ready_to_submit", archived: { reason: "Duplicate entry", by: { name: "Ilyas" } } });
+      expect((await api.listApplicants()).map((a) => a.id)).not.toContain(ready.id);
+      expect((await api.listApplicants({ archived: true })).map((a) => a.id)).toEqual([ready.id]);
+      expect(await api.getApplicant(ready.id)).toMatchObject({ archived: { reason: "Duplicate entry" } });
+      await expect(api.archiveApplicant(ready.id)).rejects.toBeInstanceOf(ApiValidationError);
+      const restored = await api.restoreApplicant(ready.id);
+      expect(restored).not.toHaveProperty("archived");
+      expect(restored).toMatchObject({ stage: "ready_to_submit", details: ready.details });
+      expect((await api.listApplicants()).map((a) => a.id)).toContain(ready.id);
+      expect(await api.listApplicants({ archived: true })).toEqual([]);
+    });
+
+    it("keeps an archived applicant read-only and out of batches", async () => {
+      const { api, ready } = await readyApplicant();
+      const archived = await api.archiveApplicant(ready.id);
+      await expect(api.updateApplicant(ready.id, { ...ready.details, address: "1 NEW ROAD, THANE" }, archived.version)).rejects.toBeInstanceOf(ApiValidationError);
+      await expect(api.createBatch([ready.id])).rejects.toBeInstanceOf(ApiValidationError);
+      await expect(api.markFormGenerated(ready.id, formFingerprint(ready.details))).rejects.toBeInstanceOf(ApiValidationError);
+      await expect(api.reportDocuments(ready.id, complete)).rejects.toBeInstanceOf(ApiValidationError);
+    });
+
+    it("lets Staff archive but not see archived applicants or restore them", async () => {
+      const { world, ready } = await readyApplicant();
+      const staff = await world.as("huzaifa@example.com", "staff", "Huzaifa");
+      await staff.archiveApplicant(ready.id);
+      await expect(staff.listApplicants({ archived: true })).rejects.toBeInstanceOf(ApiForbiddenError);
+      await expect(staff.restoreApplicant(ready.id)).rejects.toBeInstanceOf(ApiForbiddenError);
+    });
+
+    it("refuses while the app is submitting it, and a bad reason", async () => {
+      const { api, ready } = await readyApplicant();
+      await expect(api.archiveApplicant(ready.id, "<script>")).rejects.toBeInstanceOf(ApiValidationError);
+      await api.reportSubmission(ready.id, { type: "started", batchId: (await api.createBatch([ready.id])).id });
+      await expect(api.archiveApplicant(ready.id)).rejects.toBeInstanceOf(ApiValidationError);
+    });
+  });
+}

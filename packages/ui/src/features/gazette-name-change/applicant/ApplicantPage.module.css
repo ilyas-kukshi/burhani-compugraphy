@@ -246,3 +246,21 @@
   border-style: dashed;
   color: var(--ink, inherit);
 }
+
+/* Spec 0011. */
+.lockedNote:has(.archivedText) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  border-left-color: var(--amber);
+}
+
+.archivedText {
+  margin: 0;
+}
+
+.archive {
+  margin-left: calc(var(--s2) * -1);
+}

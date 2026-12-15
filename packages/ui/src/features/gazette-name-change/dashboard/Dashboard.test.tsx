@@ -423,7 +423,8 @@ describe("states", () => {
     const { user } = setup({ api });
     expect(await screen.findByText("Can't reach the server. Check the connection and try again.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    // The Owner's archived count (spec 0011) is a separate call; count the main list's.
+    await waitFor(() => expect(spy.mock.calls.filter(([options]) => !options?.archived)).toHaveLength(2));
   });
 
   it("invites adding the first applicant when there are none, with a single button", async () => {

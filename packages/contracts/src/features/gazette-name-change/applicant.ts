@@ -87,6 +87,8 @@ export interface ApplicantSummary {
   batchId?: string;
   /** A change waits to be sent to the portal: the next Submit updates the same application (spec 0010). */
   updateOnPortal?: { edited: boolean };
+  /** Archived (spec 0011): hidden from the dashboard until an Owner restores it. */
+  archived?: Archived;
   /** ISO 8601 timestamp. */
   updatedAt: string;
   /** Who added it; decides "own" for roles scoped to their own applicants (spec 0003). */
@@ -135,6 +137,17 @@ export interface Applicant extends ApplicantSummary {
   payment?: PaymentRecord;
   /** A submitted application being changed; Submit updates it on the portal (spec 0010). */
   portalUpdate?: PortalUpdate;
+}
+
+export interface Archived {
+  /** ISO 8601. */
+  at: string;
+  by: PersonRef;
+  reason?: string;
+}
+
+export interface ArchiveRequest {
+  reason?: string;
 }
 
 export interface PortalUpdate {

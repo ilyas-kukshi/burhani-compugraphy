@@ -1,7 +1,7 @@
 import { MockApiClient, MockBackend } from "@bc/api-client";
 import { applicantsContract } from "./applicants.contract.js";
 import { documentsContract } from "./documents.contract.js";
-import { changeContract, paymentContract, submissionContract } from "./submission.contract.js";
+import { archiveContract, changeContract, paymentContract, submissionContract } from "./submission.contract.js";
 import { peopleContract } from "./people.contract.js";
 import { sessionContract } from "./session.contract.js";
 import { OWNER_EMAIL, type MakeWorld } from "./world.js";
@@ -30,3 +30,4 @@ documentsContract("sample data", mockWorld);
 submissionContract("sample data", mockWorld);
 paymentContract("sample data", mockWorld);
 changeContract("sample data", mockWorld);
+archiveContract("sample data", mockWorld);

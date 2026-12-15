@@ -50,6 +50,7 @@ export function newApplicantRecord(id: string, input: ApplicantDetails, { by, no
 
 /** Edited details: stage per the edit rules; the form counts as generated only while it still matches. */
 export function editedApplicantRecord(current: Applicant, input: ApplicantDetails, { by, now }: ChangeContext): RecordResult {
+  if (current.archived) return { ok: false, errors: {}, message: "It's archived; an Owner can restore it." };
   if (!detailsEditable(current)) {
     const id = current.portal?.applicationId;
     return { ok: false, errors: {}, message: id ? `This application is already on the portal (${id}); its details can't be changed here.` : current.needsFix?.action === "check_portal" ? "This application may already be on the portal. Check the portal first; its details can't be changed until then." : "This application's details can't be changed any more." };

@@ -225,5 +225,9 @@ Status" finds it by Application ID or Registration Number and shows "View Gazett
 
 **Next-day receipt: "Check Application Status"** (named by the owner, 16 Dec 2026):
 `https://egazzete.mahaonline.gov.in/FORMS/CitizenApplicationStatus.aspx`, public, no login, no CAPTCHA seen.
-Fields: Select Services (dropdown), Applicant ID, Registration Number; Search, Clear. Helpline 022-6131 6404,
-dgps.support@mahait.org. The result page (what the owner saves as the receipt) is not yet seen.
+ASP.NET WebForms: `#ddlServiceName` (2239 = Change In Name), `#txtApplicant` (the 22-digit Aaple Sarkar
+application ID), `#txtRegistrationNumber`, `#btnSearch` (postback), `#Button1` Clear. No CAPTCHA.
+Result (read 16 Dec 2026 for an application paid 12 Dec): grid `#grdShowDetails_Name` with columns
+Registration Number | Old Name | New Name | Address | View, e.g. `M-265xxxxx`, then the line
+"Your application approved by DGPS." This page, saved as PDF, is the owner's next-day receipt. The "View
+Gazzets" link had an empty href (not yet published); expected to lead to the weekly issue once published.

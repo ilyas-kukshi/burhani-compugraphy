@@ -44,7 +44,7 @@ export function createApp({ config, store, verifyGoogle, now = () => new Date().
       const page = await fetch(url, { signal: AbortSignal.timeout(10_000) });
       const html = await page.text();
       const hidden = [...html.matchAll(/<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"/g)];
-      const body = new URLSearchParams(hidden.map((m) => [m[1]!, m[2]!]));
+      const body = new URLSearchParams(hidden.map((m) => [m[1]!, m[2]!] as [string, string]));
       body.set("ddlServiceName", "2239");
       body.set("txtApplicant", "2651990042239600378880"); // the owner's unpaid test application: no record
       body.set("txtRegistrationNumber", "");

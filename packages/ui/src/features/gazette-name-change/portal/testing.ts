@@ -1,4 +1,4 @@
-import type { InterruptedRun, JournalLine, PayView, PortalState, RunView } from "@bc/contracts";
+import type { DgpsCheckRun, InterruptedRun, JournalLine, PayView, PortalState, RunView } from "@bc/contracts";
 import type { DesktopPortal } from "./adapter";
 
 export interface SamplePortal extends DesktopPortal {
@@ -8,6 +8,8 @@ export interface SamplePortal extends DesktopPortal {
   setPayment(view: PayView | undefined): void;
   receiptProblem: string | undefined;
   checkPaymentsResult: { paid: number; receiptsMissing: number };
+  /** What Check status answers (spec 0012); a rejection makes it fail with that message. */
+  dgpsResult: DgpsCheckRun | Error;
   journalLines: JournalLine[];
   interruptedRun: InterruptedRun | undefined;
 }
@@ -43,6 +45,15 @@ export function samplePortal(initial: PortalState = "ready"): SamplePortal {
     },
     receiptProblem: undefined,
     checkPaymentsResult: { paid: 0, receiptsMissing: 0 },
+    dgpsResult: { at: "2026-12-17T01:35:00.000Z", trigger: "button", ok: true, approved: 0, rejected: 0, pending: 0, unreadable: 0, remaining: 0 },
+    async checkDgps() {
+      sample.calls.push(["checkDgps"]);
+      if (sample.dgpsResult instanceof Error) throw sample.dgpsResult;
+      return sample.dgpsResult;
+    },
+    async viewOnDgps(applicationId) {
+      sample.calls.push(["viewOnDgps", applicationId]);
+    },
     async pay(id) {
       sample.calls.push(["pay", id]);
     },

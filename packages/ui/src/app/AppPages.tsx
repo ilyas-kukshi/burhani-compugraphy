@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@bc/api-client";
-import { fullName, roleLabel, type NextActionKind } from "@bc/core";
+import { DGPS_STATUS_URL, fullName, roleLabel, type NextActionKind } from "@bc/core";
 import { useSession } from "../access/SessionContext";
 import { AppShell } from "../components/AppShell";
 import { Dashboard } from "../features/gazette-name-change/dashboard/Dashboard";
@@ -98,7 +98,22 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
     else if (portal && kind === "pay")
       void portal.pay(id).catch((e: unknown) => window.alert(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't start the payment."));
     else if (portal && kind === "view_receipt") void portal.openReceipt(id).then((problem) => problem && window.alert(problem));
+    else if (kind === "view_on_dgps") viewOnDgps(applicant as ApplicantSummary);
     else window.alert(`"${kind}" isn't built yet.`);
+  };
+
+  /**
+   * Spec 0012: DGPS's status page. The desktop app opens it searched; a website can't fill in another
+   * site's page, so it opens DGPS and copies the application ID.
+   */
+  const viewOnDgps = (applicant: ApplicantSummary) => {
+    if (!applicant.applicationId) return;
+    if (portal) return void portal.viewOnDgps(applicant.applicationId);
+    window.open(DGPS_STATUS_URL, "_blank", "noopener");
+    void navigator.clipboard?.writeText(applicant.applicationId).then(
+      () => window.alert("Application ID copied. On DGPS's page choose Change In Name, paste it and press Search."),
+      () => window.alert(`On DGPS's page choose Change In Name, enter ${applicant.applicationId} and press Search.`),
+    );
   };
 
   /** Retry keeps the applicant in its batch; it continues by its ID if one was saved. */
@@ -188,6 +203,7 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
               setReturnedFrom({ applicantId: applicant.id, message });
               go("#/");
             }}
+            onViewOnDgps={(a) => viewOnDgps(a)}
           />
         )}
       </AppShell>

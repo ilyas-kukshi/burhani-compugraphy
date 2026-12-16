@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiSignInRequired, type ApiClient } from "@bc/api-client";
-import type { Applicant, ApplicantSummary, Batch, Location, Source, Stage } from "@bc/contracts";
+import type { Applicant, ApplicantSummary, Batch, DgpsCheckRun, Location, Source, Stage } from "@bc/contracts";
 import {
   countByStage,
   formatApplicationId,
@@ -19,6 +19,7 @@ import { Button } from "../../../components/Button";
 import { Dialog } from "../../../components/Dialog";
 import { useCan, useSession } from "../../../access/SessionContext";
 import { ApplicantList } from "./ApplicantList";
+import { dgpsRunResult, lastCheckLine } from "./dgpsText";
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArchivedList } from "./ArchivedList";
 import { BatchSelector } from "./BatchSelector";
@@ -79,6 +80,13 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   const [confirming, setConfirming] = useState(false);
   // Spec 0011: archive, and the Owners' archived list.
   const [archiving, setArchiving] = useState<ApplicantSummary | undefined>();
+  // Spec 0012: DGPS's decision.
+  const [dgpsNote, setDgpsNote] = useState<string | undefined>();
+  const [lastDgps, setLastDgps] = useState<DgpsCheckRun | null | undefined>();
+  useEffect(() => {
+    if (stage !== "paid") return;
+    api.lastDgpsCheck().then(setLastDgps, () => setLastDgps(undefined));
+  }, [api, stage]);
   const [archivedCount, setArchivedCount] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
   const can = useCan();
@@ -282,6 +290,31 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           </Button>
           <span role="status" className={styles.paymentsNote}>
             {paymentsNote ?? "Finds payments the portal shows, including ones made outside the app."}
+          </span>
+        </div>
+      )}
+      {stage === "paid" && (
+        <div className={styles.paymentsBar}>
+          {capabilities.desktop && portal && can("applicants.pay") && (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setDgpsNote("Asking DGPS…");
+                portal.checkDgps().then(
+                  (run) => {
+                    setDgpsNote(dgpsRunResult(run));
+                    setLastDgps(run);
+                    void reloadQuietly();
+                  },
+                  (e: unknown) => setDgpsNote(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't reach DGPS."),
+                );
+              }}
+            >
+              Check status
+            </Button>
+          )}
+          <span role="status" className={styles.paymentsNote}>
+            {dgpsNote ?? (lastDgps === undefined ? "" : lastCheckLine(lastDgps))}
           </span>
         </div>
       )}

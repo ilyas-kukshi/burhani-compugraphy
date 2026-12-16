@@ -62,6 +62,8 @@ const bridge: DesktopBridge = {
     cancelPayment: () => ipcRenderer.invoke(CHANNELS.payCancel),
     checkPayments: () => ipcRenderer.invoke(CHANNELS.payCheckAll),
     openReceipt: (id) => ipcRenderer.invoke(CHANNELS.payReceipt, id),
+    checkDgps: () => ipcRenderer.invoke(CHANNELS.dgpsCheck),
+    viewOnDgps: (applicationId) => ipcRenderer.invoke(CHANNELS.dgpsView, applicationId),
   },
 };
 

@@ -1,0 +1,41 @@
+import type { ApplicantSummary, DgpsCheckRun } from "@bc/contracts";
+
+/** Spec 0012: words for DGPS's decision and checks. Times are shown in India's time. */
+const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const day = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const dayKey = (d: Date) => day.format(d);
+
+/** "today, 7:12 am" or "15 Dec, 7:12 am". */
+export function whenChecked(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  return `${dayKey(d) === dayKey(now) ? "today" : day.format(d)}, ${time.format(d).toLowerCase()}`;
+}
+
+/** The line under the stage on a row: the registration number, or why a Paid one hasn't moved. */
+export function dgpsLine(a: Pick<ApplicantSummary, "stage" | "dgps">, now?: Date): string | undefined {
+  const d = a.dgps;
+  if (!d) return undefined;
+  if (a.stage === "approved" && d.registrationNumber) return d.registrationNumber;
+  if (a.stage !== "paid") return undefined;
+  if (d.outcome === "pending") return `Not decided yet, checked ${whenChecked(d.checkedAt, now)}`;
+  if (d.outcome === "unreadable") return `Couldn't read DGPS's answer, checked ${whenChecked(d.checkedAt, now)}`;
+  return undefined;
+}
+
+/** What a check found: "2 approved, 1 rejected, 3 not decided yet." */
+export function dgpsRunResult(run: DgpsCheckRun): string {
+  const parts = [
+    run.approved && `${run.approved} approved`,
+    run.rejected && `${run.rejected} rejected`,
+    run.pending && `${run.pending} not decided yet`,
+    run.unreadable && `${run.unreadable} couldn't be read`,
+  ].filter(Boolean);
+  if (!run.ok) return `Couldn't reach DGPS. Try again later.${parts.length ? ` Before that: ${parts.join(", ")}.` : ""}`;
+  return parts.length ? `${parts.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : "No Paid applicants to check.";
+}
+
+/** The Paid tab's line about the last check. */
+export function lastCheckLine(run: DgpsCheckRun | null, now?: Date): string {
+  if (!run) return "DGPS hasn't been checked yet. The desktop app checks once a day.";
+  return run.ok ? `DGPS status checked ${whenChecked(run.at, now)}.` : `DGPS didn't answer, ${whenChecked(run.at, now)}.`;
+}

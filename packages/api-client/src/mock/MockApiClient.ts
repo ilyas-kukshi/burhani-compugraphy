@@ -6,6 +6,7 @@ import {
   type ApplicantSummary,
   type Batch,
   type ConfirmWarningRequest,
+  type DgpsCheckRun,
   type DocumentReport,
   type MarkSignatureRequest,
   type PermissionName,
@@ -22,6 +23,10 @@ import {
 } from "@bc/contracts";
 import {
   ROLES,
+  DGPS_SYSTEM,
+  dgpsAnswerProblem,
+  dgpsReportedRecord,
+  dgpsRunProblem,
   ARCHIVED_MESSAGE,
   archiveProblem,
   archivedRefuses,
@@ -56,6 +61,7 @@ import {
   type RecordResult,
   type RoleDefinition,
 } from "@bc/core";
+import type { DgpsAnswer } from "../ApiClient.js";
 import {
   ApiConflictError,
   ApiForbiddenError,
@@ -106,6 +112,9 @@ export class MockBackend {
   /** Desktop sign-in codes: code → who, the PKCE challenge, and when it expires (ms). */
   /** Settings → Portal account (spec 0005). */
   portalAccount: PortalAccount | undefined;
+  /** The last DGPS check (spec 0012). */
+  lastDgpsCheck: DgpsCheckRun | undefined;
+
   readonly desktopCodes = new Map<string, { personId: string; challenge: string; expires: number }>();
 
   constructor(options: MockBackendOptions = {}) {
@@ -113,6 +122,7 @@ export class MockBackend {
     this.ownerEmail = normalizeEmail(options.ownerEmail ?? SAMPLE_OWNER_EMAIL);
     this.roles = options.roles ?? ROLES;
     this.now = options.now ?? (() => new Date().toISOString());
+
     this.people = empty ? [] : clone(SAMPLE_PEOPLE);
     this.applicants = empty ? [] : clone(SAMPLE_APPLICANTS).map(sampleApplicant);
     this.batches = empty ? [] : clone(SAMPLE_BATCHES);
@@ -376,6 +386,32 @@ export class MockApiClient implements ApiClient {
     if (!result.ok) throw new ApiValidationError({}, result.message);
     this.replace(result.applicant);
     return clone(result.applicant);
+  }
+
+  async reportDgpsAnswer(id: string, answer: DgpsAnswer): Promise<Applicant> {
+    await this.respond();
+    const problem = dgpsAnswerProblem(answer);
+    if (problem) throw new ApiValidationError({ answer: problem }, problem);
+    const current = this.applicantFor(id, "applicants.pay");
+    const result = dgpsReportedRecord(current, answer, { by: DGPS_SYSTEM, now: this.backend.now() });
+    if (!result.ok) throw new ApiValidationError({}, result.message);
+    if (result.applicant !== current) this.replace(result.applicant);
+    return clone(result.applicant);
+  }
+
+  async saveDgpsCheck(run: DgpsCheckRun): Promise<DgpsCheckRun> {
+    await this.respond();
+    this.allowed("applicants.pay");
+    const problem = dgpsRunProblem(run);
+    if (problem) throw new ApiValidationError({ run: problem }, problem);
+    this.backend.lastDgpsCheck = clone(run);
+    return clone(run);
+  }
+
+  async lastDgpsCheck(): Promise<DgpsCheckRun | null> {
+    await this.respond();
+    this.allowed("applicants.view");
+    return clone(this.backend.lastDgpsCheck ?? null);
   }
 
   async recordPayment(id: string, payment: RecordPaymentRequest): Promise<Applicant> {

@@ -1,5 +1,5 @@
 import type { UpdateState } from "@bc/contracts";
-import type { PayView } from "@bc/contracts";
+import type { DgpsCheckRun, PayView } from "@bc/contracts";
 import type { FolderView, InterruptedRun, JournalLine, LiveLists, PortalState, RunView, SignatureBox, SlotId } from "@bc/contracts";
 
 /**
@@ -69,6 +69,10 @@ export interface DesktopBridge {
     checkPayments(): Promise<{ paid: number; receiptsMissing: number }>;
     /** Opens the receipt; returns a problem to show, if any. */
     openReceipt(applicantId: string): Promise<string | undefined>;
+    /** Spec 0012: ask DGPS about every Paid applicant now. */
+    checkDgps(): Promise<DgpsCheckRun>;
+    /** Spec 0012: DGPS's status page for this application, searched. */
+    viewOnDgps(applicationId: string): Promise<void>;
   };
 }
 
@@ -116,4 +120,6 @@ export const CHANNELS = {
   payCancel: "pay:cancel",
   payCheckAll: "pay:check-all",
   payReceipt: "pay:receipt",
+  dgpsCheck: "dgps:check",
+  dgpsView: "dgps:view",
 } as const;

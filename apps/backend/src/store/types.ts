@@ -1,4 +1,4 @@
-import type { Applicant, Batch, Person, PortalAccount } from "@bc/contracts";
+import type { Applicant, Batch, DgpsCheckRun, Person, PortalAccount } from "@bc/contracts";
 
 /** A stored person. `fixedOwner` isn't stored: it's worked out from OWNER_EMAIL when read. */
 export type StoredPerson = Omit<Person, "fixedOwner">;
@@ -45,6 +45,9 @@ export interface BatchStore {
 export interface SettingsStore {
   portalAccount(): Promise<PortalAccount | undefined>;
   savePortalAccount(account: PortalAccount): Promise<void>;
+  /** The last DGPS check (spec 0012). */
+  lastDgpsCheck(): Promise<DgpsCheckRun | undefined>;
+  saveDgpsCheck(run: DgpsCheckRun): Promise<void>;
 }
 
 /** Everything the backend keeps. MongoDB in production; in memory for fast tests. */

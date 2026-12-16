@@ -1,5 +1,5 @@
 import mongoose, { Schema, Types } from "mongoose";
-import type { Applicant, Batch, PortalAccount } from "@bc/contracts";
+import type { Applicant, Batch, DgpsCheckRun, PortalAccount } from "@bc/contracts";
 import type { DesktopCode, Store, StoredPerson } from "./types.js";
 
 /**
@@ -94,6 +94,13 @@ export function mongoStore(connection: mongoose.Connection): Store {
       },
       async savePortalAccount(account) {
         await Settings.updateOne({ _id: "portal_account" }, { $set: { value: account } }, { upsert: true });
+      },
+      async lastDgpsCheck() {
+        const found = await Settings.findById("dgps_check").lean<{ value?: DgpsCheckRun }>();
+        return found?.value ?? undefined;
+      },
+      async saveDgpsCheck(run) {
+        await Settings.updateOne({ _id: "dgps_check" }, { $set: { value: run } }, { upsert: true });
       },
     },
     desktopCodes: {

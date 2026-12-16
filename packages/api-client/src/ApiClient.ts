@@ -6,6 +6,8 @@ import {
   type ApplicantSummary,
   type Batch,
   type ConfirmWarningRequest,
+  type DgpsCheckRun,
+  type DgpsDecision,
   type DocumentReport,
   type MarkSignatureRequest,
   type Person,
@@ -17,6 +19,9 @@ import {
   type Session,
   type UpdatePersonRequest,
 } from "@bc/contracts";
+
+/** DGPS's answer, without the time: the backend notes when it's recorded. */
+export type DgpsAnswer = Omit<DgpsDecision, "checkedAt">;
 
 /**
  * Everything the clients (website, desktop) ask of the backend.
@@ -74,6 +79,15 @@ export interface ApiClient {
   changeApplication(id: string): Promise<Applicant>;
   /** Undo Change while nothing was edited: back to Submitted. Needs applicants.submit. */
   cancelChange(id: string): Promise<Applicant>;
+  /**
+   * Spec 0012: what DGPS said about a Paid applicant, as read by the desktop app (DGPS doesn't answer
+   * cloud servers). Approved → Approved; rejected → Needs fix. Needs applicants.pay.
+   */
+  reportDgpsAnswer(id: string, answer: DgpsAnswer): Promise<Applicant>;
+  /** Saves the summary of a DGPS check. Needs applicants.pay. */
+  saveDgpsCheck(run: DgpsCheckRun): Promise<DgpsCheckRun>;
+  /** The last DGPS check; null before the first. */
+  lastDgpsCheck(): Promise<DgpsCheckRun | null>;
   /** Hide an applicant (soft delete, spec 0011). Needs applicants.archive. */
   archiveApplicant(id: string, reason?: string): Promise<Applicant>;
   /** Bring an archived applicant back, exactly as it was. Needs applicants.restore. */

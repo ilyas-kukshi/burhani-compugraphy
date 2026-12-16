@@ -10,7 +10,7 @@ import type { PaymentRecord } from "./payment.js";
 import type { Location } from "./locations.js";
 
 /** The four pipeline stages, in order. */
-export const PIPELINE_STAGES = ["preparing", "ready_to_submit", "submitted", "paid"] as const;
+export const PIPELINE_STAGES = ["preparing", "ready_to_submit", "submitted", "paid", "approved"] as const;
 
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
@@ -89,6 +89,8 @@ export interface ApplicantSummary {
   updateOnPortal?: { edited: boolean };
   /** Archived (spec 0011): hidden from the dashboard until an Owner restores it. */
   archived?: Archived;
+  /** DGPS's decision after payment, as last checked (spec 0012). */
+  dgps?: DgpsDecision;
   /** ISO 8601 timestamp. */
   updatedAt: string;
   /** Who added it; decides "own" for roles scoped to their own applicants (spec 0003). */
@@ -137,6 +139,38 @@ export interface Applicant extends ApplicantSummary {
   payment?: PaymentRecord;
   /** A submitted application being changed; Submit updates it on the portal (spec 0010). */
   portalUpdate?: PortalUpdate;
+}
+
+/**
+ * What DGPS's public "Check Application Status" page said (spec 0012).
+ * - approved: with the registration number (e.g. "M-26516837"); the applicant moves to Approved.
+ * - rejected: DGPS's message word for word; the applicant moves to Needs fix.
+ * - pending: not decided yet ("in process", or no record yet); stays Paid.
+ * - unreadable: an answer the app doesn't recognise; nothing moves, DGPS's message (if any) is kept.
+ */
+export interface DgpsDecision {
+  outcome: "approved" | "rejected" | "pending" | "unreadable";
+  /** ISO 8601. */
+  checkedAt: string;
+  registrationNumber?: string;
+  message?: string;
+}
+
+/** One run of the DGPS check by the desktop app: automatic (on opening, then daily) or Check status (spec 0012). */
+export interface DgpsCheckRun {
+  /** ISO 8601, when the run started. */
+  at: string;
+  trigger: "automatic" | "button";
+  /** False when DGPS didn't answer and the run stopped. */
+  ok: boolean;
+  approved: number;
+  rejected: number;
+  pending: number;
+  unreadable: number;
+  /** Due but not checked in this run (time ran out, or DGPS stopped answering). */
+  remaining: number;
+  /** Plain-language problem, when not ok. */
+  problem?: string;
 }
 
 export interface Archived {

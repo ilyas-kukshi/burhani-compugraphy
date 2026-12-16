@@ -264,3 +264,18 @@
 .archive {
   margin-left: calc(var(--s2) * -1);
 }
+
+/* Spec 0012: DGPS's decision. */
+.dgpsNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  margin: 0 0 var(--s4);
+  padding: var(--s3) var(--s4);
+  border-left: 3px solid var(--green);
+  max-width: 44rem;
+  background: var(--surface);
+  font-size: var(--text-sm);
+}

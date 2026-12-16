@@ -41,19 +41,20 @@ describe("stage tabs", () => {
     setup();
     await loaded();
     expect(tabs().getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "Needs fix (7)",
+      "Needs fix (8)",
       "Preparing (7)",
       "Ready to submit (2)",
       "Submitted (6)",
       "Paid (7)",
+      "Approved (2)",
     ]);
   });
 
   it("opens on Needs fix, showing only those applicants", async () => {
     setup();
     await loaded();
-    expect(tabs().getByRole("tab", { name: "Needs fix (7)" })).toHaveAttribute("aria-selected", "true");
-    expect(rows()).toHaveLength(7);
+    expect(tabs().getByRole("tab", { name: "Needs fix (8)" })).toHaveAttribute("aria-selected", "true");
+    expect(rows()).toHaveLength(8);
   });
 
   it("filters the list to the selected stage", async () => {
@@ -69,7 +70,7 @@ describe("stage tabs", () => {
   it("moves between tabs with the arrow keys", async () => {
     const { user } = setup();
     await loaded();
-    tabs().getByRole("tab", { name: "Needs fix (7)" }).focus();
+    tabs().getByRole("tab", { name: "Needs fix (8)" }).focus();
     await user.keyboard("{ArrowRight}");
     expect(tabs().getByRole("tab", { name: "Preparing (7)" })).toHaveFocus();
     expect(rows()).toHaveLength(7);
@@ -405,7 +406,7 @@ describe("returning from the applicant page", () => {
   it("opens as usual if the applicant isn't found", async () => {
     setup({ returnedFrom: { applicantId: "gone", message: "Saved." } });
     await loaded();
-    expect(tabs().getByRole("tab", { name: "Needs fix (7)" })).toHaveAttribute("aria-selected", "true");
+    expect(tabs().getByRole("tab", { name: "Needs fix (8)" })).toHaveAttribute("aria-selected", "true");
   });
 });
 
@@ -459,7 +460,7 @@ describe("batches and search", () => {
     expect(rows()).toHaveLength(1);
     await user.clear(search);
     expect(screen.queryByText("Searching all stages")).not.toBeInTheDocument();
-    expect(rows()).toHaveLength(7);
+    expect(rows()).toHaveLength(8);
   });
 
   it("starts a new applicant from the header", async () => {

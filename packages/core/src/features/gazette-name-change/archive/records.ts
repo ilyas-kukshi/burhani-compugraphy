@@ -17,7 +17,7 @@ const REFUSED_WHEN_ARCHIVED: ReadonlySet<PermissionName> = new Set<PermissionNam
 export const archivedRefuses = (a: Pick<Applicant, "archived">, action: PermissionName) => Boolean(a.archived) && REFUSED_WHEN_ARCHIVED.has(action);
 
 /** A submission (or update) is under way: the app has started it and it hasn't ended in Needs fix. */
-const submitting = (a: Applicant) => Boolean(a.submission) && a.stage !== "needs_fix" && a.stage !== "submitted" && a.stage !== "paid";
+const submitting = (a: Applicant) => Boolean(a.submission) && a.stage !== "needs_fix" && a.stage !== "submitted" && a.stage !== "paid" && a.stage !== "approved";
 
 export function archiveProblem(input: unknown): string | undefined {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return "Send the archive request.";

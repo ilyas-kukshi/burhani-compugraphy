@@ -7,6 +7,8 @@ export type NextActionKind =
   | "submit_to_portal"
   | "pay"
   | "view_receipt"
+  /** Spec 0012: DGPS's public status page for this application. */
+  | "view_on_dgps"
   | FixAction;
 
 export interface NextAction {
@@ -19,6 +21,7 @@ const STAGE_ACTIONS: Record<Exclude<PipelineStage, "preparing">, NextAction> = {
   ready_to_submit: { kind: "submit_to_portal", label: "Submit to portal" },
   submitted: { kind: "pay", label: "Pay" },
   paid: { kind: "view_receipt", label: "Receipt" },
+  approved: { kind: "view_on_dgps", label: "View on DGPS" },
 };
 
 const FIX_LABELS: Record<FixAction, string> = {
@@ -37,6 +40,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
   ready_to_submit: "Ready to submit",
   submitted: "Submitted",
   paid: "Paid",
+  approved: "Approved",
   needs_fix: "Needs fix",
 };
 
@@ -103,6 +107,8 @@ export function checklistItems(applicant: ApplicantSummary): ChecklistItem[] {
 
 /** The one thing the operator should do next for this applicant. */
 export function nextAction(applicant: ApplicantSummary): NextAction {
+  // Spec 0012: what to do about a rejection is decided on DGPS's page (resubmitting comes later).
+  if (applicant.stage === "needs_fix" && applicant.dgps?.outcome === "rejected") return { kind: "view_on_dgps", label: "View on DGPS" };
   if (applicant.stage === "needs_fix") {
     // A needs_fix applicant without details falls back to a review.
     const action = applicant.needsFix?.action ?? "review";

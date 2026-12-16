@@ -24,6 +24,7 @@ describe("countByStage", () => {
       ready_to_submit: 0,
       submitted: 2,
       paid: 1,
+      approved: 0,
       needs_fix: 1,
     });
   });

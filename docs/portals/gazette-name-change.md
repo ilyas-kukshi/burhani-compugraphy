@@ -222,3 +222,8 @@ under scrutiny); try on one past scrutiny before relying on it, and watch that t
 
 **DGPS manual (E-Gazette user manual):** once approved, the application gets a Registration Number; "Rajpatra
 Status" finds it by Application ID or Registration Number and shows "View Gazette" once published.
+
+**Next-day receipt: "Check Application Status"** (named by the owner, 16 Dec 2026):
+`https://egazzete.mahaonline.gov.in/FORMS/CitizenApplicationStatus.aspx`, public, no login, no CAPTCHA seen.
+Fields: Select Services (dropdown), Applicant ID, Registration Number; Search, Clear. Helpline 022-6131 6404,
+dgps.support@mahait.org. The result page (what the owner saves as the receipt) is not yet seen.

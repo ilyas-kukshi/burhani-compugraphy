@@ -42,6 +42,10 @@ export function sampleApplicant(summary: Omit<ApplicantSummary, "createdBy">, in
     ...(summary.applicationId
       ? { portal: { applicationId: summary.applicationId, districtId: AIROLI.district.id, serviceId: "2239", createdAt: summary.updatedAt, createdBy: by } }
       : {}),
+    // Paid, approved and DGPS-rejected ones have their payment recorded (spec 0006).
+    ...(summary.stage === "paid" || summary.stage === "approved" || summary.dgps
+      ? { payment: { paidOn: "05/12/2026", recordedAt: summary.updatedAt, recordedBy: by } }
+      : {}),
     version: 1,
     createdAt: summary.updatedAt,
     createdBy: by,

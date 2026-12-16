@@ -37,10 +37,14 @@ DGPS's answer".
 - First build step: prove the site answers our server (Mumbai region). If it doesn't, the fallback is the
   desktop app checking when it opens; the rest of this spec stays the same.
 
+**Build note (16 Dec 2026):** DGPS didn't answer our server (Mumbai region, two tries, 10 s timeouts), so
+the fallback applies: the desktop app asks DGPS, soon after it opens and then once a day while it stays
+open, and reports to the server. With no desktop app open anywhere, nothing is checked.
+
 ## Check status (on demand)
 
-- A **Check status** button on the Paid tab, next to Check payments, for those who may check payments.
-  It runs the same check right away on the server.
+- A **Check status** button on the Paid tab (desktop app), for those who may check payments. It runs the
+  same check right away.
 - Result line: "3 approved, 1 rejected, 2 not decided yet." or "Couldn't reach DGPS. Try again later."
 - The Paid tab shows when the last check ran: "DGPS status checked today, 7:12 am".
 

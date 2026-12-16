@@ -114,7 +114,31 @@ export const SAMPLE_APPLICANTS: Array<Omit<ApplicantSummary, "createdBy">> = [
     updatedAt: `2026-12-0${5 + (i % 3)}T1${i}:15:00.000Z`,
     oldName: m1 ? { first: f1!, middle: m1, last: l1! } : { first: f1!, last: l1! },
     newName: { first: f2!, middle: m2!, last: l2! },
+    // Spec 0012: DGPS hasn't decided the first two yet.
+    ...(i < 2 ? { dgps: { outcome: "pending" as const, message: "Your application is in process", checkedAt: "2026-12-10T01:42:00.000Z" } } : {}),
   })),
+  // Approved by DGPS (spec 0012); registration numbers made up.
+  ...[
+    ["NILESH", "DATTA", "GHARAT", "NILESH", "DATTATRAY", "GHARAT", "2651741652239600442091", "M-26412091"],
+    ["RUBINA", "", "SAYYED", "RUBINA", "IMRAN", "SAYYED", "2651741652239600442094", "M-26412094"],
+  ].map(([f1, m1, l1, f2, m2, l2, appId, reg], i): Omit<ApplicantSummary, "createdBy"> => ({
+    id: `ap-a${i + 1}`,
+    source: "generated_form",
+    stage: "approved",
+    applicationId: appId!,
+    updatedAt: `2026-12-0${8 + i}T01:4${i}:00.000Z`,
+    oldName: m1 ? { first: f1!, middle: m1, last: l1! } : { first: f1!, last: l1! },
+    newName: { first: f2!, middle: m2!, last: l2! },
+    dgps: { outcome: "approved", registrationNumber: reg!, message: "Your application approved by DGPS.", checkedAt: `2026-12-0${8 + i}T01:4${i}:00.000Z` },
+  })),
+  // Rejected by DGPS (spec 0012).
+  {
+    id: "ap-r1", source: "handwritten_form", stage: "needs_fix", applicationId: "2651741652239600442097", updatedAt: "2026-12-10T01:43:00.000Z",
+    needsFix: { reason: "Rejected by DGPS: Your application rejected by DGPS. Reason: affidavit name doesn't match the ID proof.", action: "review", fromStage: "paid" },
+    dgps: { outcome: "rejected", message: "Your application rejected by DGPS. Reason: affidavit name doesn't match the ID proof.", checkedAt: "2026-12-10T01:43:00.000Z" },
+    oldName: { first: "FARHAN", middle: "ABDUL", last: "QURESHI" },
+    newName: { first: "FARHAN", middle: "ABDUL", last: "KURESHI" },
+  },
   // Needs fix: one per fix action
   {
     id: "ap-20", source: "handwritten_form", stage: "needs_fix", updatedAt: "2026-12-10T10:10:00.000Z",

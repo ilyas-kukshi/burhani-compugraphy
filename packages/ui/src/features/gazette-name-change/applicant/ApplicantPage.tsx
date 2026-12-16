@@ -21,6 +21,7 @@ import { useCan, useSession } from "../../../access/SessionContext";
 import { LocationPicker, type LocationSource } from "./LocationPicker";
 import { FormReady } from "./FormReady";
 import { ArchiveDialog } from "../dashboard/ArchiveDialog";
+import { dgpsLine, whenChecked } from "../dashboard/dgpsText";
 import styles from "./ApplicantPage.module.css";
 
 export interface ApplicantPageProps {
@@ -35,6 +36,8 @@ export interface ApplicantPageProps {
   /** Saved (and, if asked, form generated): return to the dashboard with this message. */
   onDone: (applicant: Applicant, message: string) => void;
   onCancel: () => void;
+  /** Spec 0012: DGPS's status page for this application. */
+  onViewOnDgps?: (applicant: Applicant) => void;
 }
 
 const SOURCE_LABELS: Record<Source, string> = {
@@ -68,7 +71,7 @@ const changedAt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "sho
 
 const nameOf = (a: Applicant) => fullName(a.newName) || fullName(a.oldName) || "the applicant";
 
-export function ApplicantPage({ api, applicantId, locations, loadTemplate, confirmDiscard = () => window.confirm("Discard your changes?"), onDone, onCancel }: ApplicantPageProps) {
+export function ApplicantPage({ api, applicantId, locations, loadTemplate, confirmDiscard = () => window.confirm("Discard your changes?"), onDone, onCancel, onViewOnDgps }: ApplicantPageProps) {
   const [loaded, setLoaded] = useState<Loaded | "loading" | "error">("loading");
   const [details, setDetails] = useState<ApplicantDetails>(blank());
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
@@ -275,6 +278,16 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
             : "This application may already be on the portal, so its details are read-only until you check the portal."}
         </p>
       )}
+      {loaded.applicant && (loaded.applicant.dgps || loaded.applicant.stage === "paid") && (
+        <div className={styles.dgpsNote} role="note">
+          <p className={styles.archivedText}>{dgpsSentence(loaded.applicant)}</p>
+          {onViewOnDgps && loaded.applicant.applicationId && (
+            <Button variant="secondary" onClick={() => onViewOnDgps(loaded.applicant!)}>
+              View on DGPS
+            </Button>
+          )}
+        </div>
+      )}
       {archiving && loaded.applicant && (
         <ArchiveDialog
           api={api}
@@ -455,4 +468,12 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
       {after}
     </div>
   );
+}
+
+/** Spec 0012: DGPS's decision in a sentence. */
+function dgpsSentence(a: Applicant): string {
+  const d = a.dgps;
+  if (d?.outcome === "approved") return `Approved by DGPS: registration number ${d.registrationNumber ?? ""}, checked ${whenChecked(d.checkedAt)}. Next: the gazette.`;
+  if (d?.outcome === "rejected") return `Rejected by DGPS, checked ${whenChecked(d.checkedAt)}: ${d.message ?? "no reason given"}`;
+  return dgpsLine(a) ?? "Waiting for DGPS's decision. The desktop app checks once a day.";
 }

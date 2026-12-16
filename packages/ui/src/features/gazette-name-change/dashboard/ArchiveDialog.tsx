@@ -20,7 +20,7 @@ export function ArchiveDialog({ api, applicant, onArchived, onCancel }: Props) {
   const [busy, setBusy] = useState(false);
   const name = fullName(applicant.newName);
   const onPortal = applicant.applicationId
-    ? applicant.stage === "paid"
+    ? applicant.stage === "paid" || applicant.stage === "approved"
       ? `Application ${formatApplicationId(applicant.applicationId)} is paid on Aaple Sarkar. Archiving only hides it here; nothing changes on the portal.`
       : `Application ${formatApplicationId(applicant.applicationId)} stays on Aaple Sarkar, unpaid. Archiving only hides it here; nothing changes on the portal.`
     : undefined;

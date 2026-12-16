@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { shell } from "electron";
 import type { ApiClient } from "@bc/api-client";
 import { backOnPortal, goToQr, PortalLoggedOut, readPaySlip, savePaySlip, type PaySlip, type SavedApplication } from "@bc/automation";
-import type { Applicant, PayView } from "@bc/contracts";
+import type { Applicant, ApplicantSummary, PayView } from "@bc/contracts";
 import type { FolderKeeper } from "./documents.js";
 import type { PortalWindow } from "./portalWindow.js";
 import type { SummaryLinks } from "./summaryLinks.js";
@@ -85,7 +85,7 @@ export class Payments {
     if (this.deps.submissionRunning()) throw new Error("Wait for the submission to finish.");
     const api = this.api();
     const applicant = await api.getApplicant(applicantId);
-    if (applicant.stage === "paid") throw new Error("This application is already paid.");
+    if (applicant.stage === "paid" || applicant.stage === "approved" || applicant.payment) throw new Error("This application is already paid.");
     if (applicant.stage !== "submitted" || !applicant.portal) throw new Error("Only submitted applications can be paid.");
     const account = await api.getPortalAccount();
     if (!account) throw new Error("Add the portal account details in Settings first.");
@@ -165,7 +165,7 @@ export class Payments {
     this.quietRunning = true;
     try {
       const api = this.deps.api();
-      if (!api || !(await api.listApplicants()).some((a) => a.stage !== "paid" && a.applicationId)) return;
+      if (!api || !(await api.listApplicants()).some(awaitingPayment)) return;
       await this.checkAll();
     } catch (e) {
       console.error("Payment check failed:", e);
@@ -242,7 +242,7 @@ export class Payments {
     const api = this.api();
     let paid = 0;
     let receiptsMissing = 0;
-    for (const summary of (await api.listApplicants()).filter((a) => a.stage !== "paid" && a.applicationId)) {
+    for (const summary of (await api.listApplicants()).filter(awaitingPayment)) {
       const applicant = await api.getApplicant(summary.id);
       if (!applicant.portal) continue;
       let row: Paid | undefined;
@@ -303,4 +303,12 @@ export class Payments {
   private async index(): Promise<Record<string, string>> {
     return JSON.parse(await readFile(this.deps.indexFile, "utf8").catch(() => "{}")) as Record<string, string>;
   }
+}
+
+/**
+ * On the portal and not known to be paid. Approved applicants and DGPS rejections (spec 0012) are paid
+ * already: their pay slips aren't read again.
+ */
+function awaitingPayment(a: ApplicantSummary): boolean {
+  return Boolean(a.applicationId) && a.stage !== "paid" && a.stage !== "approved" && a.dgps?.outcome !== "rejected";
 }

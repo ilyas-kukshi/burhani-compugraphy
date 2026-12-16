@@ -171,6 +171,12 @@
   background: var(--green);
 }
 
+/* Spec 0012: approved by DGPS; filled ring = done and confirmed. */
+.stage[data-stage="approved"]::before {
+  background: var(--green);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--green);
+}
+
 .stage[data-stage="needs_fix"] {
   color: var(--amber-text);
   font-weight: 560;
@@ -321,5 +327,22 @@
   display: block;
   margin-top: var(--s1);
   font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* Spec 0012: DGPS's registration number under Approved. */
+.registration {
+  display: block;
+  margin-top: var(--s1);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+/* Spec 0012: a Paid applicant waiting for DGPS. */
+.waiting {
+  margin: var(--s1) 0 0;
+  font-size: var(--text-xs);
   color: var(--ink-2);
 }

@@ -1,4 +1,4 @@
-import type { InterruptedRun, JournalLine, PayView, PortalState, RunView } from "@bc/contracts";
+import type { DgpsCheckRun, InterruptedRun, JournalLine, PayView, PortalState, RunView } from "@bc/contracts";
 
 /**
  * What the screens can ask of the desktop app about Aaple Sarkar and submitting (spec 0005). The desktop
@@ -33,6 +33,10 @@ export interface DesktopPortal {
   cancelPayment(): Promise<void>;
   checkPayments(): Promise<{ paid: number; receiptsMissing: number }>;
   openReceipt(applicantId: string): Promise<string | undefined>;
+  /** Spec 0012: ask DGPS about every Paid applicant now. */
+  checkDgps(): Promise<DgpsCheckRun>;
+  /** Spec 0012: DGPS's status page for this application, searched. */
+  viewOnDgps(applicationId: string): Promise<void>;
 }
 
 /** How the strip names each step. */

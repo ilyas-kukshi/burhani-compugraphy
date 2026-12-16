@@ -156,11 +156,11 @@ export interface DgpsDecision {
   message?: string;
 }
 
-/** One run of the DGPS check, by the daily job or the Check status button (spec 0012). */
+/** One run of the DGPS check by the desktop app: automatic (on opening, then daily) or Check status (spec 0012). */
 export interface DgpsCheckRun {
   /** ISO 8601, when the run started. */
   at: string;
-  trigger: "schedule" | "button";
+  trigger: "automatic" | "button";
   /** False when DGPS didn't answer and the run stopped. */
   ok: boolean;
   approved: number;

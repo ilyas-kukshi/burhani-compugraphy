@@ -301,3 +301,56 @@ export function archiveContract(name: string, makeWorld: MakeWorld) {
     });
   });
 }
+
+// Spec 0012, for any backend.
+export function dgpsContract(name: string, makeWorld: MakeWorld) {
+  describe(`${name}: DGPS's decision`, () => {
+    async function paidApplicant() {
+      const world = await makeWorld();
+      const api = await world.as(world.ownerEmail, "owner", "Ilyas");
+      const created = await api.createApplicant(details({ location }));
+      await api.markFormGenerated(created.id, formFingerprint(created.details));
+      const ready = await api.reportDocuments(created.id, complete);
+      const batch = await api.createBatch([ready.id]);
+      await api.reportSubmission(ready.id, { type: "started", batchId: batch.id });
+      await api.reportSubmission(ready.id, { type: "creating" });
+      await api.reportSubmission(ready.id, { type: "created", applicationId: "2651990000000000978808", districtId: "519" });
+      const submitted = await api.reportSubmission(ready.id, { type: "submitted" });
+      const paid = await api.recordPayment(submitted.id, { paidOn: "12/12/2026" });
+      return { world, api, paid };
+    }
+
+    it("approved: moves to Approved with the registration number, once", async () => {
+      const { api, paid } = await paidApplicant();
+      expect(await api.reportDgpsAnswer(paid.id, { outcome: "pending", message: "Your application is in process" })).toMatchObject({ stage: "paid", dgps: { outcome: "pending" } });
+      const approved = await api.reportDgpsAnswer(paid.id, { outcome: "approved", registrationNumber: "M-26516837", message: "Your application approved by DGPS." });
+      expect(approved).toMatchObject({ stage: "approved", dgps: { outcome: "approved", registrationNumber: "M-26516837" }, updatedBy: { name: "DGPS check" } });
+      expect((await api.listApplicants()).find((a) => a.id === paid.id)).toMatchObject({ stage: "approved", dgps: { registrationNumber: "M-26516837" } });
+      expect(await api.reportDgpsAnswer(paid.id, { outcome: "pending" })).toMatchObject({ stage: "approved" });
+      // A later payment check leaves it alone.
+      expect(await api.recordPayment(paid.id, { paidOn: "12/12/2026" })).toMatchObject({ stage: "approved" });
+    });
+
+    it("rejected: Needs fix with DGPS's message", async () => {
+      const { api, paid } = await paidApplicant();
+      const rejected = await api.reportDgpsAnswer(paid.id, { outcome: "rejected", message: "Your application rejected by DGPS. Reason: photo unclear" });
+      expect(rejected).toMatchObject({ stage: "needs_fix", needsFix: { reason: "Rejected by DGPS: Your application rejected by DGPS. Reason: photo unclear", fromStage: "paid" } });
+    });
+
+    it("refuses unpaid applicants and malformed answers", async () => {
+      const { api, paid } = await paidApplicant();
+      await expect(api.reportDgpsAnswer(paid.id, { outcome: "approved", message: "x" })).rejects.toBeInstanceOf(ApiValidationError);
+      const other = await api.createApplicant(details({ location }));
+      await expect(api.reportDgpsAnswer(other.id, { outcome: "pending" })).rejects.toBeInstanceOf(ApiValidationError);
+    });
+
+    it("keeps the last check's summary", async () => {
+      const { api } = await paidApplicant();
+      expect(await api.lastDgpsCheck()).toBeNull();
+      const run = { at: "2026-12-17T01:35:00.000Z", trigger: "automatic" as const, ok: true, approved: 1, rejected: 0, pending: 2, unreadable: 0, remaining: 0 };
+      await api.saveDgpsCheck(run);
+      expect(await api.lastDgpsCheck()).toEqual(run);
+      await expect(api.saveDgpsCheck({ ...run, approved: -1 })).rejects.toBeInstanceOf(ApiValidationError);
+    });
+  });
+}

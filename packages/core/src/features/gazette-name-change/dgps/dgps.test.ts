@@ -4,7 +4,7 @@ import { newApplicantRecord } from "../applicant/records.js";
 import { makeDetails } from "../applicant/testing.js";
 import { nextAction } from "../dashboard/stages.js";
 import { paidRecord } from "../payments/records.js";
-import { DGPS_SYSTEM, dgpsCheckedRecord, dueForDgpsCheck } from "./records.js";
+import { DGPS_SYSTEM, dgpsAnswerProblem, dgpsCheckedRecord, dgpsReportedRecord, dgpsRunProblem, dueForDgpsCheck } from "./records.js";
 import { dgpsSearchForm, parseDgpsStatus } from "./status.js";
 
 // Spec 0012. Shapes as DGPS answered on 16 Dec 2026; names are made up.
@@ -101,5 +101,35 @@ describe("recording DGPS's answer", () => {
     const approved = dgpsCheckedRecord(paid(), { outcome: "approved", registrationNumber: "M-1", message: "Your application approved by DGPS." }, ctx);
     const rejected = dgpsCheckedRecord(paid(), { outcome: "rejected", message: "no" }, ctx);
     for (const a of [approved, rejected]) expect(paidRecord(a, { paidOn: "12/12/2026" }, ctx)).toEqual({ ok: true, applicant: a });
+  });
+});
+
+describe("what the desktop app reports", () => {
+  it("accepts answers as the reader makes them, and nothing else", () => {
+    expect(dgpsAnswerProblem({ outcome: "approved", registrationNumber: "M-26516837", message: "Your application approved by DGPS." })).toBeUndefined();
+    expect(dgpsAnswerProblem({ outcome: "rejected", message: "Reason: photo" })).toBeUndefined();
+    expect(dgpsAnswerProblem({ outcome: "pending" })).toBeUndefined();
+    expect(dgpsAnswerProblem({ outcome: "approved", message: "x" })).toMatch(/registration/);
+    expect(dgpsAnswerProblem({ outcome: "approved", registrationNumber: "26516837" })).toMatch(/registration/);
+    expect(dgpsAnswerProblem({ outcome: "rejected" })).toMatch(/message/);
+    expect(dgpsAnswerProblem({ outcome: "maybe" })).toMatch(/outcome/);
+    expect(dgpsAnswerProblem({ outcome: "pending", message: "x".repeat(501) })).toMatch(/long/);
+    expect(dgpsAnswerProblem({ outcome: "pending", checkedAt: "x" })).toMatch(/Unexpected/);
+  });
+  it("records once: a decided applicant ignores the same decision again, and other stages are refused", () => {
+    const first = dgpsReportedRecord(paid(), { outcome: "approved", registrationNumber: "M-26516837", message: "ok approved by DGPS" }, ctx);
+    if (!first.ok) throw new Error(first.message);
+    expect(first.applicant.stage).toBe("approved");
+    expect(dgpsReportedRecord(first.applicant, { outcome: "approved", registrationNumber: "M-26516837" }, ctx)).toEqual({ ok: true, applicant: first.applicant });
+    expect(dgpsReportedRecord(first.applicant, { outcome: "pending" }, ctx)).toEqual({ ok: true, applicant: first.applicant });
+    expect(dgpsReportedRecord(paid({ stage: "submitted" }), { outcome: "pending" }, ctx)).toMatchObject({ ok: false, message: "Only Paid applications are checked with DGPS." });
+  });
+  it("checks a run summary", () => {
+    const run = { at: ctx.now, trigger: "automatic", ok: true, approved: 1, rejected: 0, pending: 2, unreadable: 0, remaining: 0 };
+    expect(dgpsRunProblem(run)).toBeUndefined();
+    expect(dgpsRunProblem({ ...run, ok: false, problem: "DGPS didn't answer." })).toBeUndefined();
+    expect(dgpsRunProblem({ ...run, approved: -1 })).toMatch(/approved/);
+    expect(dgpsRunProblem({ ...run, trigger: "cron" })).toMatch(/trigger/);
+    expect(dgpsRunProblem({ ...run, extra: 1 })).toMatch(/Unexpected/);
   });
 });

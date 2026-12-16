@@ -326,3 +326,18 @@ describe("archiving from the applicant page", () => {
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.not.objectContaining({ archived: expect.anything() }), expect.stringMatching(/ is restored, in /)));
   });
 });
+
+// Spec 0012.
+describe("DGPS's decision on the applicant page", () => {
+  it("shows the registration number and opens DGPS's page", async () => {
+    const onViewOnDgps = vi.fn();
+    const { user } = setup({ applicantId: "ap-a1", onViewOnDgps });
+    expect(await screen.findByText(/^Approved by DGPS: registration number M-26412091, checked .*\. Next: the gazette\.$/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "View on DGPS" }));
+    expect(onViewOnDgps).toHaveBeenCalledWith(expect.objectContaining({ id: "ap-a1" }));
+  });
+  it("shows a rejection in DGPS's words", async () => {
+    setup({ applicantId: "ap-r1" });
+    expect(await screen.findByText(/^Rejected by DGPS, checked .*: Your application rejected by DGPS\. Reason: affidavit name doesn't match the ID proof\.$/)).toBeInTheDocument();
+  });
+});

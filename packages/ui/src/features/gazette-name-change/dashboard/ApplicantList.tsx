@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
+import { dgpsLine } from "./dgpsText";
 import { detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { NamePair } from "./NamePair";
@@ -141,12 +142,14 @@ export function ApplicantList(props: Props) {
                         <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
                       </a>
                       {a.needsFix && <p className={styles.reason}>{a.needsFix.reason}</p>}
+                      {a.stage === "paid" && dgpsLine(a) && <p className={styles.waiting}>{dgpsLine(a)}</p>}
                     </td>
                     <td data-label="Stage">
                       <span className={styles.stage} data-stage={a.stage}>
                         {STAGE_LABELS[a.stage]}
                       </span>
                       {a.updateOnPortal && <span className={styles.update}>Update on portal</span>}
+                      {a.stage === "approved" && dgpsLine(a) && <span className={styles.registration}>{dgpsLine(a)}</span>}
                     </td>
                     <td data-label="Application ID" className={styles.id}>
                       {a.applicationId ? formatApplicationId(a.applicationId) : <span className={styles.muted}>Not yet</span>}
@@ -189,6 +192,11 @@ export function ApplicantList(props: Props) {
                       {onCancelChange && a.updateOnPortal && !a.updateOnPortal.edited && can("applicants.submit", a) && (
                         <Button variant="quiet" onClick={() => onCancelChange(a)}>
                           Cancel change
+                        </Button>
+                      )}
+                      {a.stage === "paid" && a.applicationId && (
+                        <Button variant="quiet" onClick={() => onAction("view_on_dgps", a)}>
+                          View on DGPS
                         </Button>
                       )}
                       {onDesktop && onSecondary && a.stage === "submitted" && a.applicationId && can("applicants.submit", a) && (

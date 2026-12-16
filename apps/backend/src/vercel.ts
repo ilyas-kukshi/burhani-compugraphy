@@ -17,41 +17,12 @@ async function build() {
   return createApp({ config: apiOnly, store: mongoStore(connection), verifyGoogle: googleVerifier(config.googleClientId) });
 }
 
-// TEMPORARY (spec 0012 build step 1): can our server reach DGPS's status page? Removed before merge.
-async function diagDgps(res: ServerResponse) {
-    const url = "https://egazzete.mahaonline.gov.in/FORMS/CitizenApplicationStatus.aspx";
-    const t0 = Date.now();
-    try {
-      const page = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-      const html = await page.text();
-      const hidden = [...html.matchAll(/<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"/g)];
-      const body = new URLSearchParams(hidden.map((m) => [m[1]!, m[2]!] as [string, string]));
-      body.set("ddlServiceName", "2239");
-      body.set("txtApplicant", "2651990042239600378880"); // the owner's unpaid test application: no record
-      body.set("txtRegistrationNumber", "");
-      body.set("btnSearch", "Search");
-      const cookie = (page.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
-      const t1 = Date.now();
-      const post = await fetch(url, { method: "POST", body, headers: { "content-type": "application/x-www-form-urlencoded", ...(cookie ? { cookie } : {}) }, signal: AbortSignal.timeout(10_000) });
-      const result = await post.text();
-      send(res, { get: { status: page.status, ms: t1 - t0, hidden: hidden.length, cookie: Boolean(cookie) }, post: { status: post.status, ms: Date.now() - t1, form: result.includes("ddlServiceName"), len: result.length } });
-    } catch (e) {
-      send(res, { error: String(e), ms: Date.now() - t0 });
-    }
-  }
-function send(res: ServerResponse, body: unknown) {
-  res.statusCode = 200;
-  res.setHeader("Content-Type", "application/json");
-  res.end(JSON.stringify(body));
-}
-
 type App = ReturnType<typeof createApp>;
 
 /** The handler, around any way of building the app (tests pass one on an in-memory store). */
 export function createHandler(make: () => Promise<App>) {
   let ready: Promise<App> | undefined;
   return async function handler(req: IncomingMessage, res: ServerResponse) {
-    if (req.url?.startsWith("/api/diag/dgps")) return diagDgps(res);
     try {
       ready ??= make();
       const app = await ready;

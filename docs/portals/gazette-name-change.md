@@ -231,3 +231,15 @@ Result (read 16 Dec 2026 for an application paid 12 Dec): grid `#grdShowDetails_
 Registration Number | Old Name | New Name | Address | View, e.g. `M-265xxxxx`, then the line
 "Your application approved by DGPS." This page, saved as PDF, is the owner's next-day receipt. The "View
 Gazzets" link had an empty href (not yet published); expected to lead to the weekly issue once published.
+
+**Status answers** (read 16 Dec 2026 on the owner's applications; spec 0012):
+
+| Case | `grdShowDetails_Name_lblRegistrationNo_0` | `lblStatusMessage` |
+|---|---|---|
+| Approved | `M-265xxxxx` | "Your application approved by DGPS." |
+| In process | empty (grid present) | "Your application is in process" |
+| No record (not paid) | absent | absent |
+| Rejected | not seen yet | not seen yet |
+
+Searches take about 1 s from an Indian connection. From Vercel (bom1) the page timed out twice: DGPS
+appears to drop cloud servers, so the desktop app does these searches.

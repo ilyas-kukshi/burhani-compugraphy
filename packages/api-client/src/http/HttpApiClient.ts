@@ -7,6 +7,7 @@ import type {
   Batch,
   ConfirmWarningRequest,
   DesktopCodeResponse,
+  DgpsCheckRun,
   DocumentReport,
   MarkSignatureRequest,
   Person,
@@ -19,6 +20,7 @@ import type {
   RecordPaymentRequest,
   UpdatePersonRequest,
 } from "@bc/contracts";
+import type { DgpsAnswer } from "../ApiClient.js";
 import {
   ApiConflictError,
   ApiForbiddenError,
@@ -164,6 +166,18 @@ export class HttpApiClient implements ApiClient {
 
   cancelChange(id: string) {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/cancel-change`);
+  }
+
+  reportDgpsAnswer(id: string, answer: DgpsAnswer) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/dgps`, answer);
+  }
+
+  saveDgpsCheck(run: DgpsCheckRun) {
+    return this.request<DgpsCheckRun>("PUT", "/api/gazette-name-change/dgps-check", run);
+  }
+
+  lastDgpsCheck() {
+    return this.request<DgpsCheckRun | null>("GET", "/api/gazette-name-change/dgps-check");
   }
 
   archiveApplicant(id: string, reason?: string) {

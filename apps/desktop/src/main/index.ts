@@ -14,6 +14,9 @@ import { SummaryLinks } from "./summaryLinks.js";
 import { Submissions } from "./submissions.js";
 import { Updates } from "./updates/index.js";
 import { Payments } from "./payments.js";
+import { DgpsChecker } from "./dgps.js";
+import { dgpsClient } from "./dgpsClient.js";
+import { viewOnDgps } from "./dgpsWindow.js";
 
 /**
  * The desktop app's main process (spec 0004): the window, signing in, and local folders.
@@ -186,6 +189,16 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.payCancel, () => payments.cancel());
   ipcMain.handle(CHANNELS.payCheckAll, () => payments.checkAll());
   ipcMain.handle(CHANNELS.payReceipt, (_e, id: string) => payments.openReceipt(id));
+
+  // DGPS's decision after payment (spec 0012): asked from this computer, since DGPS doesn't answer cloud
+  // servers. Automatically soon after opening, then once a day while the app stays open.
+  const dgps = new DgpsChecker({ api: () => api, ask: dgpsClient(), changed: (id) => send(CHANNELS.changed, id) });
+  ipcMain.handle(CHANNELS.dgpsCheck, () => dgps.check("button"));
+  ipcMain.handle(CHANNELS.dgpsView, (_e, applicationId: string) => viewOnDgps(String(applicationId)));
+  if (!smokeTest) {
+    setTimeout(() => void dgps.checkIfDue(), 30_000);
+    setInterval(() => void dgps.checkIfDue(), 60 * 60_000);
+  }
 
   // The app keeping itself up to date (spec 0007).
   const running = () => Boolean(submissions.current && !submissions.current.result);

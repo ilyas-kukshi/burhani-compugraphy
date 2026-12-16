@@ -8,6 +8,11 @@ import {
   changeRequestedRecord,
   archiveProblem,
   archivedRefuses,
+  DGPS_SYSTEM,
+  dgpsAnswerProblem,
+  dgpsReportedRecord,
+  dgpsRunProblem,
+  type DgpsAnswer,
   ARCHIVED_MESSAGE,
   archivedRecord,
   restoredRecord,
@@ -28,7 +33,7 @@ import {
   submissionEventProblem,
   type RecordResult,
 } from "@bc/core";
-import type { RecordPaymentRequest } from "@bc/contracts";
+import type { DgpsCheckRun, RecordPaymentRequest } from "@bc/contracts";
 import type { ConfirmWarningRequest, CreateBatchRequest, DocumentReport, MarkSignatureRequest, PortalAccountInput, SubmissionEvent } from "@bc/contracts";
 import { conflict, forbidden, invalid, notFound } from "../../http.js";
 import { requirePermission, requireSignIn, type AccessDeps } from "../../access/session.js";
@@ -39,6 +44,17 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
   const { store, roles, now } = deps;
   const router = Router();
   router.use(requireSignIn(deps));
+
+  // Spec 0012: DGPS's decision. The desktop app asks DGPS (it doesn't answer cloud servers) and reports here.
+  router.get("/dgps-check", requirePermission("applicants.view", roles), async (_req, res) => {
+    res.json((await store.settings.lastDgpsCheck()) ?? null);
+  });
+  router.put("/dgps-check", requirePermission("applicants.pay", roles), async (req, res) => {
+    const problem = dgpsRunProblem(req.body);
+    if (problem) throw invalid({ run: problem }, problem);
+    await store.settings.saveDgpsCheck(req.body as DgpsCheckRun);
+    res.json(req.body);
+  });
 
   /** 404 if missing or outside what the person may see; 403 if visible but the action isn't allowed. */
   async function applicantFor(req: Request, action: PermissionName): Promise<Applicant> {
@@ -173,6 +189,16 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
     const result = restoredRecord(current, context(req));
     if (!result.ok) throw invalid({}, result.message);
     if (!(await store.applicants.replaceIfVersion(result.applicant, current.version))) throw conflict();
+    res.json(result.applicant);
+  });
+
+  router.post("/applicants/:id/dgps", requirePermission("applicants.pay", roles), async (req, res) => {
+    const problem = dgpsAnswerProblem(req.body);
+    if (problem) throw invalid({ answer: problem }, problem);
+    const current = await applicantFor(req, "applicants.pay");
+    const result = dgpsReportedRecord(current, req.body as DgpsAnswer, { by: DGPS_SYSTEM, now: now() });
+    if (!result.ok) throw invalid({}, result.message);
+    if (result.applicant !== current && !(await store.applicants.replaceIfVersion(result.applicant, current.version))) throw conflict();
     res.json(result.applicant);
   });
 

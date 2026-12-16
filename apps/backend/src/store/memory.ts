@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { Applicant, Batch, PortalAccount } from "@bc/contracts";
+import type { Applicant, Batch, DgpsCheckRun, PortalAccount } from "@bc/contracts";
 import type { DesktopCode, Store, StoredPerson } from "./types.js";
 
 const objectIdLike = () => randomBytes(12).toString("hex");
@@ -12,6 +12,7 @@ export function memoryStore(): Store {
   const codes = new Map<string, DesktopCode>();
   const batches: Batch[] = [];
   let portalAccount: PortalAccount | undefined;
+  let dgpsCheck: DgpsCheckRun | undefined;
   return {
     batches: {
       async list() {
@@ -29,6 +30,12 @@ export function memoryStore(): Store {
       },
       async savePortalAccount(account) {
         portalAccount = copy(account);
+      },
+      async lastDgpsCheck() {
+        return copy(dgpsCheck);
+      },
+      async saveDgpsCheck(run) {
+        dgpsCheck = copy(run);
       },
     },
     desktopCodes: {

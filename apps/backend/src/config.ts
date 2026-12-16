@@ -13,6 +13,8 @@ export interface Config {
   port: number;
   /** Folder of the built website, served at every non-/api path. Optional in development. */
   webDist?: string;
+  /** Vercel sends it to scheduled jobs (spec 0012); without it the jobs refuse to run. */
+  cronSecret?: string;
 }
 
 export const REQUIRED_SETTINGS = ["MONGODB_URI", "JWT_SECRET", "PUBLIC_URL", "GOOGLE_CLIENT_ID", "OWNER_EMAIL"] as const;
@@ -37,5 +39,6 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     ownerEmail: value("OWNER_EMAIL").toLowerCase(),
     port: Number(env.PORT ?? 8080),
     ...(webDist ? { webDist } : {}),
+    ...(env.CRON_SECRET?.trim() ? { cronSecret: env.CRON_SECRET.trim() } : {}),
   };
 }

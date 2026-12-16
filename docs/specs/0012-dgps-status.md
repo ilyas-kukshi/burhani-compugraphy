@@ -1,6 +1,6 @@
 # Spec 0012: DGPS decision after payment (Approved, or rejected with DGPS's message)
 
-Status: **draft**
+Status: **approved** (2026-12-16)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0001 (dashboard tabs), spec 0006 (after Paid).
 

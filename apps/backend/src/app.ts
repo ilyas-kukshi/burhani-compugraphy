@@ -36,6 +36,28 @@ export function createApp({ config, store, verifyGoogle, now = () => new Date().
   api.get("/health", (_req, res) => {
     res.json({ status: "ok", time: now() });
   });
+  // TEMPORARY (spec 0012 build step 1): can our server reach DGPS's status page? Removed before merge.
+  api.get("/diag/dgps", async (_req, res) => {
+    const url = "https://egazzete.mahaonline.gov.in/FORMS/CitizenApplicationStatus.aspx";
+    const t0 = Date.now();
+    try {
+      const page = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      const html = await page.text();
+      const hidden = [...html.matchAll(/<input[^>]*type="hidden"[^>]*name="([^"]+)"[^>]*value="([^"]*)"/g)];
+      const body = new URLSearchParams(hidden.map((m) => [m[1]!, m[2]!]));
+      body.set("ddlServiceName", "2239");
+      body.set("txtApplicant", "2651990042239600378880"); // the owner's unpaid test application: no record
+      body.set("txtRegistrationNumber", "");
+      body.set("btnSearch", "Search");
+      const cookie = (page.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+      const t1 = Date.now();
+      const post = await fetch(url, { method: "POST", body, headers: { "content-type": "application/x-www-form-urlencoded", ...(cookie ? { cookie } : {}) }, signal: AbortSignal.timeout(10_000) });
+      const result = await post.text();
+      res.json({ get: { status: page.status, ms: t1 - t0, hidden: hidden.length, cookie: Boolean(cookie) }, post: { status: post.status, ms: Date.now() - t1, form: result.includes("ddlServiceName"), len: result.length } });
+    } catch (e) {
+      res.json({ error: String(e), ms: Date.now() - t0 });
+    }
+  });
   const deps = { config, store, roles, now };
   api.use(accessRoutes({ ...deps, verifyGoogle }));
   api.use("/people", peopleRoutes(deps));

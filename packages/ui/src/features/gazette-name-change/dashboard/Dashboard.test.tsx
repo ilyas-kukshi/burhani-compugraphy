@@ -47,6 +47,7 @@ describe("stage tabs", () => {
       "Submitted (6)",
       "Paid (7)",
       "Approved (2)",
+      "Published (2)",
     ]);
   });
 

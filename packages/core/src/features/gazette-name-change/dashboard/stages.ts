@@ -22,6 +22,7 @@ const STAGE_ACTIONS: Record<Exclude<PipelineStage, "preparing">, NextAction> = {
   submitted: { kind: "pay", label: "Pay" },
   paid: { kind: "view_receipt", label: "Receipt" },
   approved: { kind: "view_on_dgps", label: "View on DGPS" },
+  published: { kind: "view_on_dgps", label: "View on DGPS" },
 };
 
 const FIX_LABELS: Record<FixAction, string> = {
@@ -41,6 +42,7 @@ export const STAGE_LABELS: Record<Stage, string> = {
   submitted: "Submitted",
   paid: "Paid",
   approved: "Approved",
+  published: "Published",
   needs_fix: "Needs fix",
 };
 

@@ -1,4 +1,5 @@
 import type { DgpsCheckRun, InterruptedRun, JournalLine, PayView, PortalState, RunView } from "@bc/contracts";
+import type { GazettePagesResult } from "./adapter";
 import type { DesktopPortal } from "./adapter";
 
 export interface SamplePortal extends DesktopPortal {
@@ -10,6 +11,8 @@ export interface SamplePortal extends DesktopPortal {
   checkPaymentsResult: { paid: number; receiptsMissing: number };
   /** What Check status answers (spec 0012); a rejection makes it fail with that message. */
   dgpsResult: DgpsCheckRun | Error;
+  /** What Gazette pages answers (spec 0013); undefined = the folder was cancelled. */
+  gazetteResult: GazettePagesResult | undefined;
   journalLines: JournalLine[];
   interruptedRun: InterruptedRun | undefined;
 }
@@ -53,6 +56,15 @@ export function samplePortal(initial: PortalState = "ready"): SamplePortal {
     },
     async viewOnDgps(applicationId) {
       sample.calls.push(["viewOnDgps", applicationId]);
+    },
+    gazetteResult: { folder: "/Users/sample/Gazette", made: 0, files: 0, problems: [] },
+    async gazettePages(requests, onProgress) {
+      sample.calls.push(["gazettePages", requests]);
+      onProgress("Downloading issue 1 of 1…");
+      return sample.gazetteResult;
+    },
+    async gazetteShow(folder) {
+      sample.calls.push(["gazetteShow", folder]);
     },
     async pay(id) {
       sample.calls.push(["pay", id]);

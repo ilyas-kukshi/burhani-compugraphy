@@ -6,6 +6,7 @@ import templateUrl from "@bc/core/assets/forms/gazette-name-change/NameChangeApp
 import "@bc/ui/tokens.css";
 import type { DesktopBridge } from "../bridge";
 import { withLiveLists } from "./locations";
+import { makeGazettePages } from "./gazette";
 
 /**
  * The desktop app's screens (spec 0004): the website's pages with the desktop parts switched on,
@@ -21,7 +22,11 @@ const bridge = window.desktop;
 const saved = await bridge.token();
 const api = new HttpApiClient({ baseUrl: bridge.backendUrl, auth: "token", ...(saved ? { token: saved } : {}), onToken: (t) => void bridge.saveToken(t) });
 const documents: DesktopDocuments = bridge.documents;
-const portal = bridge.portal;
+// Gazette pages (spec 0013) are drawn here in the window, where Chromium can draw.
+const portal = {
+  ...bridge.portal,
+  gazettePages: (requests: Parameters<typeof makeGazettePages>[1], onProgress: (m: string) => void) => makeGazettePages(bridge.portal, requests, onProgress),
+};
 const updates = bridge.updates;
 const locations = withLiveLists(() => bridge.portal.liveLists());
 const loadTemplate = async () => new Uint8Array(await (await fetch(templateUrl)).arrayBuffer());

@@ -10,7 +10,7 @@ import type { PaymentRecord } from "./payment.js";
 import type { Location } from "./locations.js";
 
 /** The four pipeline stages, in order. */
-export const PIPELINE_STAGES = ["preparing", "ready_to_submit", "submitted", "paid", "approved"] as const;
+export const PIPELINE_STAGES = ["preparing", "ready_to_submit", "submitted", "paid", "approved", "published"] as const;
 
 export type PipelineStage = (typeof PIPELINE_STAGES)[number];
 
@@ -91,6 +91,8 @@ export interface ApplicantSummary {
   archived?: Archived;
   /** DGPS's decision after payment, as last checked (spec 0012). */
   dgps?: DgpsDecision;
+  /** Printed in the weekly gazette (spec 0013): the issue's batch number, as DGPS's status page gives it. */
+  gazette?: GazetteRef;
   /** ISO 8601 timestamp. */
   updatedAt: string;
   /** Who added it; decides "own" for roles scoped to their own applicants (spec 0003). */
@@ -154,6 +156,18 @@ export interface DgpsDecision {
   checkedAt: string;
   registrationNumber?: string;
   message?: string;
+  /** ISO 8601: when the decision (approved or rejected) was first recorded; kept by later checks (spec 0013). */
+  decidedAt?: string;
+  /** With an approval, once DGPS's "View Gazzets" works: the issue's batch number (spec 0013). */
+  gazetteBatch?: string;
+}
+
+/** Where an applicant was published (spec 0013). The issue is fetched again from the application ID. */
+export interface GazetteRef {
+  /** DGPS's batch number for the weekly issue, e.g. "3389". */
+  batch: string;
+  /** ISO 8601: when the app first saw it published. */
+  seenAt: string;
 }
 
 /** One run of the DGPS check by the desktop app: automatic (on opening, then daily) or Check status (spec 0012). */

@@ -73,6 +73,14 @@ export interface DesktopBridge {
     checkDgps(): Promise<DgpsCheckRun>;
     /** Spec 0012: DGPS's status page for this application, searched. */
     viewOnDgps(applicationId: string): Promise<void>;
+    /** Spec 0013: the weekly issue this application was printed in (PDF bytes). */
+    gazetteIssue(applicationId: string): Promise<Uint8Array>;
+    /** Spec 0013: asks where to save gazette pages; undefined when cancelled. */
+    gazetteChooseFolder(): Promise<string | undefined>;
+    /** Spec 0013: saves the made PDFs into the chosen folder. */
+    gazetteSave(folder: string, files: { name: string; bytes: Uint8Array }[]): Promise<string[]>;
+    /** Spec 0013: opens the folder. */
+    gazetteShow(folder: string): Promise<void>;
   };
 }
 
@@ -122,4 +130,8 @@ export const CHANNELS = {
   payReceipt: "pay:receipt",
   dgpsCheck: "dgps:check",
   dgpsView: "dgps:view",
+  gazetteIssue: "gazette:issue",
+  gazetteChooseFolder: "gazette:choose-folder",
+  gazetteSave: "gazette:save",
+  gazetteShow: "gazette:show",
 } as const;

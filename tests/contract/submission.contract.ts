@@ -329,6 +329,12 @@ export function dgpsContract(name: string, makeWorld: MakeWorld) {
       expect(await api.reportDgpsAnswer(paid.id, { outcome: "pending" })).toMatchObject({ stage: "approved" });
       // A later payment check leaves it alone.
       expect(await api.recordPayment(paid.id, { paidOn: "12/12/2026" })).toMatchObject({ stage: "approved" });
+      // Spec 0013: printed in the gazette.
+      const published = await api.reportDgpsAnswer(paid.id, { outcome: "approved", registrationNumber: "M-26516837", message: "Your application approved by DGPS.", gazetteBatch: "3389" });
+      expect(published).toMatchObject({ stage: "published", gazette: { batch: "3389" }, dgps: { decidedAt: approved.dgps!.decidedAt } });
+      expect((await api.listApplicants()).find((a) => a.id === paid.id)).toMatchObject({ stage: "published", gazette: { batch: "3389" } });
+      expect(await api.recordPayment(paid.id, { paidOn: "12/12/2026" })).toMatchObject({ stage: "published" });
+      await expect(api.reportDgpsAnswer(paid.id, { outcome: "pending", gazetteBatch: "3389" })).rejects.toBeInstanceOf(ApiValidationError);
     });
 
     it("rejected: Needs fix with DGPS's message", async () => {

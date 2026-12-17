@@ -79,5 +79,5 @@ export class DgpsChecker {
   }
 }
 
-/** Paid and on the portal; Approved and rejected ones have moved on (the list leaves out archived ones). */
-const due = (a: { stage: string; applicationId?: string | undefined }) => a.stage === "paid" && Boolean(a.applicationId);
+/** Paid (waiting for DGPS's decision) or Approved (waiting for the gazette, spec 0013); the list leaves out archived ones. */
+const due = (a: { stage: string; applicationId?: string | undefined }) => (a.stage === "paid" || a.stage === "approved") && Boolean(a.applicationId);

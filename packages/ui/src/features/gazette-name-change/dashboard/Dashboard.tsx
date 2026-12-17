@@ -20,6 +20,14 @@ import { Dialog } from "../../../components/Dialog";
 import { useCan, useSession } from "../../../access/SessionContext";
 import { ApplicantList } from "./ApplicantList";
 import { dgpsRunResult, lastCheckLine } from "./dgpsText";
+import type { GazettePagesResult } from "../portal/adapter";
+
+/** Spec 0013: "Made pages for 9 applicants: 9 files and 1 combined file." */
+export function gazetteSummary(r: GazettePagesResult): string {
+  if (!r.made) return "No pages were made.";
+  const people = `${r.made} applicant${r.made === 1 ? "" : "s"}`;
+  return `Made pages for ${people}: ${r.files - 1} file${r.files - 1 === 1 ? "" : "s"} and 1 combined file.`;
+}
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArchivedList } from "./ArchivedList";
 import { BatchSelector } from "./BatchSelector";
@@ -80,6 +88,8 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   const [confirming, setConfirming] = useState(false);
   // Spec 0011: archive, and the Owners' archived list.
   const [archiving, setArchiving] = useState<ApplicantSummary | undefined>();
+  // Spec 0013: gazette pages in progress, or their result.
+  const [gazette, setGazette] = useState<{ progress?: string; result?: GazettePagesResult; error?: string } | undefined>();
   // Spec 0012: DGPS's decision.
   const [dgpsNote, setDgpsNote] = useState<string | undefined>();
   const [lastDgps, setLastDgps] = useState<DgpsCheckRun | null | undefined>();
@@ -318,6 +328,36 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           </span>
         </div>
       )}
+      {gazette && (
+        <div className={styles.gazetteNote} role="status">
+          {gazette.progress && <p className={styles.gazetteText}>{gazette.progress}</p>}
+          {gazette.error && <p className={styles.gazetteText}>{gazette.error}</p>}
+          {gazette.result && (
+            <>
+              <p className={styles.gazetteText}>{gazetteSummary(gazette.result)}</p>
+              {gazette.result.problems.length > 0 && (
+                <ul className={styles.gazetteProblems}>
+                  {gazette.result.problems.map((p) => (
+                    <li key={p.registrationNumber}>
+                      {p.name}: {p.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {gazette.result.made > 0 && portal && (
+                <Button variant="secondary" onClick={() => void portal.gazetteShow(gazette.result!.folder)}>
+                  Show files
+                </Button>
+              )}
+            </>
+          )}
+          {!gazette.progress && (
+            <Button variant="quiet" onClick={() => setGazette(undefined)}>
+              Done
+            </Button>
+          )}
+        </div>
+      )}
       <ApplicantList
         id={LIST_ID}
         applicants={visible}
@@ -349,9 +389,26 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         }}
         onArchive={(a) => setArchiving(a)}
         selected={effectiveSelection}
-        onToggleSelected={(a) => setSelected(toggleSelected(effectiveSelection, a))}
+        onToggleSelected={(a) => setSelected(toggleSelected(effectiveSelection, a, visible))}
         onSelectAll={(on) => setSelected(on ? selectAllShown(visible) : new Set())}
         onSubmit={() => setConfirming(true)}
+        {...(capabilities.desktop && portal
+          ? {
+              onGazettePages: () => {
+                const requests = selectedApplicants
+                  .filter((a) => a.stage === "published" && a.gazette && a.dgps?.registrationNumber && a.applicationId)
+                  .map((a) => ({ id: a.id, applicationId: a.applicationId!, registrationNumber: a.dgps!.registrationNumber!, name: fullName(a.newName), batch: a.gazette!.batch }));
+                setGazette({ progress: "Choose where to save…" });
+                portal.gazettePages(requests, (progress) => setGazette({ progress })).then(
+                  (result) => {
+                    setGazette(result ? { result } : undefined);
+                    if (result?.made) setSelected(new Set());
+                  },
+                  (e: unknown) => setGazette({ error: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't make the gazette pages." }),
+                );
+              },
+            }
+          : {})}
         onClearSelection={() => setSelected(new Set())}
       />
       {changing && (

@@ -48,3 +48,4 @@ export * from "./features/gazette-name-change/update/records.js";
 export * from "./features/gazette-name-change/archive/records.js";
 export * from "./features/gazette-name-change/dgps/status.js";
 export * from "./features/gazette-name-change/dgps/records.js";
+export * from "./features/gazette-name-change/gazette/entry.js";

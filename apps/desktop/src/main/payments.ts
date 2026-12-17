@@ -85,7 +85,7 @@ export class Payments {
     if (this.deps.submissionRunning()) throw new Error("Wait for the submission to finish.");
     const api = this.api();
     const applicant = await api.getApplicant(applicantId);
-    if (applicant.stage === "paid" || applicant.stage === "approved" || applicant.payment) throw new Error("This application is already paid.");
+    if (applicant.stage === "paid" || applicant.stage === "approved" || applicant.stage === "published" || applicant.payment) throw new Error("This application is already paid.");
     if (applicant.stage !== "submitted" || !applicant.portal) throw new Error("Only submitted applications can be paid.");
     const account = await api.getPortalAccount();
     if (!account) throw new Error("Add the portal account details in Settings first.");
@@ -310,5 +310,5 @@ export class Payments {
  * already: their pay slips aren't read again.
  */
 function awaitingPayment(a: ApplicantSummary): boolean {
-  return Boolean(a.applicationId) && a.stage !== "paid" && a.stage !== "approved" && a.dgps?.outcome !== "rejected";
+  return Boolean(a.applicationId) && a.stage !== "paid" && a.stage !== "approved" && a.stage !== "published" && a.dgps?.outcome !== "rejected";
 }

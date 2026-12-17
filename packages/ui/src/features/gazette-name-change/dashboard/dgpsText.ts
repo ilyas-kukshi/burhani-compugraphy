@@ -1,4 +1,4 @@
-import type { ApplicantSummary, DgpsCheckRun } from "@bc/contracts";
+import type { ApplicantSummary, DgpsCheckRun, GazetteRef } from "@bc/contracts";
 
 /** Spec 0012: words for DGPS's decision and checks. Times are shown in India's time. */
 const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -15,7 +15,7 @@ export function whenChecked(iso: string, now: Date = new Date()): string {
 export function dgpsLine(a: Pick<ApplicantSummary, "stage" | "dgps">, now?: Date): string | undefined {
   const d = a.dgps;
   if (!d) return undefined;
-  if (a.stage === "approved" && d.registrationNumber) return d.registrationNumber;
+  if ((a.stage === "approved" || a.stage === "published") && d.registrationNumber) return d.registrationNumber;
   if (a.stage !== "paid") return undefined;
   if (d.outcome === "pending") return `Not decided yet, checked ${whenChecked(d.checkedAt, now)}`;
   if (d.outcome === "unreadable") return `Couldn't read DGPS's answer, checked ${whenChecked(d.checkedAt, now)}`;
@@ -38,4 +38,16 @@ export function dgpsRunResult(run: DgpsCheckRun): string {
 export function lastCheckLine(run: DgpsCheckRun | null, now?: Date): string {
   if (!run) return "DGPS hasn't been checked yet. The desktop app checks once a day.";
   return run.ok ? `DGPS status checked ${whenChecked(run.at, now)}.` : `DGPS didn't answer, ${whenChecked(run.at, now)}.`;
+}
+
+/** Spec 0013: "In the gazette: batch 3389, seen 24 Dec." */
+export function publishedLine(g: GazetteRef): string {
+  return `In the gazette: batch ${g.batch}, seen ${day.format(new Date(g.seenAt))}`;
+}
+
+const FOUR_WEEKS = 28 * 24 * 60 * 60 * 1000;
+/** Spec 0013: still Approved four weeks after DGPS approved it. */
+export function gazetteOverdue(a: Pick<ApplicantSummary, "stage" | "dgps">, now: Date = new Date()): boolean {
+  const at = a.stage === "approved" ? a.dgps?.decidedAt : undefined;
+  return Boolean(at) && now.getTime() - new Date(at!).getTime() >= FOUR_WEEKS;
 }

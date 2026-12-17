@@ -44,3 +44,20 @@ describe("selection for Submit to portal", () => {
     expect(pruneSelection(selected, [ready1])).toBe(selected);
   });
 });
+
+// Spec 0013: Published rows are selected for Gazette pages, one kind at a time.
+describe("selecting Published applicants", () => {
+  const row = (id: string, stage: "ready_to_submit" | "published" | "paid") => ({ id, stage }) as unknown as import("@bc/contracts").ApplicantSummary;
+  const shown = [row("r1", "ready_to_submit"), row("p1", "published"), row("p2", "published"), row("x", "paid")];
+  it("selects Published rows, and a row of the other kind starts afresh", async () => {
+    const { toggleSelected, selectionKind, selectAllShown } = await import("./selection.js");
+    let s = toggleSelected(new Set(), shown[1]!, shown);
+    s = toggleSelected(s, shown[2]!, shown);
+    expect([...s]).toEqual(["p1", "p2"]);
+    expect(selectionKind(s, shown)).toBe("published");
+    s = toggleSelected(s, shown[0]!, shown);
+    expect([...s]).toEqual(["r1"]);
+    expect([...toggleSelected(s, shown[3]!, shown)]).toEqual(["r1"]);
+    expect([...selectAllShown(shown.slice(1))]).toEqual(["p1", "p2"]);
+  });
+});

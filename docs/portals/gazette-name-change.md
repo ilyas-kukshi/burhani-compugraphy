@@ -243,3 +243,19 @@ Gazzets" link had an empty href (not yet published); expected to lead to the wee
 
 Searches take about 1 s from an Indian connection. From Vercel (bom1) the page timed out twice: DGPS
 appears to drop cloud servers, so the desktop app does these searches.
+
+**Published or not, without downloading** (read 17 Dec 2026):
+- The status search also works by registration number (`txtRegistrationNumber`, e.g. `M-26489296`).
+- Not yet published: `grdShowDetails_Name_lnkBatchNo_0` ("View Gazzets") has an empty href and the
+  `__VIEWSTATE` holds no batch.
+- Published: the link becomes `__doPostBack('grdShowDetails_Name$ctl02$lnkBatchNo','')`, and the
+  `__VIEWSTATE` (plain base64, readable strings) holds the link's `CommandArgument`, the **batch number** of
+  the issue (e.g. `3389`), next to the registration number, names, address and "Mumbai City".
+- Posting that link back (page's hidden fields + `__EVENTTARGET=grdShowDetails_Name$ctl02$lnkBatchNo`)
+  answers the whole weekly issue: `application/pdf`, `attachment;filename=DisplayRajpatra.pdf`,
+  5,535,883 bytes for the 10–16 Dec Central Section issue, headers in ~150 ms.
+- So the issue can be fetched again at any time from the application ID alone; the page with the entry
+  is only known after reading the PDF.
+- Rejection seen 17 Dec: `lblStatusMessage` "Your application is in rejected due to Document not seen
+  properly and readable." A rejected, paid application reopens on the gazette site in update mode
+  (`IsUpdate=True`, same ApplicationId), names/address/location/reason editable; resubmitting not tried.

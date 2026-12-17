@@ -7,7 +7,7 @@ import { DGPS_SERVICE_CHANGE_IN_NAME, DGPS_STATUS_URL } from "@bc/core";
  */
 export function viewOnDgps(applicationId: string): void {
   if (!/^\d{10,30}$/.test(applicationId)) return;
-  const win = new BrowserWindow({ width: 1100, height: 800, title: "DGPS: Check Application Status", webPreferences: { partition: "dgps", sandbox: true } });
+  const win = new BrowserWindow({ width: 1100, height: 800, title: "DGPS: Check Application Status", webPreferences: { partition: "persist:dgps", sandbox: true } });
   win.setMenuBarVisibility(false);
   let searched = false;
   win.webContents.on("did-finish-load", () => {

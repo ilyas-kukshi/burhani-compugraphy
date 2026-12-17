@@ -30,7 +30,7 @@ export function dgpsRunResult(run: DgpsCheckRun): string {
     run.pending && `${run.pending} not decided yet`,
     run.unreadable && `${run.unreadable} couldn't be read`,
   ].filter(Boolean);
-  if (!run.ok) return `Couldn't reach DGPS. Try again later.${parts.length ? ` Before that: ${parts.join(", ")}.` : ""}`;
+  if (!run.ok) return `${run.problem ?? "Couldn't reach DGPS."} Try again later.${parts.length ? ` Before that: ${parts.join(", ")}.` : ""}`;
   return parts.length ? `${parts.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : "No Paid applicants to check.";
 }
 

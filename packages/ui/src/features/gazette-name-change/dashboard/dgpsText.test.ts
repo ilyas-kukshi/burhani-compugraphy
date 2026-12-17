@@ -21,6 +21,7 @@ describe("DGPS words", () => {
     expect(dgpsRunResult({ ...run, approved: 3, rejected: 1, pending: 2 })).toBe("3 approved, 1 rejected, 2 not decided yet.");
     expect(dgpsRunResult(run)).toBe("No Paid applicants to check.");
     expect(dgpsRunResult({ ...run, ok: false, approved: 1, remaining: 2 })).toBe("Couldn't reach DGPS. Try again later. Before that: 1 approved.");
+    expect(dgpsRunResult({ ...run, ok: false, remaining: 2, problem: "DGPS didn't answer (timed out)." })).toBe("DGPS didn't answer (timed out). Try again later.");
   });
   it("says when DGPS was last checked", () => {
     expect(lastCheckLine(null)).toBe("DGPS hasn't been checked yet. The desktop app checks once a day.");

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import { HttpApiClient } from "@bc/api-client";
 import type { SignatureBox, SlotId } from "@bc/contracts";
 import { CHANNELS } from "../bridge.js";
@@ -192,7 +192,11 @@ app.whenReady().then(async () => {
 
   // DGPS's decision after payment (spec 0012): asked from this computer, since DGPS doesn't answer cloud
   // servers. Automatically soon after opening, then once a day while the app stays open.
-  const dgps = new DgpsChecker({ api: () => api, ask: dgpsClient(), changed: (id) => send(CHANNELS.changed, id) });
+  // Through Electron's session (Chrome's network stack: the Mac's proxy settings and certificates, a browser
+  // identity). DGPS doesn't answer plain Node requests.
+  const dgpsSession = session.fromPartition("persist:dgps");
+  const ask = dgpsClient((input, init) => dgpsSession.fetch(input as string, init as never), { cookies: "session" });
+  const dgps = new DgpsChecker({ api: () => api, ask, changed: (id) => send(CHANNELS.changed, id) });
   ipcMain.handle(CHANNELS.dgpsCheck, () => dgps.check("button"));
   ipcMain.handle(CHANNELS.dgpsView, (_e, applicationId: string) => viewOnDgps(String(applicationId)));
   if (!smokeTest) {

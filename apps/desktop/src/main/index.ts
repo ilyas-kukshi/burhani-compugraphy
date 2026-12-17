@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import { HttpApiClient } from "@bc/api-client";
 import type { SignatureBox, SlotId } from "@bc/contracts";
@@ -17,6 +18,7 @@ import { Payments } from "./payments.js";
 import { DgpsChecker } from "./dgps.js";
 import { dgpsClient } from "./dgpsClient.js";
 import { viewOnDgps } from "./dgpsWindow.js";
+import { gazetteIssueFetcher, saveGazettePages } from "./gazette.js";
 
 /**
  * The desktop app's main process (spec 0004): the window, signing in, and local folders.
@@ -199,6 +201,31 @@ app.whenReady().then(async () => {
   const dgps = new DgpsChecker({ api: () => api, ask, changed: (id) => send(CHANNELS.changed, id) });
   ipcMain.handle(CHANNELS.dgpsCheck, () => dgps.check("button"));
   ipcMain.handle(CHANNELS.dgpsView, (_e, applicationId: string) => viewOnDgps(String(applicationId)));
+
+  // Gazette pages (spec 0013): the issue comes from DGPS on demand; files go only where the operator chose.
+  const gazetteIssue = gazetteIssueFetcher((input, init) => dgpsSession.fetch(input as string, init as never));
+  const chosenFolders = new Set<string>();
+  const lastFolderFile = join(app.getPath("userData"), "gazette-folder.txt");
+  ipcMain.handle(CHANNELS.gazetteIssue, (_e, applicationId: string) => gazetteIssue(String(applicationId)));
+  ipcMain.handle(CHANNELS.gazetteChooseFolder, async () => {
+    const last = await readFile(lastFolderFile, "utf8").catch(() => undefined);
+    const owner = BrowserWindow.getFocusedWindow();
+    const options = { title: "Save gazette pages in", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[], ...(last ? { defaultPath: last } : {}) };
+    const pick = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
+    const folder = pick.canceled ? undefined : pick.filePaths[0];
+    if (folder) {
+      chosenFolders.add(folder);
+      await writeFile(lastFolderFile, folder).catch(() => undefined);
+    }
+    return folder;
+  });
+  ipcMain.handle(CHANNELS.gazetteSave, (_e, folder: string, files: { name: string; bytes: Uint8Array }[]) => {
+    if (!chosenFolders.has(folder)) throw new Error("Choose the folder first.");
+    return saveGazettePages(folder, files.map((f) => ({ name: String(f.name), bytes: new Uint8Array(f.bytes) })));
+  });
+  ipcMain.handle(CHANNELS.gazetteShow, async (_e, folder: string) => {
+    if (chosenFolders.has(folder)) await shell.openPath(folder);
+  });
   if (!smokeTest) {
     setTimeout(() => void dgps.checkIfDue(), 30_000);
     setInterval(() => void dgps.checkIfDue(), 60 * 60_000);

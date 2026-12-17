@@ -75,7 +75,7 @@ describe("recording DGPS's answer", () => {
     const next = dgpsCheckedRecord(a, { outcome: "approved", registrationNumber: "M-26516837", message: "Your application approved by DGPS." }, ctx);
     expect(next).toMatchObject({ stage: "approved", dgps: { outcome: "approved", registrationNumber: "M-26516837", checkedAt: ctx.now }, version: a.version + 1, updatedBy: DGPS_SYSTEM });
     expect(nextAction(next)).toEqual({ kind: "view_on_dgps", label: "View on DGPS" });
-    expect(dueForDgpsCheck(next)).toBe(false);
+    expect(dueForDgpsCheck(next)).toBe(true); // watched until published (spec 0013)
   });
   it("rejected: Needs fix with DGPS's message, and View on DGPS", () => {
     const next = dgpsCheckedRecord(paid(), { outcome: "rejected", message: "Rejected: photo unclear" }, ctx);
@@ -120,7 +120,8 @@ describe("what the desktop app reports", () => {
     const first = dgpsReportedRecord(paid(), { outcome: "approved", registrationNumber: "M-26516837", message: "ok approved by DGPS" }, ctx);
     if (!first.ok) throw new Error(first.message);
     expect(first.applicant.stage).toBe("approved");
-    expect(dgpsReportedRecord(first.applicant, { outcome: "approved", registrationNumber: "M-26516837" }, ctx)).toEqual({ ok: true, applicant: first.applicant });
+    // Still approved: only the check is noted; an odd answer changes nothing.
+    expect(dgpsReportedRecord(first.applicant, { outcome: "approved", registrationNumber: "M-26516837" }, ctx)).toMatchObject({ ok: true, applicant: { stage: "approved", version: first.applicant.version } });
     expect(dgpsReportedRecord(first.applicant, { outcome: "pending" }, ctx)).toEqual({ ok: true, applicant: first.applicant });
     expect(dgpsReportedRecord(paid({ stage: "submitted" }), { outcome: "pending" }, ctx)).toMatchObject({ ok: false, message: "Only Paid applications are checked with DGPS." });
   });

@@ -52,6 +52,15 @@ describe("the DGPS check from the desktop app", () => {
     expect(await api.lastDgpsCheck()).toEqual(run);
   });
 
+  it("watches Approved applicants until they're printed in the gazette", async () => {
+    const { api, backend, checker } = await world({
+      "2651990000000000900001": { outcome: "approved", registrationNumber: "M-26489296", message: "Your application approved by DGPS.", gazetteBatch: "3389" },
+    });
+    backend.applicants[0] = { ...backend.applicants[0]!, stage: "approved", dgps: { outcome: "approved", registrationNumber: "M-26489296", checkedAt: "2026-12-16T01:35:00.000Z", decidedAt: "2026-12-14T01:35:00.000Z" } };
+    expect(await checker.check()).toMatchObject({ approved: 1 });
+    expect((await api.listApplicants())[0]).toMatchObject({ stage: "published", gazette: { batch: "3389" } });
+  });
+
   it("stops when DGPS stops answering, and says so", async () => {
     const { checker, ask } = await world({
       "2651990000000000900001": { outcome: "approved", registrationNumber: "M-1234567", message: "Your application approved by DGPS." },

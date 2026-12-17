@@ -57,3 +57,44 @@ describe("DGPS's decision on the dashboard", () => {
     expect(await screen.findByText("Couldn't reach DGPS. Try again later.")).toBeInTheDocument();
   });
 });
+
+// Spec 0013.
+describe("Published and gazette pages", () => {
+  it("lists Published applicants with where they were printed, and flags Approved ones not printed after 4 weeks", async () => {
+    const { user } = setup();
+    await screen.findByRole("tablist", { name: "Stage" });
+    await user.click(tabs().getByRole("tab", { name: "Published (2)" }));
+    expect(row(/ARIF PATEL/)).toHaveTextContent("M-26412081");
+    expect(row(/ARIF PATEL/)).toHaveTextContent("In the gazette: batch 3390");
+    await user.click(tabs().getByRole("tab", { name: "Approved (2)" }));
+    expect(row(/NILESH DATTA GHARAT/)).toHaveTextContent("Not in the gazette 4 weeks after approval. Check with DGPS.");
+    expect(row(/RUBINA SAYYED/)).not.toHaveTextContent("Not in the gazette");
+  });
+
+  it("on the website, Published rows can't be selected", async () => {
+    const { user } = setup();
+    await screen.findByRole("tablist", { name: "Stage" });
+    await user.click(tabs().getByRole("tab", { name: "Published (2)" }));
+    expect(screen.queryByRole("checkbox", { name: /gazette pages/ })).not.toBeInTheDocument();
+  });
+
+  it("desktop: select, make the pages, see the summary and the files", async () => {
+    const portal = samplePortal("ready");
+    portal.gazetteResult = { folder: "/Users/ilyas/Gazette", made: 1, files: 2, problems: [{ name: "MEENA RAJENDRA SHETTY", registrationNumber: "M-26412083", reason: "M-26412083 isn't in this issue (batch 3390)." }] };
+    const { user } = setup({ capabilities: { desktop: true }, portal, locations: testLocations });
+    await screen.findByRole("tablist", { name: "Stage" });
+    await user.click(tabs().getByRole("tab", { name: "Published (2)" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select ARIF PATEL for gazette pages" }));
+    await user.click(screen.getByRole("checkbox", { name: "Select MEENA RAJU SHETTY for gazette pages" }));
+    await user.click(within(screen.getByRole("region", { name: "Selected for gazette pages" })).getByRole("button", { name: "Gazette pages (2)" }));
+    expect(await screen.findByText("Made pages for 1 applicant: 1 file and 1 combined file.")).toBeInTheDocument();
+    expect(screen.getByText("MEENA RAJENDRA SHETTY: M-26412083 isn't in this issue (batch 3390).")).toBeInTheDocument();
+    const [, requests] = portal.calls.find(([c]) => c === "gazettePages")!;
+    expect(requests).toEqual([
+      { id: "ap-g1", applicationId: "2651741652239600442081", registrationNumber: "M-26412081", name: "ARIF YUSUF PATEL", batch: "3390" },
+      { id: "ap-g2", applicationId: "2651741652239600442083", registrationNumber: "M-26412083", name: "MEENA RAJENDRA SHETTY", batch: "3390" },
+    ]);
+    await user.click(screen.getByRole("button", { name: "Show files" }));
+    expect(portal.calls).toContainEqual(["gazetteShow", "/Users/ilyas/Gazette"]);
+  });
+});

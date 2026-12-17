@@ -5,9 +5,9 @@ import type { DgpsAnswer } from "./status.js";
 /** Who the daily check and Check status record as (spec 0012). */
 export const DGPS_SYSTEM: PersonRef = { id: "system:dgps", name: "DGPS check" };
 
-/** Paid, on the portal, not archived, and DGPS hasn't decided yet. */
+/** Paid and not decided yet, or Approved and not yet in the gazette (spec 0013); on the portal, not archived. */
 export function dueForDgpsCheck(a: Pick<Applicant, "stage" | "archived" | "portal" | "applicationId">): boolean {
-  return a.stage === "paid" && !a.archived && Boolean(a.portal?.applicationId ?? a.applicationId);
+  return (a.stage === "paid" || a.stage === "approved") && !a.archived && Boolean(a.portal?.applicationId ?? a.applicationId);
 }
 
 /**
@@ -15,11 +15,19 @@ export function dueForDgpsCheck(a: Pick<Applicant, "stage" | "archived" | "porta
  * with DGPS's message. Not decided or unreadable: stays where it is; only the check is noted (no new version).
  */
 export function dgpsCheckedRecord(current: Applicant, answer: DgpsAnswer, { by, now }: ChangeContext): Applicant {
-  const dgps = { ...answer, checkedAt: now };
+  const decided = answer.outcome === "approved" || answer.outcome === "rejected";
+  const decidedAt = current.dgps?.decidedAt ?? (decided ? now : undefined);
+  const { gazetteBatch, ...said } = answer;
+  const dgps = { ...said, checkedAt: now, ...(decidedAt ? { decidedAt } : {}) };
   if (answer.outcome === "approved") {
     const { needsFix: _n, ...rest } = current;
+    // Spec 0013: printed in the gazette.
+    if (gazetteBatch) return { ...rest, stage: "published", dgps, gazette: { batch: gazetteBatch, seenAt: now }, version: current.version + 1, updatedAt: now, updatedBy: by };
+    if (current.stage === "approved") return { ...current, dgps };
     return { ...rest, stage: "approved", dgps, version: current.version + 1, updatedAt: now, updatedBy: by };
   }
+  // An approval is never undone by a later odd answer: only publication moves an Approved applicant (spec 0013).
+  if (current.stage === "approved") return current;
   if (answer.outcome === "rejected") {
     return {
       ...current,
@@ -41,13 +49,14 @@ const REGISTRATION = /^[A-Z]{1,3}-\d{4,}$/;
 export function dgpsAnswerProblem(body: unknown): string | undefined {
   if (!body || typeof body !== "object" || Array.isArray(body)) return "Send DGPS's answer.";
   const a = body as Record<string, unknown>;
-  for (const key of Object.keys(a)) if (!["outcome", "registrationNumber", "message"].includes(key)) return `Unexpected field "${key}".`;
+  for (const key of Object.keys(a)) if (!["outcome", "registrationNumber", "message", "gazetteBatch"].includes(key)) return `Unexpected field "${key}".`;
   if (typeof a.outcome !== "string" || !OUTCOMES.includes(a.outcome)) return "The outcome isn't one DGPS gives.";
   if (a.message !== undefined && typeof a.message !== "string") return "The message should be text.";
   if (typeof a.message === "string" && a.message.length > 500) return "The message is too long.";
   if (a.outcome === "approved" && (typeof a.registrationNumber !== "string" || !REGISTRATION.test(a.registrationNumber))) return "An approval needs the registration number, like M-26516837.";
   if (a.outcome !== "approved" && a.registrationNumber !== undefined) return "Only an approval has a registration number.";
   if (a.outcome === "rejected" && !a.message) return "A rejection needs DGPS's message.";
+  if (a.gazetteBatch !== undefined && (a.outcome !== "approved" || typeof a.gazetteBatch !== "string" || !/^\d{1,12}$/.test(a.gazetteBatch))) return "The gazette batch number isn't valid.";
   return undefined;
 }
 
@@ -58,8 +67,8 @@ export type DgpsResult = { ok: true; applicant: Applicant } | { ok: false; messa
  * Needs fix) a later report changes nothing.
  */
 export function dgpsReportedRecord(current: Applicant, answer: DgpsAnswer, ctx: ChangeContext): DgpsResult {
-  const decided = current.dgps?.outcome === "approved" || current.dgps?.outcome === "rejected";
-  if (decided && current.stage !== "paid") return { ok: true, applicant: current };
+  // Once Published, or rejected (Needs fix), later reports change nothing; Approved ones are watched (spec 0013).
+  if (current.stage === "published" || (current.dgps?.outcome === "rejected" && current.stage !== "paid")) return { ok: true, applicant: current };
   if (!dueForDgpsCheck(current)) return { ok: false, message: "Only Paid applications are checked with DGPS." };
   return { ok: true, applicant: dgpsCheckedRecord(current, answer, ctx) };
 }

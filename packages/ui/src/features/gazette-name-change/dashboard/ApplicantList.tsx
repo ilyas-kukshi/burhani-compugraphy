@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
-import { dgpsLine } from "./dgpsText";
-import { detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
+import { dgpsLine, gazetteOverdue, publishedLine } from "./dgpsText";
+import { selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { NamePair } from "./NamePair";
 import { PreparingChecklist } from "./PreparingChecklist";
@@ -40,6 +40,8 @@ interface Props {
   onToggleSelected: (applicant: ApplicantSummary) => void;
   onSelectAll: (all: boolean) => void;
   onSubmit: () => void;
+  /** Spec 0013: make gazette pages for the selected Published applicants (desktop). */
+  onGazettePages?: () => void;
   onClearSelection: () => void;
 }
 
@@ -54,13 +56,16 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 }
 
 export function ApplicantList(props: Props) {
-  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onClearSelection } = props;
+  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, onClearSelection } = props;
   const can = useCan();
-  // Selecting for submission is a desktop action, and only for roles that may submit.
-  const desktop = onDesktop && can("applicants.submit");
-  const readyShown = applicants.filter(isSelectable);
-  const canSelect = desktop && readyShown.length > 0;
+  // Selecting is a desktop action: Ready to submit for roles that may submit; Published (gazette pages,
+  // spec 0013) for anyone who sees them.
+  const mayPick = (a: ApplicantSummary) => isSelectable(a) && (a.stage === "published" ? Boolean(onGazettePages) : can("applicants.submit"));
+  const readyShown = applicants.filter(mayPick);
+  const desktop = onDesktop && readyShown.length > 0;
+  const canSelect = desktop;
   const selectedCount = selected.size;
+  const kind = selectionKind(selected, applicants);
 
   return (
     <section aria-labelledby={`${id}-title`} className={styles.section}>
@@ -121,7 +126,7 @@ export function ApplicantList(props: Props) {
             <tbody>
               {applicants.map((a) => {
                 const action = nextAction(a);
-                const selectable = isSelectable(a);
+                const selectable = mayPick(a);
                 return (
                   <tr key={a.id} data-selected={selected.has(a.id) || undefined}>
                     {desktop && (
@@ -131,7 +136,7 @@ export function ApplicantList(props: Props) {
                             type="checkbox"
                             className={styles.check}
                             checked={selected.has(a.id)}
-                            aria-label={`Select ${fullName(a.oldName)} for submission`}
+                            aria-label={`Select ${fullName(a.oldName)} for ${a.stage === "published" ? "gazette pages" : "submission"}`}
                             onChange={() => onToggleSelected(a)}
                           />
                         )}
@@ -143,13 +148,15 @@ export function ApplicantList(props: Props) {
                       </a>
                       {a.needsFix && <p className={styles.reason}>{a.needsFix.reason}</p>}
                       {a.stage === "paid" && dgpsLine(a) && <p className={styles.waiting}>{dgpsLine(a)}</p>}
+                      {a.stage === "published" && a.gazette && <p className={styles.waiting}>{publishedLine(a.gazette)}</p>}
+                      {gazetteOverdue(a) && <p className={styles.reason}>Not in the gazette 4 weeks after approval. Check with DGPS.</p>}
                     </td>
                     <td data-label="Stage">
                       <span className={styles.stage} data-stage={a.stage}>
                         {STAGE_LABELS[a.stage]}
                       </span>
                       {a.updateOnPortal && <span className={styles.update}>Update on portal</span>}
-                      {a.stage === "approved" && dgpsLine(a) && <span className={styles.registration}>{dgpsLine(a)}</span>}
+                      {(a.stage === "approved" || a.stage === "published") && dgpsLine(a) && <span className={styles.registration}>{dgpsLine(a)}</span>}
                     </td>
                     <td data-label="Application ID" className={styles.id}>
                       {a.applicationId ? formatApplicationId(a.applicationId) : <span className={styles.muted}>Not yet</span>}
@@ -163,7 +170,7 @@ export function ApplicantList(props: Props) {
                     <td className={a.stage === "preparing" ? styles.checklistCell : styles.actions}>
                       {a.stage === "preparing" ? (
                         <PreparingChecklist applicant={a} desktop={onDesktop} onAction={onAction} />
-                      ) : (selectable && desktop) || !can(permissionFor(action.kind), a) ? null : isAvailable(action.kind, onDesktop) ? (
+                      ) : (selectable && desktop && a.stage === "ready_to_submit") || !can(permissionFor(action.kind), a) ? null : isAvailable(action.kind, onDesktop) ? (
                         <Button variant={a.stage === "needs_fix" ? "secondary" : "quiet"} onClick={() => onAction(action.kind, a)}>
                           {action.label}
                         </Button>
@@ -219,14 +226,20 @@ export function ApplicantList(props: Props) {
       )}
 
       {desktop && selectedCount > 0 && (
-        <div className={styles.submitBar} role="region" aria-label="Selected for submission">
+        <div className={styles.submitBar} role="region" aria-label={kind === "published" ? "Selected for gazette pages" : "Selected for submission"}>
           <span className={styles.selectedCount}>{selectedCount} selected</span>
           <Button variant="quiet" onClick={onClearSelection}>
             Clear
           </Button>
-          <Button variant="primary" onClick={onSubmit}>
-            Submit to portal ({selectedCount})
-          </Button>
+          {kind === "published" ? (
+            <Button variant="primary" onClick={onGazettePages}>
+              Gazette pages ({selectedCount})
+            </Button>
+          ) : (
+            <Button variant="primary" onClick={onSubmit}>
+              Submit to portal ({selectedCount})
+            </Button>
+          )}
         </div>
       )}
     </section>

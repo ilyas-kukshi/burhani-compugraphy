@@ -171,6 +171,12 @@
   background: var(--green);
 }
 
+/* Spec 0013: printed in the gazette, the last step. */
+.stage[data-stage="published"]::before {
+  background: var(--green);
+  box-shadow: 0 0 0 3px var(--green);
+}
+
 /* Spec 0012: approved by DGPS; filled ring = done and confirmed. */
 .stage[data-stage="approved"]::before {
   background: var(--green);

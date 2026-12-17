@@ -25,7 +25,7 @@ export function paidRecord(current: Applicant, input: RecordPaymentRequest, { by
   if (problem) return { ok: false, code: "invalid", message: problem };
   if (current.stage === "paid") return { ok: true, applicant: current };
   // Spec 0012: DGPS has decided (Approved, or rejected into Needs fix): the payment is long recorded.
-  if (current.stage === "approved" || current.dgps?.outcome === "rejected") return { ok: true, applicant: current };
+  if (current.stage === "approved" || current.stage === "published" || current.dgps?.outcome === "rejected") return { ok: true, applicant: current };
   // The portal is the authority: once it shows the application paid, it's Paid, whatever the app was
   // doing with it (Submitted, a change waiting to be sent (spec 0010), or Needs fix after creation).
   if (!current.portal) return { ok: false, code: "invalid", message: "Only applications on the portal can be paid." };

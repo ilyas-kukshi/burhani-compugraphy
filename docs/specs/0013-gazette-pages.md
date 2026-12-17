@@ -1,6 +1,6 @@
 # Spec 0013: Published in the gazette, and the gazette pages
 
-Status: **draft**
+Status: **approved** (2026-12-17)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0012 (the daily DGPS check also watches Approved applicants), spec 0001 (dashboard tabs).
 

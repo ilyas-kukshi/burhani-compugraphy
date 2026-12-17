@@ -37,6 +37,33 @@ export interface DesktopPortal {
   checkDgps(): Promise<DgpsCheckRun>;
   /** Spec 0012: DGPS's status page for this application, searched. */
   viewOnDgps(applicationId: string): Promise<void>;
+  /**
+   * Spec 0013: gazette pages for these Published applicants: asks where to save, downloads each issue once,
+   * saves one PDF per applicant and one combined PDF. Undefined when the operator cancels the folder.
+   */
+  gazettePages(applicants: GazetteRequest[], onProgress: (message: string) => void): Promise<GazettePagesResult | undefined>;
+  /** Spec 0013: opens the folder the pages were saved in. */
+  gazetteShow(folder: string): Promise<void>;
+}
+
+/** One applicant's gazette pages (spec 0013). */
+export interface GazetteRequest {
+  id: string;
+  applicationId: string;
+  registrationNumber: string;
+  /** The new name, for the file name. */
+  name: string;
+  batch: string;
+}
+
+export interface GazettePagesResult {
+  folder: string;
+  /** Applicants whose pages were made. */
+  made: number;
+  /** Files saved, the combined one included. */
+  files: number;
+  /** Applicants not made, with why. */
+  problems: { name: string; registrationNumber: string; reason: string }[];
 }
 
 /** How the strip names each step. */

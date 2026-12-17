@@ -64,6 +64,10 @@ const bridge: DesktopBridge = {
     openReceipt: (id) => ipcRenderer.invoke(CHANNELS.payReceipt, id),
     checkDgps: () => ipcRenderer.invoke(CHANNELS.dgpsCheck),
     viewOnDgps: (applicationId) => ipcRenderer.invoke(CHANNELS.dgpsView, applicationId),
+    gazetteIssue: (applicationId) => ipcRenderer.invoke(CHANNELS.gazetteIssue, applicationId),
+    gazetteChooseFolder: () => ipcRenderer.invoke(CHANNELS.gazetteChooseFolder),
+    gazetteSave: (folder, files) => ipcRenderer.invoke(CHANNELS.gazetteSave, folder, files),
+    gazetteShow: (folder) => ipcRenderer.invoke(CHANNELS.gazetteShow, folder),
   },
 };
 

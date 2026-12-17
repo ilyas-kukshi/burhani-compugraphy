@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dgpsLine, dgpsRunResult, lastCheckLine, whenChecked } from "./dgpsText";
+import { dgpsLine, dgpsRunResult, gazetteOverdue, lastCheckLine, publishedLine, whenChecked } from "./dgpsText";
 
 // Spec 0012. 01:42 UTC is 7:12 am in India.
 const now = new Date("2026-12-17T06:00:00.000Z");
@@ -27,5 +27,17 @@ describe("DGPS words", () => {
     expect(lastCheckLine(null)).toBe("DGPS hasn't been checked yet. The desktop app checks once a day.");
     expect(lastCheckLine(run, now)).toBe("DGPS status checked today, 7:12 am.");
     expect(lastCheckLine({ ...run, ok: false }, now)).toBe("DGPS didn't answer, today, 7:12 am.");
+  });
+});
+
+describe("gazette words (spec 0013)", () => {
+  it("says where it was published", () => {
+    expect(publishedLine({ batch: "3389", seenAt: "2026-12-24T01:42:00.000Z" })).toBe("In the gazette: batch 3389, seen 24 Dec");
+  });
+  it("flags Approved applicants four weeks after approval", () => {
+    const at = (iso: string) => ({ stage: "approved" as const, dgps: { outcome: "approved" as const, checkedAt: iso, decidedAt: iso } });
+    expect(gazetteOverdue(at("2026-11-19T06:00:00.000Z"), now)).toBe(true);
+    expect(gazetteOverdue(at("2026-11-20T06:00:00.000Z"), now)).toBe(false);
+    expect(gazetteOverdue({ stage: "approved" }, now)).toBe(false);
   });
 });

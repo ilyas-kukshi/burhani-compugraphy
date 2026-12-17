@@ -129,7 +129,23 @@ export const SAMPLE_APPLICANTS: Array<Omit<ApplicantSummary, "createdBy">> = [
     updatedAt: `2026-12-0${8 + i}T01:4${i}:00.000Z`,
     oldName: m1 ? { first: f1!, middle: m1, last: l1! } : { first: f1!, last: l1! },
     newName: { first: f2!, middle: m2!, last: l2! },
-    dgps: { outcome: "approved", registrationNumber: reg!, message: "Your application approved by DGPS.", checkedAt: `2026-12-0${8 + i}T01:4${i}:00.000Z` },
+    // The first was approved long ago and still isn't in the gazette (spec 0013).
+    dgps: { outcome: "approved", registrationNumber: reg!, message: "Your application approved by DGPS.", checkedAt: `2026-12-0${8 + i}T01:4${i}:00.000Z`, decidedAt: i === 0 ? "2026-10-20T01:40:00.000Z" : `2026-12-0${8 + i}T01:4${i}:00.000Z` },
+  })),
+  // Printed in the gazette (spec 0013); registration numbers made up.
+  ...[
+    ["ARIF", "", "PATEL", "ARIF", "YUSUF", "PATEL", "2651741652239600442081", "M-26412081", "3390"],
+    ["MEENA", "RAJU", "SHETTY", "MEENA", "RAJENDRA", "SHETTY", "2651741652239600442083", "M-26412083", "3390"],
+  ].map(([f1, m1, l1, f2, m2, l2, appId, reg, batch], i): Omit<ApplicantSummary, "createdBy"> => ({
+    id: `ap-g${i + 1}`,
+    source: "generated_form",
+    stage: "published",
+    applicationId: appId!,
+    updatedAt: `2026-12-1${1 + i}T01:4${i}:00.000Z`,
+    oldName: m1 ? { first: f1!, middle: m1, last: l1! } : { first: f1!, last: l1! },
+    newName: { first: f2!, middle: m2!, last: l2! },
+    dgps: { outcome: "approved", registrationNumber: reg!, message: "Your application approved by DGPS.", checkedAt: `2026-12-1${1 + i}T01:4${i}:00.000Z`, decidedAt: "2026-12-01T01:40:00.000Z" },
+    gazette: { batch: batch!, seenAt: `2026-12-1${1 + i}T01:4${i}:00.000Z` },
   })),
   // Rejected by DGPS (spec 0012).
   {

@@ -18,8 +18,9 @@ describe("DGPS words", () => {
     expect(dgpsLine({ stage: "paid" }, now)).toBeUndefined();
   });
   it("sums up a check", () => {
-    expect(dgpsRunResult({ ...run, approved: 3, rejected: 1, pending: 2 })).toBe("3 approved, 1 rejected, 2 not decided yet.");
-    expect(dgpsRunResult(run)).toBe("No Paid applicants to check.");
+    expect(dgpsRunResult({ ...run, approved: 3, rejected: 1, pending: 2 })).toBe("3 approved, 1 rejected, 2 still waiting.");
+    expect(dgpsRunResult(run)).toBe("Nothing to check: no Paid or Approved applicants.");
+    expect(dgpsRunResult({ ...run, approved: 3, published: 2, pending: 1 })).toBe("2 now in the gazette, 1 approved, 1 still waiting.");
     expect(dgpsRunResult({ ...run, ok: false, approved: 1, remaining: 2 })).toBe("Couldn't reach DGPS. Try again later. Before that: 1 approved.");
     expect(dgpsRunResult({ ...run, ok: false, remaining: 2, problem: "DGPS didn't answer (timed out)." })).toBe("DGPS didn't answer (timed out). Try again later.");
   });

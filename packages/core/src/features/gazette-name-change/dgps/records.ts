@@ -79,11 +79,12 @@ const COUNTS = ["approved", "rejected", "pending", "unreadable", "remaining"] as
 export function dgpsRunProblem(body: unknown): string | undefined {
   if (!body || typeof body !== "object" || Array.isArray(body)) return "Send the check's summary.";
   const r = body as Record<string, unknown>;
-  for (const key of Object.keys(r)) if (!["at", "trigger", "ok", "problem", ...COUNTS].includes(key)) return `Unexpected field "${key}".`;
+  for (const key of Object.keys(r)) if (!["at", "trigger", "ok", "problem", "published", ...COUNTS].includes(key)) return `Unexpected field "${key}".`;
   if (typeof r.at !== "string" || Number.isNaN(Date.parse(r.at))) return "The time isn't valid.";
   if (r.trigger !== "automatic" && r.trigger !== "button") return "The trigger isn't valid.";
   if (typeof r.ok !== "boolean") return "ok should be true or false.";
   for (const c of COUNTS) if (!Number.isInteger(r[c]) || (r[c] as number) < 0 || (r[c] as number) > 100_000) return `${c} isn't a count.`;
+  if (r.published !== undefined && (!Number.isInteger(r.published) || (r.published as number) < 0 || (r.published as number) > 100_000)) return "published isn't a count.";
   if (r.problem !== undefined && (typeof r.problem !== "string" || r.problem.length > 200)) return "The problem should be a short text.";
   return undefined;
 }

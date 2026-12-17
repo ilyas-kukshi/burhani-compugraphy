@@ -94,7 +94,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   const [dgpsNote, setDgpsNote] = useState<string | undefined>();
   const [lastDgps, setLastDgps] = useState<DgpsCheckRun | null | undefined>();
   useEffect(() => {
-    if (stage !== "paid") return;
+    if (stage !== "paid" && stage !== "approved") return;
     api.lastDgpsCheck().then(setLastDgps, () => setLastDgps(undefined));
   }, [api, stage]);
   const [archivedCount, setArchivedCount] = useState(0);
@@ -303,7 +303,8 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           </span>
         </div>
       )}
-      {stage === "paid" && (
+      {/* Paid: DGPS's decision; Approved: printed in the gazette yet (spec 0013). Same check. */}
+      {(stage === "paid" || stage === "approved") && (
         <div className={styles.paymentsBar}>
           {capabilities.desktop && portal && can("applicants.pay") && (
             <Button

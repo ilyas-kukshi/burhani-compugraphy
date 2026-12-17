@@ -57,8 +57,14 @@ describe("the DGPS check from the desktop app", () => {
       "2651990000000000900001": { outcome: "approved", registrationNumber: "M-26489296", message: "Your application approved by DGPS.", gazetteBatch: "3389" },
     });
     backend.applicants[0] = { ...backend.applicants[0]!, stage: "approved", dgps: { outcome: "approved", registrationNumber: "M-26489296", checkedAt: "2026-12-16T01:35:00.000Z", decidedAt: "2026-12-14T01:35:00.000Z" } };
-    expect(await checker.check()).toMatchObject({ approved: 1 });
+    expect(await checker.check()).toMatchObject({ approved: 1, published: 1, pending: 0 });
     expect((await api.listApplicants())[0]).toMatchObject({ stage: "published", gazette: { batch: "3389" } });
+  });
+
+  it("counts an Approved applicant not yet in the gazette as still waiting", async () => {
+    const { backend, checker } = await world({ "2651990000000000900001": { outcome: "approved", registrationNumber: "M-26489296", message: "Your application approved by DGPS." } });
+    backend.applicants[0] = { ...backend.applicants[0]!, stage: "approved", dgps: { outcome: "approved", registrationNumber: "M-26489296", checkedAt: "2026-12-16T01:35:00.000Z", decidedAt: "2026-12-14T01:35:00.000Z" } };
+    expect(await checker.check()).toMatchObject({ approved: 0, pending: 1, published: 0 });
   });
 
   it("stops when DGPS stops answering, and says so", async () => {

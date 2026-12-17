@@ -22,16 +22,18 @@ export function dgpsLine(a: Pick<ApplicantSummary, "stage" | "dgps">, now?: Date
   return undefined;
 }
 
-/** What a check found: "2 approved, 1 rejected, 3 not decided yet." */
+/** What a check found: "1 now in the gazette, 2 approved, 1 rejected, 3 still waiting." */
 export function dgpsRunResult(run: DgpsCheckRun): string {
+  const published = run.published ?? 0;
   const parts = [
-    run.approved && `${run.approved} approved`,
+    published && `${published} now in the gazette`,
+    run.approved - published && `${run.approved - published} approved`,
     run.rejected && `${run.rejected} rejected`,
-    run.pending && `${run.pending} not decided yet`,
+    run.pending && `${run.pending} still waiting`,
     run.unreadable && `${run.unreadable} couldn't be read`,
   ].filter(Boolean);
   if (!run.ok) return `${run.problem ?? "Couldn't reach DGPS."} Try again later.${parts.length ? ` Before that: ${parts.join(", ")}.` : ""}`;
-  return parts.length ? `${parts.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : "No Paid applicants to check.";
+  return parts.length ? `${parts.join(", ")}.`.replace(/^./, (c) => c.toUpperCase()) : "Nothing to check: no Paid or Approved applicants.";
 }
 
 /** The Paid tab's line about the last check. */

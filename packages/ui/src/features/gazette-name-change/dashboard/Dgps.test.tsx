@@ -50,7 +50,7 @@ describe("DGPS's decision on the dashboard", () => {
     await screen.findByRole("tablist", { name: "Stage" });
     await user.click(tabs().getByRole("tab", { name: "Paid (7)" }));
     await user.click(screen.getByRole("button", { name: "Check status" }));
-    expect(await screen.findByText("2 approved, 1 not decided yet.")).toBeInTheDocument();
+    expect(await screen.findByText("2 approved, 1 still waiting.")).toBeInTheDocument();
     expect(portal.calls).toContainEqual(["checkDgps"]);
     portal.dgpsResult = { ...portal.dgpsResult, ok: false, approved: 0, pending: 0, remaining: 3 };
     await user.click(screen.getByRole("button", { name: "Check status" }));
@@ -69,6 +69,16 @@ describe("Published and gazette pages", () => {
     await user.click(tabs().getByRole("tab", { name: "Approved (2)" }));
     expect(row(/NILESH DATTA GHARAT/)).toHaveTextContent("Not in the gazette 4 weeks after approval. Check with DGPS.");
     expect(row(/RUBINA SAYYED/)).not.toHaveTextContent("Not in the gazette");
+  });
+
+  it("Check status is on the Approved tab too, and says who is now in the gazette", async () => {
+    const portal = samplePortal("ready");
+    portal.dgpsResult = { at: new Date().toISOString(), trigger: "button", ok: true, approved: 1, rejected: 0, pending: 1, unreadable: 0, remaining: 0, published: 1 };
+    const { user } = setup({ capabilities: { desktop: true }, portal, locations: testLocations });
+    await screen.findByRole("tablist", { name: "Stage" });
+    await user.click(tabs().getByRole("tab", { name: "Approved (2)" }));
+    await user.click(screen.getByRole("button", { name: "Check status" }));
+    expect(await screen.findByText("1 now in the gazette, 1 still waiting.")).toBeInTheDocument();
   });
 
   it("on the website, Published rows can't be selected", async () => {

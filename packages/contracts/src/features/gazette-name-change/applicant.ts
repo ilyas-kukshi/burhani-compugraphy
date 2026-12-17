@@ -183,6 +183,8 @@ export interface DgpsCheckRun {
   unreadable: number;
   /** Due but not checked in this run (time ran out, or DGPS stopped answering). */
   remaining: number;
+  /** Of the approved ones, how many are now in the gazette (spec 0013; absent from older desktop apps). */
+  published?: number;
   /** Plain-language problem, when not ok. */
   problem?: string;
 }

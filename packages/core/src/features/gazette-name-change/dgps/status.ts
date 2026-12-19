@@ -99,11 +99,12 @@ function publishedBatch(html: string): string | undefined {
  */
 export function dgpsGazetteForm(resultHtml: string, applicationId: string): URLSearchParams {
   const link = /<a\b[^>]*\bid="grdShowDetails_Name_lnkBatchNo_0"[^>]*>/i.exec(resultHtml)?.[0];
-  const target = link && /__doPostBack\('([^']+)'/.exec(link)?.[1];
+  // The page writes the quotes as &#39; ("__doPostBack(&#39;grdShowDetails_Name$ctl02$lnkBatchNo&#39;,…)").
+  const target = link && /__doPostBack\((?:'|&#39;|&#x27;)([^'&]+)(?:'|&#39;|&#x27;)/.exec(link)?.[1];
   if (!target) throw new Error("This application isn't in the gazette yet.");
   const form = dgpsSearchForm(resultHtml, applicationId);
   form.delete("btnSearch");
-  form.set("__EVENTTARGET", target.replace(/&#39;|&amp;/g, (m) => (m === "&amp;" ? "&" : "'")));
+  form.set("__EVENTTARGET", target);
   form.set("__EVENTARGUMENT", "");
   return form;
 }

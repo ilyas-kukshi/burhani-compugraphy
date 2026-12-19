@@ -93,6 +93,11 @@ describe("asking for the issue", () => {
     });
     expect(form.has("btnSearch")).toBe(false);
   });
+  it("reads the link as DGPS really writes it, quotes as &#39; (19 Dec 2026)", () => {
+    const real = page(`href="javascript:__doPostBack(&#39;grdShowDetails_Name$ctl02$lnkBatchNo&#39;,&#39;&#39;)" style="color:#0066FF;"`, "3389");
+    expect(dgpsGazetteForm(real, "2651990000000000900001").get("__EVENTTARGET")).toBe("grdShowDetails_Name$ctl02$lnkBatchNo");
+    expect(parseDgpsStatus(real)).toMatchObject({ gazetteBatch: "3389" });
+  });
   it("refuses when the link isn't working yet", () => {
     expect(() => dgpsGazetteForm(page(""), "2651990000000000900001")).toThrow("This application isn't in the gazette yet.");
   });

@@ -13,6 +13,7 @@ export function memoryStore(): Store {
   const batches: Batch[] = [];
   let portalAccount: PortalAccount | undefined;
   let dgpsCheck: DgpsCheckRun | undefined;
+  let serial = 0;
   return {
     batches: {
       async list() {
@@ -36,6 +37,13 @@ export function memoryStore(): Store {
       },
       async saveDgpsCheck(run) {
         dgpsCheck = copy(run);
+      },
+      async nextSerial() {
+        serial += 1;
+        return serial;
+      },
+      async raiseSerial(atLeast) {
+        serial = Math.max(serial, atLeast);
       },
     },
     desktopCodes: {
@@ -86,6 +94,12 @@ export function memoryStore(): Store {
         const i = applicants.findIndex((a) => a.id === applicant.id && a.version === expectedVersion);
         if (i < 0) return false;
         applicants[i] = copy(applicant);
+        return true;
+      },
+      async setSerialIfMissing(id, n) {
+        const a = applicants.find((x) => x.id === id);
+        if (!a || a.serial !== undefined) return false;
+        a.serial = n;
         return true;
       },
     },

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
 import { dgpsLine, gazetteOverdue, publishedLine } from "./dgpsText";
-import { selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
+import { CopyNumber } from "../../../components/CopyNumber";
+import { formatSerial, selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { NamePair } from "./NamePair";
 import { PreparingChecklist } from "./PreparingChecklist";
@@ -77,8 +78,8 @@ export function ApplicantList(props: Props) {
         <input
           type="search"
           className={styles.search}
-          placeholder="Search name or application ID"
-          aria-label="Search name or application ID"
+          placeholder="Search name, Sr. No. or number"
+          aria-label="Search name, Sr. No. or number"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
@@ -113,6 +114,7 @@ export function ApplicantList(props: Props) {
                     )}
                   </th>
                 )}
+                <th scope="col">Sr. No.</th>
                 <th scope="col">Old name / New name</th>
                 <th scope="col">Stage</th>
                 <th scope="col">Application ID</th>
@@ -142,6 +144,9 @@ export function ApplicantList(props: Props) {
                         )}
                       </td>
                     )}
+                    <td data-label="Sr. No." className={styles.serial}>
+                      {a.serial !== undefined ? formatSerial(a.serial) : ""}
+                    </td>
                     <td className={styles.nameCell}>
                       <a className={styles.nameLink} href={`#/applicants/${encodeURIComponent(a.id)}`}>
                         <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
@@ -156,10 +161,12 @@ export function ApplicantList(props: Props) {
                         {STAGE_LABELS[a.stage]}
                       </span>
                       {a.updateOnPortal && <span className={styles.update}>Update on portal</span>}
-                      {(a.stage === "approved" || a.stage === "published") && dgpsLine(a) && <span className={styles.registration}>{dgpsLine(a)}</span>}
+                      {(a.stage === "approved" || a.stage === "published") && a.dgps?.registrationNumber && (
+                        <CopyNumber className={styles.registration} value={a.dgps.registrationNumber} label="Registration number" />
+                      )}
                     </td>
                     <td data-label="Application ID" className={styles.id}>
-                      {a.applicationId ? formatApplicationId(a.applicationId) : <span className={styles.muted}>Not yet</span>}
+                      {a.applicationId ? <CopyNumber value={formatApplicationId(a.applicationId)} label="Application number" /> : <span className={styles.muted}>Not yet</span>}
                     </td>
                     <td data-label="Source" className={styles.meta}>
                       {SOURCE_LABELS[a.source]}

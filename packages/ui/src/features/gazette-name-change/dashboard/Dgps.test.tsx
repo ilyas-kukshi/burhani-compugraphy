@@ -101,8 +101,8 @@ describe("Published and gazette pages", () => {
     expect(screen.getByText("MEENA RAJENDRA SHETTY: M-26412083 isn't in this issue (batch 3390).")).toBeInTheDocument();
     const [, requests] = portal.calls.find(([c]) => c === "gazettePages")!;
     expect(requests).toEqual([
-      { id: "ap-g1", applicationId: "2651741652239600442081", registrationNumber: "M-26412081", name: "ARIF YUSUF PATEL", batch: "3390" },
-      { id: "ap-g2", applicationId: "2651741652239600442083", registrationNumber: "M-26412083", name: "MEENA RAJENDRA SHETTY", batch: "3390" },
+      { id: "ap-g1", applicationId: "2651741652239600442081", registrationNumber: "M-26412081", name: "ARIF YUSUF PATEL", batch: "3390", serial: expect.stringMatching(/^Gazz-\d+$/) },
+      { id: "ap-g2", applicationId: "2651741652239600442083", registrationNumber: "M-26412083", name: "MEENA RAJENDRA SHETTY", batch: "3390", serial: expect.stringMatching(/^Gazz-\d+$/) },
     ]);
     await user.click(screen.getByRole("button", { name: "Show files" }));
     expect(portal.calls).toContainEqual(["gazetteShow", "/Users/ilyas/Gazette"]);

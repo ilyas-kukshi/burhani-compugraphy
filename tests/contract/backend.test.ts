@@ -2,7 +2,7 @@ import { afterAll, describe } from "vitest";
 import { memoryStore } from "../../apps/backend/src/store/memory.js";
 import { applicantsContract } from "./applicants.contract.js";
 import { documentsContract } from "./documents.contract.js";
-import { archiveContract, changeContract, dgpsContract, paymentContract, submissionContract } from "./submission.contract.js";
+import { archiveContract, changeContract, dgpsContract, paymentContract, serialContract, submissionContract } from "./submission.contract.js";
 import { backendWorld, closeAll, mongoTestStore } from "./backend.js";
 import { peopleContract } from "./people.contract.js";
 import { sessionContract } from "./session.contract.js";
@@ -23,6 +23,7 @@ paymentContract("backend (memory)", memory);
 changeContract("backend (memory)", memory);
 archiveContract("backend (memory)", memory);
 dgpsContract("backend (memory)", memory);
+serialContract("backend (memory)", memory);
 
 const uri = process.env.MONGODB_TEST_URI;
 describe.skipIf(!uri)("on MongoDB", () => {
@@ -36,4 +37,5 @@ describe.skipIf(!uri)("on MongoDB", () => {
   changeContract("backend (MongoDB)", mongo);
   archiveContract("backend (MongoDB)", mongo);
   dgpsContract("backend (MongoDB)", mongo);
+  serialContract("backend (MongoDB)", mongo);
 });

@@ -36,6 +36,7 @@ import {
 import type { DgpsCheckRun, RecordPaymentRequest } from "@bc/contracts";
 import type { ConfirmWarningRequest, CreateBatchRequest, DocumentReport, MarkSignatureRequest, PortalAccountInput, SubmissionEvent } from "@bc/contracts";
 import { conflict, forbidden, invalid, notFound } from "../../http.js";
+import { ensureSerials } from "./serials.js";
 import { requirePermission, requireSignIn, type AccessDeps } from "../../access/session.js";
 import { refOf } from "../../people/routes.js";
 
@@ -73,6 +74,7 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
   const context = (req: Request) => ({ by: refOf(req.person!), now: now() });
 
   router.get("/applicants", requirePermission("applicants.view", roles), async (req, res) => {
+    await ensureSerials(store);
     // Spec 0011: archived applicants are left out; ?archived=true lists only them, for Owners.
     const archivedOnly = req.query.archived === "true";
     if (archivedOnly && !can(req.person!, "applicants.restore", undefined, roles)) throw forbidden();
@@ -81,7 +83,8 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
   });
 
   router.post("/applicants", requirePermission("applicants.create", roles), async (req, res) => {
-    const applicant = saved(newApplicantRecord(store.applicants.newId(), req.body as ApplicantDetails, context(req)));
+    await ensureSerials(store);
+    const applicant = { ...saved(newApplicantRecord(store.applicants.newId(), req.body as ApplicantDetails, context(req))), serial: await store.settings.nextSerial() };
     await store.applicants.insert(applicant);
     res.status(201).json(applicant);
   });

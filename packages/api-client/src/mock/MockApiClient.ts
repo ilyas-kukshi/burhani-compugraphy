@@ -125,6 +125,12 @@ export class MockBackend {
 
     this.people = empty ? [] : clone(SAMPLE_PEOPLE);
     this.applicants = empty ? [] : clone(SAMPLE_APPLICANTS).map(sampleApplicant);
+    // Spec 0014: Sr. Nos. in the order the sample applicants were added.
+    [...this.applicants]
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+      .forEach((a, i) => {
+        a.serial ??= i + 1;
+      });
     this.batches = empty ? [] : clone(SAMPLE_BATCHES);
     this.portalAccount = empty ? undefined : { username: "burhani", salutation: "MR", dateOfBirth: "01/01/1970", gender: "M", email: "owner@example.com" };
   }
@@ -275,7 +281,8 @@ export class MockApiClient implements ApiClient {
   async createApplicant(input: ApplicantDetails): Promise<Applicant> {
     await this.respond();
     const me = this.allowed("applicants.create");
-    const applicant = this.saved(newApplicantRecord(this.backend.id("ap-new"), input, { by: refOf(me), now: this.backend.now() }));
+    const created = this.saved(newApplicantRecord(this.backend.id("ap-new"), input, { by: refOf(me), now: this.backend.now() }));
+    const applicant: Applicant = { ...created, serial: Math.max(0, ...this.backend.applicants.map((a) => a.serial ?? 0)) + 1 };
     this.backend.applicants.unshift(applicant);
     return clone(applicant);
   }

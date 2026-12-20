@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@bc/api-client";
 import type { Applicant, ApplicantSummary, Location, PortalState } from "@bc/contracts";
-import { formatApplicationId, locationComplete } from "@bc/core";
+import { formatApplicationId, formatSerial, locationComplete } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { Dialog } from "../../../components/Dialog";
 import { LocationPicker, type LocationSource } from "../applicant/LocationPicker";
@@ -68,6 +68,7 @@ export function SubmitDialog({ api, applicants, status, locations, onLogin, onCa
           const needs = missing.find((m) => m.id === a.id);
           return (
             <li key={a.id} className={styles.item}>
+              {a.serial !== undefined && <p className={styles.serial}>{formatSerial(a.serial)}</p>}
               <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
               {a.updateOnPortal && a.applicationId && <p className={styles.update}>Update on portal: {formatApplicationId(a.applicationId)}</p>}
               {needs && (

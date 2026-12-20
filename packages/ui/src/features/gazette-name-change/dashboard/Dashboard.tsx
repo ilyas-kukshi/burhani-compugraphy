@@ -4,6 +4,7 @@ import type { Applicant, ApplicantSummary, Batch, DgpsCheckRun, Location, Source
 import {
   countByStage,
   formatApplicationId,
+  formatSerial,
   fullName,
   STAGE_LABELS,
   filterApplicants,
@@ -398,7 +399,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
               onGazettePages: () => {
                 const requests = selectedApplicants
                   .filter((a) => a.stage === "published" && a.gazette && a.dgps?.registrationNumber && a.applicationId)
-                  .map((a) => ({ id: a.id, applicationId: a.applicationId!, registrationNumber: a.dgps!.registrationNumber!, name: fullName(a.newName), batch: a.gazette!.batch }));
+                  .map((a) => ({ id: a.id, applicationId: a.applicationId!, registrationNumber: a.dgps!.registrationNumber!, name: fullName(a.newName), batch: a.gazette!.batch, ...(a.serial !== undefined ? { serial: formatSerial(a.serial) } : {}) }));
                 setGazette({ progress: "Choose where to save…" });
                 portal.gazettePages(requests, (progress) => setGazette({ progress })).then(
                   (result) => {

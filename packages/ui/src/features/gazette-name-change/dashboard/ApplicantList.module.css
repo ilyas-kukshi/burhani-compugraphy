@@ -338,7 +338,7 @@
 
 /* Spec 0012: DGPS's registration number under Approved. */
 .registration {
-  display: block;
+  display: flex;
   margin-top: var(--s1);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
@@ -351,4 +351,12 @@
   margin: var(--s1) 0 0;
   font-size: var(--text-xs);
   color: var(--ink-2);
+}
+
+/* Spec 0014: Sr. No. */
+.serial {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
 }

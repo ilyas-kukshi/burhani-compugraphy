@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@bc/api-client";
 import type { ApplicantSummary } from "@bc/contracts";
-import { formatApplicationId, fullName, STAGE_LABELS } from "@bc/core";
+import { formatApplicationId, formatSerial, fullName, STAGE_LABELS } from "@bc/core";
 import { Button } from "../../../components/Button";
 import styles from "./ArchivedList.module.css";
 
@@ -51,7 +51,10 @@ export function ArchivedList({ api, onBack, onRestored }: Props) {
           {items.map((a) => (
             <li key={a.id} className={styles.item}>
               <div className={styles.who}>
-                <span className={styles.name}>{fullName(a.newName)}</span>
+                <span className={styles.name}>
+                  {a.serial !== undefined && <span className={styles.meta}>{formatSerial(a.serial)} </span>}
+                  {fullName(a.newName)}
+                </span>
                 <span className={styles.meta}>
                   {STAGE_LABELS[a.stage]}
                   {a.applicationId ? `, ${formatApplicationId(a.applicationId)}` : ""}. Archived by {a.archived?.by.name}

@@ -1,6 +1,6 @@
 # Spec 0014: Serial number for every applicant; application and registration numbers copy on tap
 
-Status: **draft** (Gazz prefix, 20 Dec 2026)
+Status: **approved** (2026-12-20)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0001 (dashboard list), the applicant page.
 

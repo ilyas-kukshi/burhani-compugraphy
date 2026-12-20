@@ -136,7 +136,7 @@ export async function makeGazettePages(bridge: DesktopBridge["portal"], requests
   for (const f of found) {
     const one = await PDFDocument.create();
     await addPages(one, f);
-    files.push({ name: `${f.request.name} - ${f.request.registrationNumber}`, bytes: await one.save() });
+    files.push({ name: [f.request.serial, f.request.name, f.request.registrationNumber].filter(Boolean).join(" - "), bytes: await one.save() });
     await addPages(combined, f);
   }
   files.push({ name: `Gazette pages ${today()} (${found.length} applicant${found.length === 1 ? "" : "s"})`, bytes: await combined.save() });

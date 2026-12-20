@@ -1,12 +1,14 @@
 # Spec 0014: Serial number for every applicant; application and registration numbers copy on tap
 
-Status: **draft**
+Status: **draft** (Gazz prefix, 20 Dec 2026)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0001 (dashboard list), the applicant page.
 
 ## Serial number (Sr. No.)
 
-- Every applicant gets a **Sr. No.**: 1, 2, 3, … in the order they were added, shown as "Sr. 128".
+- Every applicant gets a **Sr. No.**: 1, 2, 3, … in the order they were added, shown with the prefix
+  **Gazz** (for the gazette service): `Gazz-128`. The prefix leaves room for other services later, each
+  with its own prefix.
 - **Existing applicants** are numbered once, oldest first, by the date they were added. New applicants
   continue from there.
 - A number is **never reused or changed**: archiving (spec 0011) keeps it, and a deleted or archived
@@ -14,9 +16,9 @@ Changes: spec 0001 (dashboard list), the applicant page.
   different numbers.
 - Shown as the first column of the dashboard list, at the top of the applicant page, in the archived list,
   and in the Submit dialog.
-- **Search** finds an applicant by Sr. No. too: typing "128" or "Sr 128" matches applicant 128 (as well as
-  any name or number containing it).
-- Gazette pages (spec 0013) put it at the start of each file name: `128 - SANA KHAN - M-26489296.pdf`, so the
+- **Search** finds an applicant by Sr. No. too: "Gazz-128", "gazz128" or "128" match applicant 128 (as well
+  as any name or number containing it).
+- Gazette pages (spec 0013) put it at the start of each file name: `Gazz-128 - SANA KHAN - M-26489296.pdf`, so the
   files sort in Sr. No. order.
 
 ## Application and registration numbers

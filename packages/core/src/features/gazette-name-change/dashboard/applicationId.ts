@@ -4,17 +4,9 @@ export function normalizeApplicationId(id: string): string {
 }
 
 /**
- * Groups a portal application ID for reading: 5-5-5-rest.
- * "2651741652239600444521" → "26517 41652 23960 0444521"
+ * The application ID as Aaple Sarkar shows it: digits, no spaces (spec 0014; the 5-5-5-rest grouping was only
+ * a reading aid). "26517 41652 23960 0444521" → "2651741652239600444521"
  */
 export function formatApplicationId(id: string): string {
-  const digits = normalizeApplicationId(id);
-  const groups: string[] = [];
-  let rest = digits;
-  while (groups.length < 3 && rest.length > 5) {
-    groups.push(rest.slice(0, 5));
-    rest = rest.slice(5);
-  }
-  if (rest) groups.push(rest);
-  return groups.join(" ");
+  return normalizeApplicationId(id);
 }

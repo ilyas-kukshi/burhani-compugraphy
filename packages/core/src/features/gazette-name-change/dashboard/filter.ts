@@ -1,5 +1,6 @@
 import type { ApplicantSummary, PersonName, Source, Stage } from "@bc/contracts";
 import { normalizeApplicationId } from "./applicationId.js";
+import { serialFromQuery } from "./serial.js";
 import type { BatchScope } from "./summary.js";
 
 export interface ApplicantFilter {
@@ -19,6 +20,11 @@ function matchesQuery(applicant: ApplicantSummary, rawQuery: string): boolean {
   if (!query) return true;
   const names = `${fullName(applicant.oldName)} | ${fullName(applicant.newName)}`.toLowerCase();
   if (names.includes(query)) return true;
+  // Spec 0014: Sr. No. ("Gazz-128", "128") and registration number ("M-26489296").
+  const serial = serialFromQuery(query);
+  if (serial !== undefined && applicant.serial === serial) return true;
+  const reg = applicant.dgps?.registrationNumber?.toLowerCase();
+  if (reg && query.replace(/\s+/g, "").length >= 4 && reg.includes(query.replace(/\s+/g, ""))) return true;
   const idQuery = normalizeApplicationId(query);
   return Boolean(applicant.applicationId && idQuery && /^\d+$/.test(idQuery) && applicant.applicationId.includes(idQuery));
 }

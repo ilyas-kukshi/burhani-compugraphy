@@ -19,6 +19,8 @@ export interface ApplicantStore {
   insert(applicant: Applicant): Promise<void>;
   /** Saves only if the stored version is still `expectedVersion`; false means someone saved first. */
   replaceIfVersion(applicant: Applicant, expectedVersion: number): Promise<boolean>;
+  /** Spec 0014: gives an older applicant its Sr. No., only if it has none; false when it already had one. */
+  setSerialIfMissing(id: string, serial: number): Promise<boolean>;
 }
 
 /** One-time desktop sign-in codes (spec 0004), kept two minutes. */
@@ -48,6 +50,10 @@ export interface SettingsStore {
   /** The last DGPS check (spec 0012). */
   lastDgpsCheck(): Promise<DgpsCheckRun | undefined>;
   saveDgpsCheck(run: DgpsCheckRun): Promise<void>;
+  /** Spec 0014: the next Sr. No., atomically (never the same twice). */
+  nextSerial(): Promise<number>;
+  /** Spec 0014: makes sure the next Sr. No. is above `atLeast`. */
+  raiseSerial(atLeast: number): Promise<void>;
 }
 
 /** Everything the backend keeps. MongoDB in production; in memory for fast tests. */

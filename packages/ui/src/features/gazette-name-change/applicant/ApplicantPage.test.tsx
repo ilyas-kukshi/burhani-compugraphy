@@ -284,7 +284,7 @@ describe("once the portal has the application", () => {
   it("shows the details read-only, saying why", async () => {
     const { user, onCancel } = setup({ applicantId: "ap-10" });
     expect(await screen.findByRole("heading", { name: "Applicant" })).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent("Created on the portal as 26517 41652 23960 0444521. The app doesn't change details on the portal, so they're read-only here.");
+    expect(screen.getByRole("note")).toHaveTextContent("Created on the portal as 2651741652239600444521. The app doesn't change details on the portal, so they're read-only here.");
     expect(field("Old name: Surname")).toHaveValue("SHARMA");
     expect(field("Old name: Surname")).toBeDisabled();
     expect(field("Address")).toBeDisabled();
@@ -332,7 +332,9 @@ describe("DGPS's decision on the applicant page", () => {
   it("shows the registration number and opens DGPS's page", async () => {
     const onViewOnDgps = vi.fn();
     const { user } = setup({ applicantId: "ap-a1", onViewOnDgps });
-    expect(await screen.findByText(/^Approved by DGPS: registration number M-26412091, checked .*\. Next: the gazette\.$/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Approved by DGPS, checked .*\. Next: the gazette\./)).toBeInTheDocument();
+    // Spec 0014: the registration number copies on tap.
+    expect(screen.getByRole("button", { name: "Copy registration number M-26412091" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "View on DGPS" }));
     expect(onViewOnDgps).toHaveBeenCalledWith(expect.objectContaining({ id: "ap-a1" }));
   });

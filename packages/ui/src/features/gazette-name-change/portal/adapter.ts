@@ -53,6 +53,8 @@ export interface GazetteRequest {
   registrationNumber: string;
   /** The new name, for the file name. */
   name: string;
+  /** Sr. No. as shown, "Gazz-128" (spec 0014): the file name starts with it. */
+  serial?: string;
   batch: string;
 }
 

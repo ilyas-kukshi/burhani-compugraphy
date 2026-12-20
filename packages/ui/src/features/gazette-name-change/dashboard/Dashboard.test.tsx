@@ -139,7 +139,7 @@ describe("changing a submitted application", () => {
     const row = screen.getByRole("row", { name: /RAVI KUMAR SHARMA/ });
     await user.click(within(row).getByRole("button", { name: "Change" }));
     const dialog = screen.getByRole("dialog", { name: "Change RAVI KUMAR VERMA's application?" });
-    expect(dialog).toHaveTextContent("The next Submit updates application 26517 41652 23960 0444521 on the portal (same ID, all documents uploaded again). Pay isn't available until then.");
+    expect(dialog).toHaveTextContent("The next Submit updates application 2651741652239600444521 on the portal (same ID, all documents uploaded again). Pay isn't available until then.");
     await user.click(within(dialog).getByRole("button", { name: "Change" }));
     expect(await screen.findByText(/RAVI KUMAR VERMA is in (Ready to submit|Preparing), marked Update on portal/)).toBeInTheDocument();
     expect((await api.getApplicant("ap-10")).portalUpdate).toMatchObject({ edited: false });
@@ -452,7 +452,7 @@ describe("batches and search", () => {
   it("searches across all stages by name and application ID, then returns to the tab", async () => {
     const { user } = setup();
     await loaded();
-    const search = screen.getByRole("searchbox", { name: "Search name or application ID" });
+    const search = screen.getByRole("searchbox", { name: "Search name, Sr. No. or number" });
     await user.type(search, "verma"); // a Submitted applicant, while the Needs fix tab is open
     expect(screen.getByText("Searching all stages")).toBeInTheDocument();
     expect(rows()).toHaveLength(1);

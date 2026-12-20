@@ -8,6 +8,7 @@ import {
   detailsEditable,
   findDuplicate,
   formatApplicationId,
+  formatSerial,
   formFingerprint,
   formNoLongerMatches,
   fullName,
@@ -21,6 +22,7 @@ import { useCan, useSession } from "../../../access/SessionContext";
 import { LocationPicker, type LocationSource } from "./LocationPicker";
 import { FormReady } from "./FormReady";
 import { ArchiveDialog } from "../dashboard/ArchiveDialog";
+import { CopyNumber } from "../../../components/CopyNumber";
 import { dgpsLine, whenChecked } from "../dashboard/dgpsText";
 import styles from "./ApplicantPage.module.css";
 
@@ -238,8 +240,20 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
         <h1 className={styles.title}>{locked ? "Applicant" : editing ? "Edit applicant" : "New applicant"}</h1>
         {loaded.applicant && (
           <p className={styles.muted}>
+            {loaded.applicant.serial !== undefined && (
+              <>
+                <span className={styles.serial}>{formatSerial(loaded.applicant.serial)}</span>
+                <br />
+              </>
+            )}
             Stage: {STAGE_LABELS[loaded.applicant.stage]}
             <br />
+            {loaded.applicant.applicationId && (
+              <>
+                Application number: <CopyNumber value={formatApplicationId(loaded.applicant.applicationId)} label="Application number" />
+                <br />
+              </>
+            )}
             Last changed by {loaded.applicant.updatedBy.name}, {changedAt.format(new Date(loaded.applicant.updatedAt))}
           </p>
         )}
@@ -280,7 +294,14 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
       )}
       {loaded.applicant && (loaded.applicant.dgps || loaded.applicant.stage === "paid") && (
         <div className={styles.dgpsNote} role="note">
-          <p className={styles.archivedText}>{dgpsSentence(loaded.applicant)}</p>
+          <p className={styles.archivedText}>
+            {dgpsSentence(loaded.applicant)}
+            {loaded.applicant.dgps?.registrationNumber && (
+              <>
+                {" "}Registration number: <CopyNumber value={loaded.applicant.dgps.registrationNumber} label="Registration number" />
+              </>
+            )}
+          </p>
           {onViewOnDgps && loaded.applicant.applicationId && (
             <Button variant="secondary" onClick={() => onViewOnDgps(loaded.applicant!)}>
               View on DGPS
@@ -473,8 +494,8 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
 /** Spec 0012: DGPS's decision in a sentence. */
 function dgpsSentence(a: Applicant): string {
   const d = a.dgps;
-  if (a.stage === "published" && a.gazette) return `In the gazette: batch ${a.gazette.batch}, registration number ${d?.registrationNumber ?? ""}. Make its pages from the Published tab in the desktop app.`;
-  if (d?.outcome === "approved") return `Approved by DGPS: registration number ${d.registrationNumber ?? ""}, checked ${whenChecked(d.checkedAt)}. Next: the gazette.`;
+  if (a.stage === "published" && a.gazette) return `In the gazette: batch ${a.gazette.batch}. Make its pages from the Published tab in the desktop app.`;
+  if (d?.outcome === "approved") return `Approved by DGPS, checked ${whenChecked(d.checkedAt)}. Next: the gazette.`;
   if (d?.outcome === "rejected") return `Rejected by DGPS, checked ${whenChecked(d.checkedAt)}: ${d.message ?? "no reason given"}`;
   return dgpsLine(a) ?? "Waiting for DGPS's decision. The desktop app checks once a day.";
 }

@@ -1,0 +1,32 @@
+.wrap {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s1);
+}
+
+.number {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dashed var(--rule-strong);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: copy;
+  white-space: nowrap;
+}
+
+.number:hover {
+  border-bottom-color: var(--ink-2);
+}
+
+.number:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 2px;
+}
+
+.copied {
+  font-size: var(--text-xs);
+  color: var(--green);
+}

@@ -102,6 +102,13 @@ export function mongoStore(connection: mongoose.Connection): Store {
       async saveDgpsCheck(run) {
         await Settings.updateOne({ _id: "dgps_check" }, { $set: { value: run } }, { upsert: true });
       },
+      async nextSerial() {
+        const doc = await Settings.collection.findOneAndUpdate({ _id: "serial_gazz" as never }, { $inc: { value: 1 } }, { upsert: true, returnDocument: "after" });
+        return Number((doc as { value?: unknown } | null)?.value);
+      },
+      async raiseSerial(atLeast) {
+        await Settings.collection.updateOne({ _id: "serial_gazz" as never }, { $max: { value: atLeast } }, { upsert: true });
+      },
     },
     desktopCodes: {
       async put(code, entry) {
@@ -148,6 +155,11 @@ export function mongoStore(connection: mongoose.Connection): Store {
         if (!isObjectId(id)) return false;
         const result = await Applicants.collection.replaceOne({ _id: new Types.ObjectId(id), version: expectedVersion }, rest);
         return result.matchedCount === 1;
+      },
+      async setSerialIfMissing(id, serial) {
+        if (!isObjectId(id)) return false;
+        const result = await Applicants.collection.updateOne({ _id: new Types.ObjectId(id), serial: { $exists: false } }, { $set: { serial } });
+        return result.modifiedCount === 1;
       },
     },
   };

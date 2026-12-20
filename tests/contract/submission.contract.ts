@@ -360,3 +360,23 @@ export function dgpsContract(name: string, makeWorld: MakeWorld) {
     });
   });
 }
+
+// Spec 0014, for any backend.
+export function serialContract(name: string, makeWorld: MakeWorld) {
+  describe(`${name}: Sr. No.`, () => {
+    it("numbers new applicants 1, 2, 3 in the order they're added, and keeps the number", async () => {
+      const world = await makeWorld();
+      const api = await world.as(world.ownerEmail, "owner", "Ilyas");
+      const before = Math.max(0, ...(await api.listApplicants()).map((a) => a.serial ?? 0));
+      const a = await api.createApplicant(details({ location }));
+      const b = await api.createApplicant(details({ location }));
+      expect([a.serial, b.serial]).toEqual([before + 1, before + 2]);
+      expect((await api.listApplicants()).find((x) => x.id === b.id)?.serial).toBe(before + 2);
+      const edited = await api.updateApplicant(a.id, { ...a.details, address: "1 NEW ROAD, MUMBAI" }, a.version);
+      expect(edited.serial).toBe(before + 1);
+      const archived = await api.archiveApplicant(b.id);
+      expect(archived.serial).toBe(before + 2);
+      expect((await api.createApplicant(details({ location }))).serial).toBe(before + 3);
+    });
+  });
+}

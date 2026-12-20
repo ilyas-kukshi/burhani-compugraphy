@@ -91,6 +91,11 @@ export interface ApplicantSummary {
   archived?: Archived;
   /** DGPS's decision after payment, as last checked (spec 0012). */
   dgps?: DgpsDecision;
+  /**
+   * Serial number (spec 0014), shown as "Gazz-128": 1, 2, 3… in the order applicants were added; never reused
+   * or changed. Absent only until the one-time numbering of older applicants has run.
+   */
+  serial?: number;
   /** Printed in the weekly gazette (spec 0013): the issue's batch number, as DGPS's status page gives it. */
   gazette?: GazetteRef;
   /** ISO 8601 timestamp. */

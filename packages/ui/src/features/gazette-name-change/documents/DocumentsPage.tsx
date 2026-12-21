@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Applicant, FolderView, SignatureBox } from "@bc/contracts";
 import type { ApiClient } from "@bc/api-client";
-import { evaluateDocuments, reportFromView, slotLabel, STAGE_LABELS, type DocumentCheck } from "@bc/core";
+import { evaluateDocuments, reportFromView, slotLabel, STAGE_LABELS, weddingCardIn, type DocumentCheck } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { useCan } from "../../../access/SessionContext";
 import type { DesktopDocuments } from "./adapter";
@@ -95,7 +95,7 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
               {view ? "Link folder again" : "Link folder"}
             </Button>
           )}
-          <p className={styles.muted}>Name each file for its slot, for example: photo, form, aadhaar, pp-pan, ap-eb, aff, mc.</p>
+          <p className={styles.muted}>Name each file for its slot, for example: photo, form, aadhaar, pp-pan, ap-eb, aff, mc, wc.</p>
         </section>
       </main>
     );
@@ -108,7 +108,15 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
     marks: applicant.documents?.signatureMarks ?? [],
     updatingOnPortal: Boolean(applicant.portalUpdate),
   });
-  const outstanding = result.checks.filter((c) => c.status !== "ok" && c.status !== "confirmed").length;
+  const outstanding = result.total - result.checked;
+  const required = result.checks.filter((c) => !c.optional);
+  const signatureChecks = result.checks.filter((c) => c.optional);
+  /** Spec 0015: a wedding card is uploaded in another document's place; say which. */
+  const labelOf = (check: DocumentCheck) => {
+    if (check.status === "warning" || check.status === "confirmed") return "To confirm";
+    const files = view.slots.find((s) => s.slot === check.id)?.files ?? [];
+    return check.id.startsWith("legal:") && weddingCardIn(files) ? `Wedding card (uploaded as ${check.label})` : check.label;
+  };
   const slotOf = (group: string) => view.slots.filter((s) => s.slot === group || s.slot.startsWith(`${group}:`));
 
   const detail = (check: DocumentCheck) => {
@@ -126,6 +134,37 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
       </span>
     ));
   };
+
+  const checkRow = (check: DocumentCheck) => (
+          <li key={check.id} className={styles.check} data-status={check.status}>
+            <span className={styles.mark} aria-hidden="true">
+              {MARK[check.status]}
+            </span>
+            <span className={styles.label}>{labelOf(check)}</span>
+            <span className={styles.body}>
+              {detail(check)}
+              {check.message && <span className={styles.message}>{check.message}</span>}
+              {check.status === "confirmed" && <span className={styles.note}>Confirmed by {check.by}.</span>}
+              {check.box && check.status === "ok" && check.by && <span className={styles.note}>Marked signed by {check.by}.</span>}
+            </span>
+            <span className={styles.actions}>
+              {check.status === "warning" && mayEdit && (
+                <Button
+                  variant="secondary"
+                  disabled={busy === check.id}
+                  onClick={() => void act(check.id, () => api.confirmWarning(applicantId, { rule: check.rule!, fingerprint: check.fingerprint! }))}
+                >
+                  Confirm anyway
+                </Button>
+              )}
+              {check.box && check.id === result.checks.find((c) => c.box)?.id && view.signatures && (
+                <Button variant={result.checks.some((c) => c.status === "decide") ? "secondary" : "quiet"} onClick={() => setSignatures(true)}>
+                  Check signatures
+                </Button>
+              )}
+            </span>
+          </li>
+  );
 
   return (
     <main className={styles.page}>
@@ -151,36 +190,7 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
       )}
 
       <ul className={styles.checks} aria-label="Document checks">
-        {result.checks.map((check) => (
-          <li key={check.id} className={styles.check} data-status={check.status}>
-            <span className={styles.mark} aria-hidden="true">
-              {MARK[check.status]}
-            </span>
-            <span className={styles.label}>{check.status === "warning" || check.status === "confirmed" ? "To confirm" : check.label}</span>
-            <span className={styles.body}>
-              {detail(check)}
-              {check.message && <span className={styles.message}>{check.message}</span>}
-              {check.status === "confirmed" && <span className={styles.note}>Confirmed by {check.by}.</span>}
-              {check.box && check.status === "ok" && check.by && <span className={styles.note}>Marked signed by {check.by}.</span>}
-            </span>
-            <span className={styles.actions}>
-              {check.status === "warning" && mayEdit && (
-                <Button
-                  variant="secondary"
-                  disabled={busy === check.id}
-                  onClick={() => void act(check.id, () => api.confirmWarning(applicantId, { rule: check.rule!, fingerprint: check.fingerprint! }))}
-                >
-                  Confirm anyway
-                </Button>
-              )}
-              {check.box && check.id === result.checks.find((c) => c.box)?.id && view.signatures && (
-                <Button variant={result.checks.some((c) => c.status === "decide") ? "secondary" : "quiet"} onClick={() => setSignatures(true)}>
-                  Check signatures
-                </Button>
-              )}
-            </span>
-          </li>
-        ))}
+        {required.map(checkRow)}
         {view.problems.map((p) => (
           <li key={p.message} className={styles.check} data-status="problem">
             <span className={styles.mark} aria-hidden="true">
@@ -208,6 +218,17 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
             </li>
           ))}
       </ul>
+
+      {signatureChecks.length > 0 && (
+        <section aria-labelledby="signatures-optional">
+          <h2 id="signatures-optional" className={styles.subhead}>
+            Signatures (optional)
+          </h2>
+          <ul className={styles.checks} aria-labelledby="signatures-optional">
+            {signatureChecks.map(checkRow)}
+          </ul>
+        </section>
+      )}
 
       <p className={styles.summary} role="status" data-done={outstanding === 0 || undefined}>
         {outstanding === 0

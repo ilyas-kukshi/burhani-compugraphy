@@ -76,11 +76,16 @@ describe("warnings to confirm", () => {
     expect(warnings(run())).not.toContain("minor_without_age_proof");
   });
 
-  it("warns when the middle name changes without an affidavit", () => {
-    const noAffidavit = report({ slots: [...FULL.filter((s) => s !== "legal:affidavit"), "legal:marriage-certificate"] });
+  it("warns when the middle name changes without an affidavit, marriage certificate or wedding card", () => {
+    const noAffidavit = report({ slots: [...FULL.filter((s) => s !== "legal:affidavit"), "legal:leaving-certificate"] });
     const changed = makeDetails({ oldName: { first: "ANITA", middle: "RAMESH", last: "DESAI" }, newName: { first: "ANITA", middle: "SURESH", last: "PATIL" } });
     const r = run({ details: changed, report: noAffidavit });
-    expect(r.checks.find((c) => c.rule === "middle_name_without_affidavit")?.message).toBe("The middle name changes (RAMESH → SURESH), but there's no affidavit.");
+    expect(r.checks.find((c) => c.rule === "middle_name_without_affidavit")?.message).toBe(
+      "The middle name changes (RAMESH → SURESH), but there's no affidavit, marriage certificate or wedding card.",
+    );
+    // Spec 0015: a marriage certificate (or a wedding card, which fills that place) is enough.
+    const married = report({ slots: [...FULL.filter((s) => s !== "legal:affidavit"), "legal:marriage-certificate"] });
+    expect(warnings(run({ details: changed, report: married }))).not.toContain("middle_name_without_affidavit");
     const same = makeDetails({ oldName: { first: "ANITA", middle: "SURESH", last: "DESAI" }, newName: { first: "ANITA", middle: "suresh", last: "PATIL" } });
     expect(warnings(run({ details: same, report: noAffidavit }))).not.toContain("middle_name_without_affidavit");
     expect(warnings(run({ details: changed }))).not.toContain("middle_name_without_affidavit");
@@ -101,5 +106,35 @@ describe("warnings to confirm", () => {
     expect(fingerprintOf({ a: 1, b: [2, 3] })).toBe(fingerprintOf({ b: [2, 3], a: 1 }));
     expect(fingerprintOf({ a: 1 })).not.toBe(fingerprintOf({ a: 2 }));
     expect(fingerprintOf({ a: 1 })).toMatch(/^[0-9a-f]{16}$/);
+  });
+});
+
+describe("every uploaded document and optional signatures (spec 0015)", () => {
+  it("lists each legal document and age proof as a row, in the portal's order", () => {
+    const slots: SlotId[] = [...FULL, "legal:marriage-certificate", "age_proof:lc-bonafide"];
+    const r = run({ details: makeDetails({ minor: true }), report: report({ slots }) });
+    const rows = r.checks.filter((c) => !c.box && !c.rule && c.id !== "files").map((c) => [c.id, c.label, c.status]);
+    expect(rows).toEqual([
+      ["photo", "Photo", "ok"],
+      ["photo_proof", "Photo proof", "ok"],
+      ["address_proof", "Address proof", "ok"],
+      ["age_proof:lc-bonafide", "Age proof (LC / bonafide)", "ok"],
+      ["legal:affidavit", "Affidavit", "ok"],
+      ["legal:marriage-certificate", "Marriage certificate", "ok"],
+      ["application_form", "Application form", "ok"],
+    ]);
+  });
+
+  it("marks signature rows optional and leaves them out of the count", () => {
+    const missing = run({ report: report({ signatures: { scan: "s", boxes: { old_name: "empty", new_name: "unclear" } } }) });
+    expect(missing.checks.filter((c) => c.box).every((c) => c.optional)).toBe(true);
+    expect(missing.complete).toBe(true);
+    expect(missing.total).toBe(missing.checks.filter((c) => !c.optional).length);
+    expect(missing.checked).toBe(missing.total);
+    expect(run({ report: report({ signatures: undefined }) }).complete).toBe(true);
+  });
+
+  it("still needs everything else", () => {
+    expect(run({ report: report({ slots: FULL.filter((s) => s !== "photo"), signatures: undefined }) }).complete).toBe(false);
   });
 });

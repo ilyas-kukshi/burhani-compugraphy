@@ -19,16 +19,19 @@ const details: ApplicantDetails = {
   location: {},
 };
 
-async function setup(view: (id: string) => ReturnType<typeof completeView> | undefined, { linkTo }: { linkTo?: (id: string) => ReturnType<typeof completeView> } = {}) {
+async function setup(
+  view: (id: string) => ReturnType<typeof completeView> | undefined,
+  { linkTo, details: using = details }: { linkTo?: (id: string) => ReturnType<typeof completeView>; details?: ApplicantDetails } = {},
+) {
   const api = new MockApiClient({ backend: new MockBackend({ data: "empty" }) });
-  const created = await api.createApplicant(details);
+  const created = await api.createApplicant(using);
   await api.markFormGenerated(created.id, formFingerprint(created.details));
   const v = view(created.id);
   if (v) await api.reportDocuments(created.id, reportFromView(v));
   const documents = fakeDocuments({ [created.id]: v }, linkTo ? { linkTo } : {});
   const user = userEvent.setup();
   render(<DocumentsPage api={api} applicantId={created.id} documents={documents} onBack={() => {}} />);
-  await screen.findByRole("heading", { name: "Documents for ANITA SURESH PATIL" });
+  await screen.findByRole("heading", { name: `Documents for ${[using.newName.first, using.newName.middle, using.newName.last].join(" ")}` });
   return { api, documents, id: created.id, user };
 }
 
@@ -42,17 +45,18 @@ const row = (name: RegExp | string) => {
 
 // Spec 0004 AC 13 (screens)
 describe("See what's missing", () => {
-  it("lists each check with its files and prepared sizes; no legal document needs confirming", async () => {
+  it("lists each check with its files and prepared sizes; no legal document is fine when the middle name stays", async () => {
     await setup((id) => completeView(id));
     expect(row("Photo")).toHaveTextContent("photo.jpg → 160×210, 14 KB");
     expect(row("Address proof")).toHaveTextContent("801 KB (was 2.4 MB)");
-    expect(row(/No legal document/)).toHaveAttribute("data-status", "warning");
-    expect(screen.getByRole("status")).toHaveTextContent("1 thing to sort out before this applicant is ready to submit.");
+    expect(screen.queryByText(/No legal document/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Everything's in order. This applicant is ready to submit.");
   });
 
   it("records a confirmed warning with who confirmed it, and the applicant becomes ready", async () => {
-    const { user } = await setup((id) => completeView(id));
-    await user.click(within(row(/No legal document/)).getByRole("button", { name: "Confirm anyway" }));
+    const { user } = await setup((id) => completeView(id), { details: { ...details, newName: { first: "ANITA", middle: "RAJESH", last: "PATIL" } } });
+    expect(screen.getByRole("status")).toHaveTextContent("1 thing to sort out before this applicant is ready to submit.");
+    await user.click(within(row(/middle name changes/)).getByRole("button", { name: "Confirm anyway" }));
     expect(await screen.findByText("Confirmed by Owner.")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Everything's in order. This applicant is ready to submit.");
     expect(screen.getByText("Stage: Ready to submit")).toBeInTheDocument();

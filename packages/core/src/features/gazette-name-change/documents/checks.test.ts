@@ -64,10 +64,10 @@ describe("signatures", () => {
 describe("warnings to confirm", () => {
   const warnings = (r: ReturnType<typeof run>) => r.checks.filter((c) => c.rule).map((c) => c.rule);
 
-  it("warns when there's no legal document", () => {
+  it("doesn't ask about a missing legal document when the middle name stays the same (fix after spec 0015)", () => {
     const r = run({ report: report({ slots: FULL.filter((s) => s !== "legal:affidavit") }) });
-    expect(warnings(r)).toContain("no_legal_document");
-    expect(r.complete).toBe(false);
+    expect(warnings(r)).toEqual([]);
+    expect(r.complete).toBe(true);
   });
 
   it("warns for a minor without an age proof, and not once there is one", () => {

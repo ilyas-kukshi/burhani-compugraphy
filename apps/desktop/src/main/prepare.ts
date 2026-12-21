@@ -3,7 +3,7 @@ import sharp from "sharp";
 
 /**
  * Prepares files to the portal's limits (spec 0004). Works on copies; originals are never changed.
- *   photo: 160 × 210 JPEG, 5–20 KB, cropped from the centre
+ *   photo: 160 × 210 JPEG, 5–20 KB, cropped from the centre (a smaller photo is enlarged)
  *   documents: JPG or PDF ≤ 1 MB; numbered pages become one PDF
  */
 export const PHOTO = { width: 160, height: 210, minBytes: 5 * 1024, maxBytes: 20 * 1024 };
@@ -45,7 +45,8 @@ export async function preparePhoto(f: InputFile): Promise<Prepared> {
   if (problem) return { ok: false, message: problem };
   // Follow the camera's orientation first, so width means the upright width.
   const { data: upright, info } = await sharp(f.bytes).rotate().toBuffer({ resolveWithObject: true });
-  if (info.width < PHOTO.width) return { ok: false, message: `The photo is too small (${info.width} px wide; it needs at least ${PHOTO.width}). Scan or photograph it again.` };
+  // A photo narrower than the portal's size is enlarged rather than refused; the note says so, to look at it.
+  const enlarged = info.width < PHOTO.width ? ` (enlarged from ${info.width} px wide)` : "";
   const pixels = await sharp(upright).resize(PHOTO.width, PHOTO.height, { fit: "cover", position: "centre" }).toBuffer();
   for (let quality = 92; quality >= 20; quality -= 6) {
     const bytes = await sharp(pixels).jpeg({ quality, mozjpeg: true }).toBuffer();
@@ -55,9 +56,9 @@ export async function preparePhoto(f: InputFile): Promise<Prepared> {
         // that's still too small, pad the file with a JPEG comment (the picture is unchanged).
         const best = await sharp(pixels).jpeg({ quality: 100, chromaSubsampling: "4:4:4" }).toBuffer();
         const padded = best.length >= PHOTO.minBytes ? best : padJpeg(best, PHOTO.minBytes + 512);
-        return { ok: true, bytes: padded, type: "jpg", pages: 1, note: `${PHOTO.width}×${PHOTO.height}, ${kb(padded.length)}` };
+        return { ok: true, bytes: padded, type: "jpg", pages: 1, note: `${PHOTO.width}×${PHOTO.height}, ${kb(padded.length)}${enlarged}` };
       }
-      return { ok: true, bytes, type: "jpg", pages: 1, note: `${PHOTO.width}×${PHOTO.height}, ${kb(bytes.length)}` };
+      return { ok: true, bytes, type: "jpg", pages: 1, note: `${PHOTO.width}×${PHOTO.height}, ${kb(bytes.length)}${enlarged}` };
     }
   }
   return { ok: false, message: "The photo can't be brought under 20 KB. Use a plainer photo." };

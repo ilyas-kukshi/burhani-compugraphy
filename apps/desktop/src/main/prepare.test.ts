@@ -38,9 +38,14 @@ describe("photo", () => {
     expect([meta.width, meta.height, meta.format]).toEqual([160, 210, "jpeg"]);
   });
 
-  it("flags a photo that's too small", async () => {
+  it("enlarges a photo that's too small, and says so", async () => {
     const r = await preparePhoto({ name: "photo.jpg", bytes: await photo(120, 150) });
-    expect(r).toEqual({ ok: false, message: "The photo is too small (120 px wide; it needs at least 160). Scan or photograph it again." });
+    if (!r.ok) throw new Error(r.message);
+    const meta = await sharp(r.bytes).metadata();
+    expect([meta.width, meta.height]).toEqual([PHOTO.width, PHOTO.height]);
+    expect(r.bytes.length).toBeGreaterThanOrEqual(PHOTO.minBytes);
+    expect(r.bytes.length).toBeLessThanOrEqual(PHOTO.maxBytes);
+    expect(r.note).toMatch(/^160×210, \d+ KB \(enlarged from 120 px wide\)$/);
   });
 
   it("refuses a PDF photo", async () => {

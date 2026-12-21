@@ -85,8 +85,9 @@ const BOX_TITLE: Record<SignatureBox, string> = { old_name: "Old-name signature"
 
 /** The warning rules (checks 5–7). Each returns a message and the fingerprint of what it's about, or nothing. */
 const RULES: Record<WarningRule, (d: ApplicantDetails, slots: SlotId[]) => { message: string; about: unknown } | undefined> = {
-  no_legal_document: (_d, slots) =>
-    inGroup(slots, "legal").length === 0 ? { message: "No legal document (affidavit, marriage certificate, leaving or birth certificate).", about: { legal: [] } } : undefined,
+  // Retired after spec 0015: a legal document is asked for only when the middle name changes (the rule
+  // below). Kept so confirmations already stored still read.
+  no_legal_document: () => undefined,
   minor_without_age_proof: (d, slots) =>
     d.minor && inGroup(slots, "age_proof").length === 0
       ? { message: "The applicant is a minor, but there's no age proof (birth certificate or LC/bonafide).", about: { minor: true, ageProof: [] } }

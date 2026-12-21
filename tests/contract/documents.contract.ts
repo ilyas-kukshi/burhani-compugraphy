@@ -48,13 +48,11 @@ export function documentsContract(name: string, makeWorld: MakeWorld) {
       const noLegal = { ...complete, slots: complete.slots.filter((s) => s !== "legal:affidavit") };
       const reported = await api.reportDocuments(applicant.id, noLegal);
       expect(reported.stage).toBe("preparing");
-      // The fixture's middle name changes too, so there are two warnings.
+      // The fixture's middle name changes; with no affidavit, marriage certificate or wedding card, that's the one warning.
       const warnings = evaluateDocuments({ details: reported.details, report: noLegal, confirmations: [], marks: [] }).checks.filter((c) => c.rule);
-      expect(warnings.map((w) => w.rule)).toEqual(["no_legal_document", "middle_name_without_affidavit"]);
-      const first = await api.confirmWarning(applicant.id, { rule: warnings[0]!.rule!, fingerprint: warnings[0]!.fingerprint! });
-      expect(first.documents?.confirmations).toEqual([expect.objectContaining({ rule: "no_legal_document", by: expect.objectContaining({ name: "Ilyas" }) })]);
-      expect(first.stage).toBe("preparing");
-      const confirmed = await api.confirmWarning(applicant.id, { rule: warnings[1]!.rule!, fingerprint: warnings[1]!.fingerprint! });
+      expect(warnings.map((w) => w.rule)).toEqual(["middle_name_without_affidavit"]);
+      const confirmed = await api.confirmWarning(applicant.id, { rule: warnings[0]!.rule!, fingerprint: warnings[0]!.fingerprint! });
+      expect(confirmed.documents?.confirmations).toEqual([expect.objectContaining({ rule: "middle_name_without_affidavit", by: expect.objectContaining({ name: "Ilyas" }) })]);
       expect(confirmed.stage).toBe("ready_to_submit");
     });
 

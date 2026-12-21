@@ -32,7 +32,13 @@ async function setup(view: (id: string) => ReturnType<typeof completeView> | und
   return { api, documents, id: created.id, user };
 }
 
-const row = (name: RegExp | string) => within(screen.getByRole("list", { name: "Document checks" })).getByText(name).closest("li")!;
+/** A row in the document checks or, since spec 0015, the optional signatures list. */
+const row = (name: RegExp | string) => {
+  const lists = [screen.getByRole("list", { name: "Document checks" }), ...screen.queryAllByRole("list", { name: "Signatures (optional)" })];
+  const found = lists.flatMap((list) => within(list).queryAllByText(name));
+  if (found.length !== 1) throw new Error(`Expected one row for ${String(name)}, found ${found.length}.`);
+  return found[0]!.closest("li")!;
+};
 
 // Spec 0004 AC 13 (screens)
 describe("See what's missing", () => {
@@ -101,5 +107,39 @@ describe("See what's missing", () => {
     await user.click(screen.getByRole("button", { name: "Open folder" }));
     await user.click(within(row("Photo")).getByRole("button", { name: "View" }));
     expect(documents.calls).toEqual([`open:${id}`, `view:${id}:photo`]);
+  });
+});
+
+// Spec 0015
+describe("every uploaded document, the wedding card and optional signatures", () => {
+  const withSlots = (id: string, extra: ReturnType<typeof completeView>["slots"], over: Partial<ReturnType<typeof completeView>> = {}) =>
+    completeView(id, { slots: [...completeView(id).slots, ...extra], ...over });
+
+  it("lists the legal documents with their files", async () => {
+    await setup((id) =>
+      withSlots(id, [
+        { slot: "legal:affidavit", files: ["aff-1.jpg", "aff-2.jpg"], prepared: { type: "pdf", bytes: 300_000, pages: 2 } },
+        { slot: "legal:marriage-certificate", files: ["mc.jpg"], prepared: { type: "jpg", bytes: 200_000, pages: 1 } },
+      ]),
+    );
+    expect(row("Affidavit")).toHaveTextContent("aff-1.jpg, aff-2.jpg");
+    expect(row("Affidavit")).toHaveAttribute("data-status", "ok");
+    expect(row("Marriage certificate")).toHaveTextContent("mc.jpg");
+  });
+
+  it("says where the wedding card is uploaded", async () => {
+    await setup((id) => withSlots(id, [{ slot: "legal:marriage-certificate", files: ["wc.jpg"], prepared: { type: "jpg", bytes: 200_000, pages: 1 } }]));
+    expect(row("Wedding card (uploaded as Marriage certificate)")).toHaveTextContent("wc.jpg");
+  });
+
+  it("shows signatures as optional: a missing one doesn't hold the applicant back", async () => {
+    await setup((id) =>
+      withSlots(id, [{ slot: "legal:affidavit", files: ["aff.jpg"], prepared: { type: "jpg", bytes: 200_000, pages: 1 } }], {
+        signatures: { scan: "0123456789abcdef0123456789abcdef", boxes: { old_name: { result: "empty", ink: 0 }, new_name: { result: "unclear", ink: 0.003 } } },
+      }),
+    );
+    expect(screen.getByRole("heading", { name: "Signatures (optional)" })).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Signatures (optional)" })).getByText(/old-name signature is missing/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Everything's in order. This applicant is ready to submit.");
   });
 });

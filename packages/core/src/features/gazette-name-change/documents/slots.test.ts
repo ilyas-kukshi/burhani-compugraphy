@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseFileName, readFileNames, slotLabel } from "./slots.js";
+import { parseFileName, readFileNames, slotLabel, weddingCardIn } from "./slots.js";
 
 // Spec 0004 AC 1
 describe("file names to slots", () => {
@@ -155,5 +155,43 @@ describe("short file names (spec 0008)", () => {
 
   it("suggests short names for unknown files", () => {
     expect(readFileNames(["IMG_2041.jpg"]).problems[0]!.message).toBe("IMG_2041.jpg isn't a name the app knows. Rename it to the slot it's for.");
+  });
+});
+
+describe("wedding card (spec 0015)", () => {
+  it("is a document of its own, placed later, in any spelling and with pages", () => {
+    for (const name of ["wc", "wedding", "wedding-card", "card", "WEDDING CARD", "Wedding_Card"]) {
+      expect(parseFileName(`${name}.jpg`), name).toEqual({ kind: "flexible", document: "wedding" });
+    }
+    expect(parseFileName("wc-2.jpg")).toEqual({ kind: "flexible", document: "wedding", page: 2 });
+    expect(parseFileName("legal-wc.jpg")).toEqual({ kind: "unknown", reason: "name" });
+  });
+
+  it("goes in the marriage certificate place when it's free", () => {
+    const r = readFileNames(["wc.jpg", "photo.jpg"]);
+    expect(r.problems).toEqual([]);
+    expect(r.slots).toEqual({ photo: ["photo.jpg"], "legal:marriage-certificate": ["wc.jpg"] });
+  });
+
+  it("goes in the affidavit place when there's a marriage certificate", () => {
+    expect(readFileNames(["mc.jpg", "wc-1.jpg", "wc-2.jpg"]).slots).toEqual({ "legal:marriage-certificate": ["mc.jpg"], "legal:affidavit": ["wc-1.jpg", "wc-2.jpg"] });
+    expect(readFileNames(["aff.jpg", "wc.jpg"]).slots).toEqual({ "legal:affidavit": ["aff.jpg"], "legal:marriage-certificate": ["wc.jpg"] });
+  });
+
+  it("is reported when both places are taken", () => {
+    const r = readFileNames(["mc.jpg", "aff.jpg", "wc.jpg"]);
+    expect(r.problems).toEqual([{ file: "wc.jpg", message: "wc.jpg isn't needed: the marriage certificate and affidavit are already there. Remove it." }]);
+    expect(Object.keys(r.slots).sort()).toEqual(["legal:affidavit", "legal:marriage-certificate"]);
+  });
+
+  it("two wedding card files without pages are two files for one place", () => {
+    expect(readFileNames(["wc.jpg", "wedding.jpg"]).problems).toEqual([{ slot: "legal:marriage-certificate", message: "Two files for the marriage certificate: wc.jpg, wedding.jpg. Keep one." }]);
+  });
+
+  it("tells a wedding card's files apart from other documents'", () => {
+    expect(weddingCardIn(["wc-1.jpg", "wc-2.jpg"])).toBe(true);
+    expect(weddingCardIn(["Wedding Card.pdf"])).toBe(true);
+    expect(weddingCardIn(["mc.jpg"])).toBe(false);
+    expect(weddingCardIn([])).toBe(false);
   });
 });

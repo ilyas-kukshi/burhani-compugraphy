@@ -57,3 +57,12 @@ describe("stages from documents", () => {
     expect(reconcileStage(submitted)).toBe(submitted);
   });
 });
+
+// Spec 0015: the signature check is optional for now.
+describe("signatures don't hold an applicant back", () => {
+  it("reaches Ready to submit with an unsigned, unclear or unchecked form", () => {
+    const { signatures: _s, ...unchecked } = good;
+    expect(reconcileStage(withReport(base(), unchecked)).stage).toBe("ready_to_submit");
+    expect(reconcileStage(withReport(base(), { ...good, signatures: { scan: "s", boxes: { old_name: "empty", new_name: "unclear" } } })).stage).toBe("ready_to_submit");
+  });
+});

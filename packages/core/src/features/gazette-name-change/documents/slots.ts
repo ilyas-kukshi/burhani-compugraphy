@@ -6,7 +6,8 @@ import { SLOT_KINDS, type SlotGroup, type SlotId } from "@bc/contracts";
  * optional group, then the document, spelled exactly as in the tables below. Unknown names are reported,
  * never guessed.
  */
-export type FlexibleDocument = "aadhaar" | "birth";
+/** Documents placed after the others: Aadhaar, birth certificate (spec 0008), wedding card (spec 0015). */
+export type FlexibleDocument = "aadhaar" | "birth" | "wedding";
 
 export type ParsedName =
   | { kind: "file"; slot: SlotId; page?: number }
@@ -65,6 +66,7 @@ const DOCUMENTS: DocumentName[] = [
   { spellings: ["leaving-certificate", "leaving", "slc", "school-leaving", "lc"], in: { legal: "leaving-certificate" }, alone: "legal:leaving-certificate" },
   { spellings: ["birth-certificate", "birth", "bc", "birth-cert"], in: { legal: "birth-certificate", age_proof: "birth-certificate" }, alone: "birth" },
   { spellings: ["lc-bonafide", "bonafide", "bona-fide"], in: { age_proof: "lc-bonafide" }, alone: "age_proof:lc-bonafide" },
+  { spellings: ["wc", "wedding", "wedding-card", "card"], in: {}, alone: "wedding" },
   { spellings: ["photo", "pic", "picture"], in: {}, alone: "photo" },
   { spellings: ["application-form", "form", "app-form", "appform", "application"], in: {}, alone: "application_form" },
 ];
@@ -79,7 +81,7 @@ type Target = { slot: SlotId } | { document: FlexibleDocument };
 
 function target(base: string): Target | undefined {
   const alone = BY_SPELLING.get(base);
-  if (alone) return alone.alone === "aadhaar" || alone.alone === "birth" ? { document: alone.alone } : { slot: alone.alone };
+  if (alone) return alone.alone === "aadhaar" || alone.alone === "birth" || alone.alone === "wedding" ? { document: alone.alone } : { slot: alone.alone };
   for (const { group, prefix } of GROUP_PREFIXES) {
     if (!base.startsWith(prefix)) continue;
     const kind = BY_SPELLING.get(base.slice(prefix.length))?.in[group];
@@ -164,6 +166,14 @@ export function readFileNames(names: string[], { minor = false }: { minor?: bool
     if (ageProof) bySlot.set("age_proof:birth-certificate", [...birth]);
   }
 
+  // Spec 0015: the portal has no wedding card place; it goes where no marriage certificate or affidavit file does.
+  const wedding = flexible.get("wedding");
+  if (wedding) {
+    const into = (["legal:marriage-certificate", "legal:affidavit"] as const).find((slot) => !bySlot.has(slot));
+    if (into) bySlot.set(into, [...wedding]);
+    else for (const f of wedding) problems.push({ file: f.name, message: `${f.name} isn't needed: the marriage certificate and affidavit are already there. Remove it.` });
+  }
+
   const slots: Partial<Record<SlotId, string[]>> = {};
   for (const [slot, files] of bySlot) {
     const label = shortName(slot);
@@ -204,4 +214,13 @@ export function readFileNames(names: string[], { minor = false }: { minor?: bool
     slots[slot] = numbered.map((f) => f.name);
   }
   return { slots, problems };
+}
+
+/** Whether a slot's files are a wedding card (spec 0015), which the portal takes in another document's place. */
+export function weddingCardIn(files: string[]): boolean {
+  if (files.length === 0) return false;
+  return files.every((name) => {
+    const parsed = parseFileName(name);
+    return parsed.kind === "flexible" && parsed.document === "wedding";
+  });
 }

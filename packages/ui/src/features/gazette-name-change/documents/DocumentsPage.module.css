@@ -194,3 +194,10 @@
     justify-content: flex-start;
   }
 }
+
+/* Spec 0015: the signature rows, shown but not required. */
+.subhead {
+  margin: 0 0 var(--s2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}

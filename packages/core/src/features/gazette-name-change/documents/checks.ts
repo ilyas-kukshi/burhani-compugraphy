@@ -8,6 +8,7 @@ import type {
   WarningConfirmation,
   WarningRule,
 } from "@bc/contracts";
+import { SLOT_KINDS } from "@bc/contracts";
 import { normalizeText } from "../applicant/normalize.js";
 import { fingerprintOf } from "./fingerprints.js";
 
@@ -31,6 +32,8 @@ export interface DocumentCheck {
   box?: SignatureBox;
   /** Who confirmed or marked it. */
   by?: string;
+  /** Shown, but not needed to be ready (spec 0015: the signature check, until it's reliable). */
+  optional?: boolean;
 }
 
 export interface DocumentsInput {
@@ -44,8 +47,9 @@ export interface DocumentsInput {
 
 export interface DocumentsResult {
   checks: DocumentCheck[];
+  /** Required checks only (not optional ones). */
   total: number;
-  /** ok + confirmed. */
+  /** Required checks that are ok or confirmed. */
   checked: number;
   /** Everything passes or is confirmed. */
   complete: boolean;
@@ -65,7 +69,15 @@ const EXACTLY_ONE: Array<{ group: SlotGroup; label: string; missing: string }> =
   { group: "photo", label: "Photo", missing: "No photo. Add photo.jpg." },
   { group: "photo_proof", label: "Photo proof", missing: "No photo proof. Add one named pp-aadhaar, pan, dl, voter or passport." },
   { group: "address_proof", label: "Address proof", missing: "No address proof. Add one named ap-aadhaar, ap-eb or ap-ration." },
-  { group: "application_form", label: "Application form", missing: "No signed application form. Add form.pdf or form.jpg." },
+];
+const APPLICATION_FORM = { group: "application_form" as SlotGroup, label: "Application form", missing: "No signed application form. Add form.pdf or form.jpg." };
+
+/** Rows for the documents uploaded besides the required ones (spec 0015), in the portal's order. */
+const AGE_PROOF_LABEL: Record<string, string> = { "birth-certificate": "Age proof (birth certificate)", "lc-bonafide": "Age proof (LC / bonafide)" };
+const capitalised = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
+const extraRows = (slots: SlotId[]): DocumentCheck[] => [
+  ...inGroup(slots, "age_proof").map((slot) => ({ id: slot, label: AGE_PROOF_LABEL[kindOf(slot).replace(/ /g, "-")] ?? capitalised(kindOf(slot)), status: "ok" as const })),
+  ...SLOT_KINDS.legal.map((kind) => `legal:${kind}` as SlotId).filter((slot) => slots.includes(slot)).map((slot) => ({ id: slot, label: capitalised(kindOf(slot)), status: "ok" as const })),
 ];
 
 const BOX_LABEL: Record<SignatureBox, string> = { old_name: "old-name", new_name: "new-name", guardian: "guardian's" };
@@ -82,9 +94,13 @@ const RULES: Record<WarningRule, (d: ApplicantDetails, slots: SlotId[]) => { mes
   middle_name_without_affidavit: (d, slots) => {
     const before = normalizeText(d.oldName.middle ?? "");
     const after = normalizeText(d.newName.middle ?? "");
-    if (before === after || slots.includes("legal:affidavit")) return undefined;
+    // Spec 0015: a marriage certificate or a wedding card (which fills one of these places) is enough too.
+    if (before === after || slots.includes("legal:affidavit") || slots.includes("legal:marriage-certificate")) return undefined;
     const show = (s: string) => s || "none";
-    return { message: `The middle name changes (${show(before)} → ${show(after)}), but there's no affidavit.`, about: { before, after } };
+    return {
+      message: `The middle name changes (${show(before)} → ${show(after)}), but there's no affidavit, marriage certificate or wedding card.`,
+      about: { before, after },
+    };
   },
 };
 
@@ -92,7 +108,8 @@ export function evaluateDocuments({ details, report, confirmations, marks, updat
   const checks: DocumentCheck[] = [];
   const slots = report.slots;
 
-  for (const { group, label, missing } of EXACTLY_ONE) {
+  for (const { group, label, missing } of [...EXACTLY_ONE, APPLICATION_FORM]) {
+    if (group === "application_form") checks.push(...extraRows(slots));
     const found = inGroup(slots, group);
     if (found.length === 1) checks.push({ id: group, label, status: "ok" });
     else if (found.length === 0) checks.push({ id: group, label, status: "problem", message: missing });
@@ -123,12 +140,14 @@ export function evaluateDocuments({ details, report, confirmations, marks, updat
       const id = `signature:${box}`;
       const result = report.signatures?.boxes[box];
       const mark = report.signatures ? marks.find((m) => m.box === box && m.scan === report.signatures!.scan) : undefined;
-      if (!report.signatures || result === undefined) checks.push({ id, label, status: "problem", box, message: "Not checked yet." });
-      else if (result === "signed") checks.push({ id, label, status: "ok", box });
-      else if (result === "empty") checks.push({ id, label, status: "problem", box, message: `The ${BOX_LABEL[box]} signature is missing.` });
-      else if (!mark) checks.push({ id, label, status: "decide", box, message: "The scan isn't clear here. Look at it and mark it Signed or Not signed." });
-      else if (mark.signed) checks.push({ id, label, status: "ok", box, by: mark.by.name });
-      else checks.push({ id, label, status: "problem", box, by: mark.by.name, message: `The ${BOX_LABEL[box]} signature is missing (marked by ${mark.by.name}).` });
+      // Spec 0015: optional until the check is reliable on real forms (docs/backlog.md).
+      const row = { id, label, box, optional: true };
+      if (!report.signatures || result === undefined) checks.push({ ...row, status: "problem", message: "Not checked yet." });
+      else if (result === "signed") checks.push({ ...row, status: "ok" });
+      else if (result === "empty") checks.push({ ...row, status: "problem", message: `The ${BOX_LABEL[box]} signature is missing.` });
+      else if (!mark) checks.push({ ...row, status: "decide", message: "The scan isn't clear here. Look at it and mark it Signed or Not signed." });
+      else if (mark.signed) checks.push({ ...row, status: "ok", by: mark.by.name });
+      else checks.push({ ...row, status: "problem", by: mark.by.name, message: `The ${BOX_LABEL[box]} signature is missing (marked by ${mark.by.name}).` });
     }
   }
 
@@ -148,6 +167,7 @@ export function evaluateDocuments({ details, report, confirmations, marks, updat
     });
   }
 
-  const checked = checks.filter((c) => c.status === "ok" || c.status === "confirmed").length;
-  return { checks, total: checks.length, checked, complete: checked === checks.length };
+  const required = checks.filter((c) => !c.optional);
+  const checked = required.filter((c) => c.status === "ok" || c.status === "confirmed").length;
+  return { checks, total: required.length, checked, complete: checked === required.length };
 }

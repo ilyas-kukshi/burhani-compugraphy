@@ -22,7 +22,7 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { hour: 
 /** What the chosen tab says. */
 function message(t: PayView): string {
   if (t.step === "qr") return `Scan the QR to pay ₹500 for ${t.name} (application ${t.applicationId}).${t.qrExpiresAt ? ` It expires at ${time(t.qrExpiresAt)}.` : ""}`;
-  if (t.step === "ready") return `${t.name}: payment summary checked. The QR shows when you choose this tab.`;
+  if (t.step === "ready") return `${t.name}: opens when you choose this tab.`;
   if (t.step === "opening" || t.step === "checking") return `${t.name}: ${t.message ?? "one moment…"}`;
   return `${t.name}: ${t.message ?? ""}`;
 }
@@ -116,7 +116,7 @@ export function PayTabs({ portal }: { portal: PayPortal }) {
             )}
             {active.step === "ready" && (
               <Button variant="primary" onClick={() => act(portal.selectPayTab(id))}>
-                Show QR
+                Open payment
               </Button>
             )}
             {active.step === "failed" && (

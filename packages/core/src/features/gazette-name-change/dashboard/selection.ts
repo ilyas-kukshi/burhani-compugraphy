@@ -1,10 +1,14 @@
 import type { ApplicantSummary } from "@bc/contracts";
 
 /**
- * Rows can be selected for a batch action: Ready to submit (Submit to portal) and, since spec 0013, Published
- * (Gazette pages). A selection holds one kind at a time.
+ * Rows can be selected for a batch action: Ready to submit (Submit to portal), Submitted on the portal (Pay,
+ * spec 0016) and Published (Gazette pages, spec 0013). A selection holds one kind at a time.
  */
+export type SelectionKind = "ready_to_submit" | "submitted" | "published";
+const KINDS: SelectionKind[] = ["ready_to_submit", "submitted", "published"];
+
 export function isSelectable(applicant: ApplicantSummary): boolean {
+  if (applicant.stage === "submitted") return Boolean(applicant.applicationId);
   return applicant.stage === "ready_to_submit" || applicant.stage === "published";
 }
 
@@ -20,16 +24,16 @@ export function toggleSelected(selected: ReadonlySet<string>, applicant: Applica
   return new Set(otherKind ? [applicant.id] : [...selected, applicant.id]);
 }
 
-/** "Select all": every shown row of the first selectable kind (Ready to submit before Published). */
+/** "Select all": every shown row of the first selectable kind (Ready to submit, then Submitted, then Published). */
 export function selectAllShown(shown: ApplicantSummary[]): Set<string> {
-  const kind = shown.some((a) => a.stage === "ready_to_submit") ? "ready_to_submit" : "published";
-  return new Set(shown.filter((a) => a.stage === kind).map((a) => a.id));
+  const kind = KINDS.find((k) => shown.some((a) => a.stage === k && isSelectable(a)));
+  return new Set(shown.filter((a) => a.stage === kind && isSelectable(a)).map((a) => a.id));
 }
 
 /** The kind of the current selection, if any. */
-export function selectionKind(selected: ReadonlySet<string>, shown: ApplicantSummary[]): "ready_to_submit" | "published" | undefined {
+export function selectionKind(selected: ReadonlySet<string>, shown: ApplicantSummary[]): SelectionKind | undefined {
   const stage = shown.find((a) => selected.has(a.id))?.stage;
-  return stage === "ready_to_submit" || stage === "published" ? stage : undefined;
+  return KINDS.find((k) => k === stage);
 }
 
 /**

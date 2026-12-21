@@ -53,40 +53,27 @@ export function PortalStrip({ portal, view }: Props) {
   }
 
   // A payment started after a batch finished comes before that batch's result.
-  const payment = view.payment;
-  if (payment) {
-    const who = payment.name;
-    const until = payment.qrExpiresAt ? new Date(payment.qrExpiresAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
-    const label =
-      payment.step === "qr"
-        ? `Scan the QR in the portal window to pay ₹500 for ${who}. Expires at ${until}.`
-        : payment.step === "opening" || payment.step === "checking"
-          ? `Paying ${who}: ${payment.message ?? "one moment…"}`
-          : `${payment.name}: ${payment.message ?? ""}`;
-    const tone = payment.step === "paid" ? "ok" : payment.step === "qr" || payment.step === "opening" || payment.step === "checking" ? "busy" : "warn";
-    const open = payment.step === "qr" || payment.step === "manual" || payment.step === "not_yet";
+  const tabs = view.payment?.tabs ?? [];
+  if (tabs.length > 0) {
+    const paid = tabs.filter((t) => t.step === "paid").length;
+    const one = tabs.length === 1 ? tabs[0]! : undefined;
+    const until = one?.qrExpiresAt ? new Date(one.qrExpiresAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+    const label = !one
+      ? `Paying ${tabs.length} applicants: ${paid} paid.`
+      : one.step === "qr"
+        ? `Scan the QR in the payment window to pay ₹500 for ${one.name}. Expires at ${until}.`
+        : one.step === "opening" || one.step === "checking" || one.step === "ready"
+          ? `Paying ${one.name}: ${one.message ?? "one moment…"}`
+          : `${one.name}: ${one.message ?? ""}`;
+    const tone = paid === tabs.length ? "ok" : tabs.some((t) => t.step === "failed" || t.step === "manual" || t.step === "not_yet") ? "warn" : "busy";
     return (
       <Strip tone={tone} label={label}>
-        {open && (
-          <Button variant="primary" onClick={() => void portal.paidCheck()}>
-            {payment.step === "not_yet" ? "Check again" : "I've paid"}
-          </Button>
-        )}
-        {open && (
-          <Button variant="quiet" onClick={() => void portal.newQr()}>
-            Show a new QR
-          </Button>
-        )}
-        {payment.step !== "paid" && payment.step !== "failed" && (
-          <Button variant="quiet" onClick={() => void portal.cancelPayment()}>
-            Cancel
-          </Button>
-        )}
-        {(payment.step === "paid" || payment.step === "failed") && (
-          <Button variant="quiet" onClick={view.dismissPayment}>
-            Dismiss
-          </Button>
-        )}
+        <Button variant="primary" onClick={() => void portal.showPayments()}>
+          Show payment window
+        </Button>
+        <Button variant="quiet" onClick={() => void portal.cancelPayment()}>
+          Close payment window
+        </Button>
       </Strip>
     );
   }

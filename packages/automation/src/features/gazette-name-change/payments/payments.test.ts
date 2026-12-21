@@ -10,7 +10,7 @@ import { launchChrome, logInLikeTheOperator, playwrightPage } from "../../../tes
 import type { PortalPage } from "../../../page.js";
 import { runBatch } from "../run.js";
 import { readPaymentList } from "./history.js";
-import { backOnPortal, openPaymentSummary, goToQr } from "./pay.js";
+import { backOnPortal, openPaymentSummary, goToQr, summaryToQr } from "./pay.js";
 import { downloadReceipt, ReceiptNotAvailable } from "./receipt.js";
 import { readPaySlip, savePaySlip } from "./payslip.js";
 
@@ -116,6 +116,15 @@ describe("paying (spec 0006)", () => {
     expect(app.qrShown).toBe(1);
     expect(app.paidOn).toBeUndefined(); // nothing approved: that's the operator's phone
     expect(await raw.textContent("body")).toContain("Scan this QR");
+  }, 90_000);
+
+  // Spec 0016: a tab waits on the checked summary, and goes on to the QR when it's chosen.
+  it("goes to the QR in two parts: the summary first, the QR later", async () => {
+    const saved = await submitted();
+    await openPaymentSummary(page, portal.urls, saved);
+    expect(portal.applications.get(saved.applicationId)!.qrShown ?? 0).toBe(0);
+    expect(await summaryToQr(page)).toEqual({ step: "qr" });
+    expect(portal.applications.get(saved.applicationId)!.qrShown).toBe(1);
   }, 90_000);
 
   // Three trips through the gateway: slow when the whole suite runs at once, so one retry.

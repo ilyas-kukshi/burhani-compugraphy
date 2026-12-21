@@ -28,15 +28,19 @@ export interface PortalPaymentRow {
   receiptUrl?: string;
 }
 
-/** The strip while paying one applicant (desktop only). */
+/** One applicant's payment: a tab in the payment window (desktop only; spec 0006, tabs spec 0016). */
 export interface PayView {
   applicantId: string;
   /** e.g. "ANITA SHAH" */
   name: string;
   applicationId: string;
+  /** Sr. No. (spec 0014). */
+  serial?: number;
   step:
     /** Opening the payment summary and going through the gateway. */
     | "opening"
+    /** Spec 0016: the payment summary is open and checked; the QR is shown when the tab is chosen. */
+    | "ready"
     /** The UPI QR is showing: scan to pay. */
     | "qr"
     /** A gateway step wasn't where expected: the operator continues in the window. */
@@ -50,4 +54,17 @@ export interface PayView {
   message?: string;
   /** ISO 8601, while the QR is showing (5 minutes). */
   qrExpiresAt?: string;
+}
+
+/** The payment window (spec 0016): one tab per applicant, in Sr. No. order. */
+export interface PayWindowView {
+  tabs: PayView[];
+  /** The tab shown. */
+  active?: string;
+}
+
+/** What Pay did: tabs opened, and applicants found already paid (moved to Paid, no tab). */
+export interface PayStartResult {
+  opened: number;
+  alreadyPaid: number;
 }

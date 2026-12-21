@@ -9,7 +9,18 @@ export default defineConfig({
   root: fileURLToPath(new URL("./src/renderer", import.meta.url)),
   base: "./",
   plugins: [react()],
-  build: { outDir: fileURLToPath(new URL("./dist/renderer", import.meta.url)), emptyOutDir: true, target: "chrome140" },
+  build: {
+    outDir: fileURLToPath(new URL("./dist/renderer", import.meta.url)),
+    emptyOutDir: true,
+    target: "chrome140",
+    // The app's screens, and the payment window's strip (spec 0016).
+    rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL("./src/renderer/index.html", import.meta.url)),
+        pay: fileURLToPath(new URL("./src/renderer/pay.html", import.meta.url)),
+      },
+    },
+  },
   server: { fs: { allow: ["../.."] } },
   resolve: {
     alias: {

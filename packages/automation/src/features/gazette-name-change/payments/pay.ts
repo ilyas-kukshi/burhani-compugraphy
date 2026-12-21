@@ -82,6 +82,14 @@ export async function openPaymentSummary(page: PortalPage, urls: PortalUrls, sav
 /** Pay (spec 0006): payment summary → Proceed To Payment → … → Show QR. */
 export async function goToQr(page: PortalPage, urls: PortalUrls, saved: SavedApplication, links: SummaryLinks = {}): Promise<PayStep> {
   await openPaymentSummary(page, urls, saved, links);
+  return summaryToQr(page);
+}
+
+/**
+ * From an open payment summary to the QR (spec 0016: a tab waits on its summary until it's chosen, because a
+ * QR expires after 5 minutes). Stops at the QR; nothing here approves a payment.
+ */
+export async function summaryToQr(page: PortalPage): Promise<PayStep> {
   if (!(await clickText(page, /^proceed\s*to\s*payment$/i, 15_000))) return { step: "manual", stoppedAt: "Proceed To Payment" };
   for (const step of GATEWAY) {
     if (!(await clickText(page, step.click, 30_000))) return { step: "manual", stoppedAt: step.name };

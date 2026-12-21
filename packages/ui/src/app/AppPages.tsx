@@ -96,7 +96,7 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
     else if (portal && kind === "retry_automation") void retry(applicant as ApplicantSummary);
     else if (portal && kind === "check_portal") setOpen({ kind: "check_portal", applicant: applicant as ApplicantSummary });
     else if (portal && kind === "pay")
-      void portal.pay(id).catch((e: unknown) => window.alert(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't start the payment."));
+      void portal.pay([id]).catch((e: unknown) => window.alert(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't start the payment."));
     else if (portal && kind === "view_receipt") void portal.openReceipt(id).then((problem) => problem && window.alert(problem));
     else if (kind === "view_on_dgps") viewOnDgps(applicant as ApplicantSummary);
     else window.alert(`"${kind}" isn't built yet.`);

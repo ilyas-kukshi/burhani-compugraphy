@@ -1,5 +1,5 @@
-import type { UpdateState } from "@bc/contracts";
-import type { DgpsCheckRun, PayView } from "@bc/contracts";
+import type { PayStartResult, PayWindowView, UpdateState } from "@bc/contracts";
+import type { DgpsCheckRun } from "@bc/contracts";
 import type { FolderView, InterruptedRun, JournalLine, LiveLists, PortalState, RunView, SignatureBox, SlotId } from "@bc/contracts";
 
 /**
@@ -59,13 +59,20 @@ export interface DesktopBridge {
     refreshLists(): Promise<void>;
     onRefreshProgress(listener: (done: number, total: number) => void): () => void;
     liveLists(): Promise<LiveLists>;
-    /** Paying (spec 0006). */
-    pay(applicantId: string): Promise<void>;
-    payment(): Promise<PayView | undefined>;
-    onPayment(listener: (view: PayView | undefined) => void): () => void;
-    paidCheck(): Promise<void>;
-    newQr(): Promise<void>;
+    /** Paying (spec 0006); several at once, one tab each, in the payment window (spec 0016). */
+    pay(applicantIds: string[]): Promise<PayStartResult>;
+    payment(): Promise<PayWindowView | undefined>;
+    onPayment(listener: (view: PayWindowView | undefined) => void): () => void;
+    selectPayTab(applicantId: string): Promise<void>;
+    paidCheck(applicantId: string): Promise<void>;
+    newQr(applicantId: string): Promise<void>;
+    printPayTab(applicantId: string): Promise<void>;
+    printPayReceipt(applicantId: string): Promise<string | undefined>;
+    closePayTab(applicantId: string): Promise<void>;
+    showPayments(): Promise<void>;
     cancelPayment(): Promise<void>;
+    /** The payment window's strip tells the app how tall it is, so the page fits below it. */
+    payStripHeight(px: number): void;
     checkPayments(): Promise<{ paid: number; receiptsMissing: number }>;
     /** Opens the receipt; returns a problem to show, if any. */
     openReceipt(applicantId: string): Promise<string | undefined>;
@@ -126,6 +133,12 @@ export const CHANNELS = {
   payCheck: "pay:check",
   payNewQr: "pay:new-qr",
   payCancel: "pay:cancel",
+  paySelect: "pay:select",
+  payPrint: "pay:print",
+  payPrintReceipt: "pay:print-receipt",
+  payCloseTab: "pay:close-tab",
+  payShow: "pay:show",
+  payStripHeight: "pay:strip-height",
   payCheckAll: "pay:check-all",
   payReceipt: "pay:receipt",
   dgpsCheck: "dgps:check",

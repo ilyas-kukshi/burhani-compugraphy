@@ -4,7 +4,8 @@ import type { PortalState } from "@bc/contracts";
 import { electronPage } from "./electronPage.js";
 
 
-const PARTITION = "persist:aaple-sarkar";
+/** The portal login; the payment window's tabs (spec 0016) share it. */
+export const PARTITION = "persist:aaple-sarkar";
 const RECHECK_MS = 5 * 60 * 1000;
 
 /**

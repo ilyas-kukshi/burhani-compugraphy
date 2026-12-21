@@ -39,7 +39,7 @@ export interface PayView {
   step:
     /** Opening the payment summary and going through the gateway. */
     | "opening"
-    /** Spec 0016: the payment summary is open and checked; the QR is shown when the tab is chosen. */
+    /** Spec 0016: waiting; the payment opens (summary checked, then the QR) when the tab is chosen. */
     | "ready"
     /** The UPI QR is showing: scan to pay. */
     | "qr"

@@ -152,7 +152,15 @@ export class PortalWindow {
     const win = this.window();
     win.show();
     win.focus();
-    if (this.state !== "needs_service") await win.loadURL(this.urls.aapleSarkar + paths.aapleLogin).catch(() => undefined);
+    if (this.state !== "needs_service") {
+      // Still logged in to Aaple Sarkar (only the gazette side lapsed)? Then don't load the login page, which
+      // would end that login (fix of 21 Dec 2026): the watch below opens the service from the home page.
+      await win.loadURL(this.urls.aapleSarkar + paths.aapleHome).catch(() => undefined);
+      const inside = await this.page()
+        .evaluate<boolean>("(s) => !!document.querySelector(s)", sel.aapleLoggedIn)
+        .catch(() => false);
+      if (!inside) await win.loadURL(this.urls.aapleSarkar + paths.aapleLogin).catch(() => undefined);
+    }
     this.stopLoginWatch();
     this.triedService = false;
     this.loginWatch = setInterval(() => void this.watchLogin(), 2000);

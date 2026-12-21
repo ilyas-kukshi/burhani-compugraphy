@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { shell } from "electron";
 import type { ApiClient } from "@bc/api-client";
-import { backOnPortal, goToQr, openPaymentSummary, paySlipUrl, PortalLoggedOut, readPaySlip, savePaySlip, summaryToQr, type PaySlip, type PortalPage, type SavedApplication } from "@bc/automation";
+import { backOnPortal, goToQr, paySlipUrl, PortalLoggedOut, readPaySlip, savePaySlip, type PaySlip, type PortalPage, type SavedApplication } from "@bc/automation";
 import type { Applicant, ApplicantSummary, PayStartResult, PayView, PayWindowView } from "@bc/contracts";
 import type { FolderKeeper } from "./documents.js";
 import { electronPage } from "./electronPage.js";
@@ -45,8 +45,14 @@ export class Payments {
   private active: string | undefined;
   private listeners = new Set<(v: PayWindowView | undefined) => void>();
   private quietRunning = false;
-  /** Pay-slip reads take turns on the one hidden reader page. */
-  private reading: Promise<unknown> = Promise.resolve();
+  /**
+   * Everything that uses the portal takes turns (fix of 21 Dec 2026): the gazette site keeps one session for
+   * the login, so two tabs opening applications at once, or a pay-slip read in between, break each other's
+   * steps and the site answers "session expired".
+   */
+  private queue: Promise<unknown> = Promise.resolve();
+  /** One login request at a time, until the portal is ready again. */
+  private loginAsked = false;
 
   constructor(
     private readonly deps: {
@@ -62,7 +68,11 @@ export class Payments {
       summaryLinks: SummaryLinks;
       changed: (applicantId: string) => void;
     },
-  ) {}
+  ) {
+    deps.portal.onStatus((state) => {
+      if (state === "ready") this.loginAsked = false;
+    });
+  }
 
   /** The payment window, while it has tabs: in Sr. No. order. */
   get current(): PayWindowView | undefined {
@@ -101,10 +111,31 @@ export class Payments {
     return api;
   }
 
-  private withReader<T>(work: (page: PortalPage) => Promise<T>): Promise<T> {
-    const run = this.reading.then(() => work(this.deps.portal.readerPage()));
-    this.reading = run.catch(() => undefined);
+  /** Runs a step that uses the portal once the one before it has finished. */
+  private portalWork<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(async () => {
+      const { portal } = this.deps;
+      const was = portal.busy;
+      portal.busy = true; // no status checks in the portal window meanwhile
+      try {
+        return await work();
+      } finally {
+        portal.busy = was;
+      }
+    });
+    this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  private withReader<T>(work: (page: PortalPage) => Promise<T>): Promise<T> {
+    return this.portalWork(() => work(this.deps.portal.readerPage()));
+  }
+
+  /** Shows Aaple Sarkar to log in, once, rather than once per tab. */
+  private askLogin() {
+    if (this.loginAsked) return;
+    this.loginAsked = true;
+    void this.deps.portal.login();
   }
 
   /**
@@ -137,7 +168,7 @@ export class Payments {
         paid = await this.findPaid(saved);
       } catch (e) {
         if (e instanceof PortalLoggedOut) {
-          void this.deps.portal.login();
+          this.askLogin();
           throw new Error("Log in to Aaple Sarkar first, then Pay again.");
         }
         throw e;
@@ -160,8 +191,8 @@ export class Payments {
           name: `${applicant.newName.first} ${applicant.newName.last}`.trim(),
           applicationId: saved.applicationId,
           ...(applicant.serial !== undefined ? { serial: applicant.serial } : {}),
-          step: "opening",
-          message: "Opening the payment summary…",
+          step: "ready",
+          message: "Opens when you choose this tab.",
         },
       };
       this.tabs.set(id, tab);
@@ -173,10 +204,9 @@ export class Payments {
       if (!this.active || opened.length) this.show(opened[0]?.applicant.id ?? shown);
     }
     this.emit();
-    // The summaries open one after another, in the background; the chosen tab then goes on to its QR.
-    void (async () => {
-      for (const tab of opened) await this.openSummary(tab);
-    })();
+    // Only the chosen tab opens its payment now; the others when they're chosen (one portal step at a time).
+    const first = this.active ? this.tabs.get(this.active) : undefined;
+    if (first?.view.step === "ready") void this.open(first);
     return { opened: opened.length, alreadyPaid };
   }
 
@@ -185,39 +215,33 @@ export class Payments {
     this.deps.window.select(applicantId);
   }
 
-  private async openSummary(tab: Tab) {
-    if (this.tabs.get(tab.applicant.id) !== tab) return;
-    try {
-      const saved = tab.saved;
-      const summaryUrl = this.deps.summaryLinks.get(saved.applicationId);
-      await openPaymentSummary(tab.page, this.deps.portal.urls, saved, {
-        ...(summaryUrl ? { summaryUrl } : {}),
-        onSummary: (url) => this.deps.summaryLinks.set(saved.applicationId, url),
-        onDirectFailed: (landed, why) => this.deps.summaryLinks.note(saved.applicationId, `saved link refused: landed on ${landed}: ${why}`),
-      });
-      this.update(tab, { step: "ready", message: undefined });
-      if (this.active === tab.applicant.id) await this.toQr(tab);
-    } catch (e) {
-      this.failed(tab, e);
-    }
-  }
-
-  /** Choosing a tab: show it; one waiting on its summary goes on to the QR. */
+  /** Choosing a tab: show it; one not opened yet opens its payment and goes to the QR. */
   async select(applicantId: string): Promise<void> {
     const tab = this.tabs.get(applicantId);
     if (!tab) return;
     this.show(applicantId);
     this.emit();
-    if (tab.view.step === "ready") await this.toQr(tab);
+    if (tab.view.step === "ready") await this.open(tab);
   }
 
-  private async toQr(tab: Tab) {
+  /** The payment summary (checked) and on to the QR, as one turn on the portal. */
+  private async open(tab: Tab) {
     if (tab.going) return;
     tab.going = true;
-    this.update(tab, { step: "opening", message: "Going to the QR…" });
+    this.stopWatching(tab);
+    this.update(tab, { step: "opening", message: "Opening the payment…", qrExpiresAt: undefined });
     try {
-      const result = await summaryToQr(tab.page);
-      this.afterGateway(tab, result);
+      const saved = tab.saved;
+      const result = await this.portalWork(() => {
+        if (this.tabs.get(tab.applicant.id) !== tab) return Promise.resolve(undefined); // closed while waiting
+        const summaryUrl = this.deps.summaryLinks.get(saved.applicationId);
+        return goToQr(tab.page, this.deps.portal.urls, saved, {
+          ...(summaryUrl ? { summaryUrl } : {}),
+          onSummary: (url) => this.deps.summaryLinks.set(saved.applicationId, url),
+          onDirectFailed: (landed, why) => this.deps.summaryLinks.note(saved.applicationId, `saved link refused: landed on ${landed}: ${why}`),
+        });
+      });
+      if (result) this.afterGateway(tab, result);
     } catch (e) {
       this.failed(tab, e);
     } finally {
@@ -234,24 +258,10 @@ export class Payments {
   /** Show a new QR (the old one expired), or Try again: a fresh attempt; an unpaid one blocks nothing. */
   async newQr(applicantId: string): Promise<void> {
     const tab = this.tabs.get(applicantId);
-    if (!tab || tab.going) return;
-    this.stopWatching(tab);
+    if (!tab) return;
     this.show(applicantId);
-    tab.going = true;
-    this.update(tab, { step: "opening", message: "Opening the payment…", qrExpiresAt: undefined });
-    try {
-      const saved = tab.saved;
-      const summaryUrl = this.deps.summaryLinks.get(saved.applicationId);
-      const result = await goToQr(tab.page, this.deps.portal.urls, saved, {
-        ...(summaryUrl ? { summaryUrl } : {}),
-        onSummary: (url) => this.deps.summaryLinks.set(saved.applicationId, url),
-      });
-      this.afterGateway(tab, result);
-    } catch (e) {
-      this.failed(tab, e);
-    } finally {
-      tab.going = false;
-    }
+    this.emit();
+    await this.open(tab);
   }
 
   /** I've paid / Check again: read the pay slip now. */
@@ -326,7 +336,7 @@ export class Payments {
       return undefined;
     } catch (e) {
       if (e instanceof PortalLoggedOut) {
-        void this.deps.portal.login();
+        this.askLogin();
         return "Log in to Aaple Sarkar, then print the receipt again.";
       }
       return e instanceof Error ? e.message : "Couldn't print the receipt.";
@@ -402,8 +412,8 @@ export class Payments {
   private failed(tab: Tab, e: unknown) {
     this.stopWatching(tab);
     if (e instanceof PortalLoggedOut) {
-      this.update(tab, { step: "failed", message: "Log in to Aaple Sarkar first, then Try again." });
-      void this.deps.portal.login();
+      this.update(tab, { step: "failed", message: "Aaple Sarkar asked to log in again. Log in, then press Try again." });
+      this.askLogin();
       return;
     }
     this.update(tab, { step: "failed", message: e instanceof Error ? e.message : "Something went wrong; nothing was paid." });
@@ -454,7 +464,7 @@ export class Payments {
       return (await shell.openPath(path)) || undefined;
     } catch (e) {
       if (e instanceof PortalLoggedOut) {
-        void this.deps.portal.login();
+        this.askLogin();
         return "Log in to Aaple Sarkar, then open the receipt again.";
       }
       return e instanceof Error ? e.message : "Couldn't get the receipt.";

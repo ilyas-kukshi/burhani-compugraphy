@@ -165,7 +165,11 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
     if (runKey) void reloadQuietly();
   }, [runKey, reloadQuietly]);
   // A payment reaching Paid moves its row to the Paid tab (spec 0006).
-  const paidKey = view?.payment?.step === "paid" ? view.payment.applicantId : "";
+  // Several tabs since spec 0016: any newly paid tab reloads.
+  const paidKey = (view?.payment?.tabs ?? [])
+    .filter((t) => t.step === "paid")
+    .map((t) => t.applicantId)
+    .join(",");
   useEffect(() => {
     if (paidKey) void reloadQuietly();
   }, [paidKey, reloadQuietly]);
@@ -396,6 +400,22 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         onSubmit={() => setConfirming(true)}
         {...(capabilities.desktop && portal
           ? {
+              onPay: () => {
+                const ids = selectedApplicants.filter((a) => a.stage === "submitted").map((a) => a.id);
+                setPaymentsNote("Opening the payments…");
+                portal.pay(ids).then(
+                  ({ opened, alreadyPaid }) => {
+                    setSelected(new Set());
+                    const parts = [
+                      opened ? `Opened ${opened} ${opened === 1 ? "payment" : "payments"} in the payment window.` : "",
+                      alreadyPaid ? `${alreadyPaid} ${alreadyPaid === 1 ? "was" : "were"} already paid and moved to Paid.` : "",
+                    ].filter(Boolean);
+                    setPaymentsNote(parts.join(" ") || "Nothing to pay.");
+                    if (alreadyPaid) void reloadQuietly();
+                  },
+                  (e: unknown) => setPaymentsNote(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't start the payments."),
+                );
+              },
               onGazettePages: () => {
                 const requests = selectedApplicants
                   .filter((a) => a.stage === "published" && a.gazette && a.dgps?.registrationNumber && a.applicationId)

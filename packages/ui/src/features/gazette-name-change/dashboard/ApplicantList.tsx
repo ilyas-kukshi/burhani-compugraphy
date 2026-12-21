@@ -43,6 +43,8 @@ interface Props {
   onSubmit: () => void;
   /** Spec 0013: make gazette pages for the selected Published applicants (desktop). */
   onGazettePages?: () => void;
+  /** Spec 0016: pay the selected Submitted applicants, one tab each (desktop, for those who may pay). */
+  onPay?: () => void;
   onClearSelection: () => void;
 }
 
@@ -57,11 +59,12 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 }
 
 export function ApplicantList(props: Props) {
-  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, onClearSelection } = props;
+  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, onPay, onClearSelection } = props;
   const can = useCan();
   // Selecting is a desktop action: Ready to submit for roles that may submit; Published (gazette pages,
   // spec 0013) for anyone who sees them.
-  const mayPick = (a: ApplicantSummary) => isSelectable(a) && (a.stage === "published" ? Boolean(onGazettePages) : can("applicants.submit"));
+  const mayPick = (a: ApplicantSummary) =>
+    isSelectable(a) && (a.stage === "published" ? Boolean(onGazettePages) : a.stage === "submitted" ? Boolean(onPay) && can("applicants.pay") : can("applicants.submit"));
   const readyShown = applicants.filter(mayPick);
   const desktop = onDesktop && readyShown.length > 0;
   const canSelect = desktop;
@@ -138,7 +141,7 @@ export function ApplicantList(props: Props) {
                             type="checkbox"
                             className={styles.check}
                             checked={selected.has(a.id)}
-                            aria-label={`Select ${fullName(a.oldName)} for ${a.stage === "published" ? "gazette pages" : "submission"}`}
+                            aria-label={`Select ${fullName(a.oldName)} ${a.stage === "published" ? "for gazette pages" : a.stage === "submitted" ? "to pay" : "for submission"}`}
                             onChange={() => onToggleSelected(a)}
                           />
                         )}
@@ -233,7 +236,7 @@ export function ApplicantList(props: Props) {
       )}
 
       {desktop && selectedCount > 0 && (
-        <div className={styles.submitBar} role="region" aria-label={kind === "published" ? "Selected for gazette pages" : "Selected for submission"}>
+        <div className={styles.submitBar} role="region" aria-label={kind === "published" ? "Selected for gazette pages" : kind === "submitted" ? "Selected to pay" : "Selected for submission"}>
           <span className={styles.selectedCount}>{selectedCount} selected</span>
           <Button variant="quiet" onClick={onClearSelection}>
             Clear
@@ -241,6 +244,10 @@ export function ApplicantList(props: Props) {
           {kind === "published" ? (
             <Button variant="primary" onClick={onGazettePages}>
               Gazette pages ({selectedCount})
+            </Button>
+          ) : kind === "submitted" ? (
+            <Button variant="primary" onClick={onPay}>
+              Pay ({selectedCount})
             </Button>
           ) : (
             <Button variant="primary" onClick={onSubmit}>

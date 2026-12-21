@@ -1,0 +1,100 @@
+/* Spec 0016: the payment window's strip. The portal page fills the window below it. */
+.bar {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3) var(--s3);
+  background: var(--surface);
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--text-sm);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--s1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tab {
+  display: grid;
+  flex: none;
+  gap: 1px;
+  min-width: 9rem;
+  max-width: 16rem;
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--rule);
+  border-bottom-width: 3px;
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+}
+
+.tab[aria-selected="true"] {
+  border-color: var(--stamp);
+  background: var(--stamp-wash);
+  color: var(--ink);
+}
+
+.who {
+  overflow: hidden;
+  font-weight: 560;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.state {
+  font-size: var(--text-xs);
+  color: var(--ink-3);
+}
+
+.tab[data-step="qr"] .state {
+  color: var(--stamp);
+  font-weight: 600;
+}
+
+.tab[data-step="paid"] .state {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.tab[data-step="failed"] .state,
+.tab[data-step="manual"] .state,
+.tab[data-step="not_yet"] .state {
+  color: var(--amber-text);
+}
+
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+
+.message {
+  flex: 1 1 20rem;
+  color: var(--ink);
+}
+
+.panel[data-step="paid"] .message {
+  color: var(--green);
+}
+
+.problem {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--amber-text);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--s3);
+  color: var(--ink-3);
+}

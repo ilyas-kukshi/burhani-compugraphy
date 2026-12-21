@@ -10,11 +10,12 @@ import { LinkStore } from "./links.js";
 import { openSaved, paths, PortalLoggedOut } from "@bc/automation";
 import { Journal } from "./journal.js";
 import { LocationsStore } from "./locationsStore.js";
-import { PortalWindow } from "./portalWindow.js";
+import { PARTITION, PortalWindow } from "./portalWindow.js";
 import { SummaryLinks } from "./summaryLinks.js";
 import { Submissions } from "./submissions.js";
 import { Updates } from "./updates/index.js";
 import { Payments } from "./payments.js";
+import { PaymentWindow } from "./paymentWindow.js";
 import { DgpsChecker } from "./dgps.js";
 import { dgpsClient } from "./dgpsClient.js";
 import { viewOnDgps } from "./dgpsWindow.js";
@@ -166,9 +167,17 @@ app.whenReady().then(async () => {
   });
 
   // Paying and receipts (spec 0006).
-  const payments = new Payments({
+  // Spec 0016: one window, a tab per applicant being paid.
+  const paymentWindow = new PaymentWindow({
+    page: join(__dirname, "dist/renderer/pay.html"),
+    preload: join(__dirname, "preload.cjs"),
+    partition: PARTITION,
+    onClosed: () => payments.windowClosed(),
+  });
+  const payments: Payments = new Payments({
     api: () => api,
     portal,
+    window: paymentWindow,
     keeper,
     receiptsDir: join(data(), "Receipts"),
     indexFile: join(data(), "receipts.json"),
@@ -176,19 +185,25 @@ app.whenReady().then(async () => {
     submissionRunning: () => Boolean(submissions.current && !submissions.current.result),
     changed: (id) => send(CHANNELS.changed, id),
   });
-  payments.onChange((v) => send(CHANNELS.payChanged, v));
-  // Payments made outside Pay (Open on portal, another computer) move to Paid without pressing Check payments.
-  portal.onClosedByOperator(() => {
-    payments.windowClosed();
-    void payments.checkQuietly();
+  payments.onChange((v) => {
+    send(CHANNELS.payChanged, v);
+    paymentWindow.send(CHANNELS.payChanged, v);
   });
+  // Payments made outside Pay (Open on portal, another computer) move to Paid without pressing Check payments.
+  portal.onClosedByOperator(() => void payments.checkQuietly());
   portal.onStatus((state) => state === "ready" && void payments.checkQuietly());
   setInterval(() => portal?.status === "ready" && void payments.checkQuietly(), 5 * 60_000);
-  ipcMain.handle(CHANNELS.payStart, (_e, id: string) => payments.pay(id));
+  ipcMain.handle(CHANNELS.payStart, (_e, ids: string[]) => payments.pay(ids));
   ipcMain.handle(CHANNELS.payState, () => payments.current);
-  ipcMain.handle(CHANNELS.payCheck, () => payments.check());
-  ipcMain.handle(CHANNELS.payNewQr, () => payments.newQr());
+  ipcMain.handle(CHANNELS.paySelect, (_e, id: string) => payments.select(id));
+  ipcMain.handle(CHANNELS.payCheck, (_e, id: string) => payments.check(id));
+  ipcMain.handle(CHANNELS.payNewQr, (_e, id: string) => payments.newQr(id));
+  ipcMain.handle(CHANNELS.payPrint, (_e, id: string) => payments.print(id));
+  ipcMain.handle(CHANNELS.payPrintReceipt, (_e, id: string) => payments.printReceipt(id));
+  ipcMain.handle(CHANNELS.payCloseTab, (_e, id: string) => payments.closeTab(id));
+  ipcMain.handle(CHANNELS.payShow, () => payments.showWindow());
   ipcMain.handle(CHANNELS.payCancel, () => payments.cancel());
+  ipcMain.on(CHANNELS.payStripHeight, (_e, px: number) => paymentWindow.setStripHeight(px));
   ipcMain.handle(CHANNELS.payCheckAll, () => payments.checkAll());
   ipcMain.handle(CHANNELS.payReceipt, (_e, id: string) => payments.openReceipt(id));
 
@@ -247,7 +262,11 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.portalLogout, () => p.logout());
   ipcMain.handle(CHANNELS.portalShow, () => p.show());
   ipcMain.handle(CHANNELS.portalHide, () => p.hide());
-  ipcMain.handle(CHANNELS.portalSubmit, (_e, batchId: string, ids: string[]) => submissions.start(batchId, ids));
+  ipcMain.handle(CHANNELS.portalSubmit, (_e, batchId: string, ids: string[]) => {
+    // Spec 0016: submitting waits while payments are open in the payment window.
+    if (payments.unpaidOpen) throw new Error("Finish or close the payments in the payment window first.");
+    return submissions.start(batchId, ids);
+  });
   ipcMain.handle(CHANNELS.portalStop, () => submissions.requestStop());
   ipcMain.handle(CHANNELS.portalRun, () => submissions.current);
   ipcMain.handle(CHANNELS.portalInterrupted, () => submissions.interrupted());

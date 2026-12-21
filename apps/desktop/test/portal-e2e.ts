@@ -12,6 +12,12 @@ import type { Applicant, SubmissionEvent } from "@bc/contracts";
 import { applySubmissionEvent, changeRequestedRecord } from "@bc/core";
 import { electronPage } from "../src/main/electronPage.js";
 import { PortalWindow } from "../src/main/portalWindow.js";
+import { PaymentWindow } from "../src/main/paymentWindow.js";
+import { Payments } from "../src/main/payments.js";
+import { SummaryLinks } from "../src/main/summaryLinks.js";
+import { PARTITION } from "../src/main/portalWindow.js";
+import type { ApiClient } from "@bc/api-client";
+import type { FolderKeeper } from "../src/main/documents.js";
 
 const fail = (message: string): never => {
   throw new Error(message);
@@ -145,6 +151,7 @@ async function main() {
   const receipt = await downloadReceipt(reader, urls, row!.receiptUrl!, paying.applicationId);
   if (receipt.ext !== "pdf" || !Buffer.from(receipt.bytes).toString().includes(paying.applicationId)) fail("receipt");
   console.log("  payment: paid on the portal's list, receipt downloaded");
+  await paySeveral(portal, urls, store, account);
   await portal.stop();
   await loginInThePortalWindow(false);
   await loginInThePortalWindow(true);
@@ -201,4 +208,91 @@ async function loginInThePortalWindow(serviceFails: boolean) {
   console.log("  followed the portal's new tab to the form");
   window.destroy();
   await portal.stop();
+}
+
+/**
+ * Spec 0016: Pay several. Each applicant gets a tab in the payment window; only the chosen tab goes on to its
+ * QR; paying one leaves its tab open; one already paid gets no tab; closing ends it all.
+ */
+async function paySeveral(portal: FakePortal, urls: Awaited<ReturnType<FakePortal["start"]>>, store: Map<string, Applicant>, account: { username: string }) {
+  // The app's own portal login (the partition the payment tabs share).
+  const portalWindow = new PortalWindow(urls);
+  await portalWindow.login();
+  const login = portalWindow.page();
+  await login.evaluate("() => new Promise((r) => document.readyState === 'complete' ? r() : addEventListener('load', r))");
+  await fill(login, "#UserName", OPERATOR.username);
+  await fill(login, "#Password", OPERATOR.password);
+  await fill(login, "#Captcha", OPERATOR.captcha);
+  await login.click("#btnLogin", { navigation: true });
+  await new Promise<void>((resolve, reject) => {
+    if (portalWindow.status === "ready") return resolve();
+    const stop = portalWindow.onStatus((s) => s === "ready" && (stop(), resolve()));
+    setTimeout(() => reject(new Error("pay several: no login")), 30_000);
+  });
+
+  // a1 was paid above (the app doesn't know yet); a2 and a3 are unpaid.
+  ["a1", "a2", "a3"].forEach((id, i) => store.set(id, { ...store.get(id)!, serial: 128 + i }));
+  const api = {
+    getPortalAccount: async () => account,
+    getApplicant: async (id: string) => store.get(id)!,
+    listApplicants: async () => [...store.values()].map((a) => ({ ...a, applicationId: a.portal?.applicationId })),
+    recordPayment: async (id: string, p: { paidOn: string; reference?: string }) => {
+      const paid = { ...store.get(id)!, stage: "paid" as const, payment: { paidOn: p.paidOn, ...(p.reference ? { reference: p.reference } : {}) } };
+      store.set(id, paid as Applicant);
+      return paid;
+    },
+  } as unknown as ApiClient;
+  const dir = mkdtempSync(join(tmpdir(), "bc-pay-"));
+  let windowClosedByOperator = 0;
+  const paymentWindow = new PaymentWindow({ page: join(dir, "none.html"), preload: join(dir, "none.cjs"), partition: PARTITION, onClosed: () => windowClosedByOperator++ });
+  const payments = new Payments({
+    api: () => api,
+    portal: portalWindow,
+    window: paymentWindow,
+    keeper: { folderOf: async () => undefined } as unknown as FolderKeeper,
+    receiptsDir: join(dir, "Receipts"),
+    indexFile: join(dir, "receipts.json"),
+    submissionRunning: () => false,
+    summaryLinks: new SummaryLinks(join(dir, "links.json")),
+    changed: () => undefined,
+  });
+  const step = (id: string) => payments.current?.tabs.find((t) => t.applicantId === id)?.step;
+  const waitFor = (what: string, ok: () => boolean, ms = 60_000) =>
+    new Promise<void>((resolve, reject) => {
+      const started = Date.now();
+      const timer = setInterval(() => {
+        if (ok()) {
+          clearInterval(timer);
+          resolve();
+        } else if (Date.now() - started > ms) {
+          clearInterval(timer);
+          reject(new Error(`pay several: ${what}; tabs ${JSON.stringify(payments.current?.tabs.map((t) => [t.applicantId, t.step, t.message]))}`));
+        }
+      }, 200);
+    });
+
+  const started = await payments.pay(["a1", "a2", "a3"]);
+  if (started.opened !== 2 || started.alreadyPaid !== 1) fail(`pay several: ${JSON.stringify(started)}`);
+  if (store.get("a1")!.stage !== "paid") fail("pay several: a1 wasn't moved to Paid");
+  if (payments.current?.tabs.map((t) => t.serial).join() !== "129,130") fail("pay several: tabs not in Sr. No. order");
+  await waitFor("a2's QR", () => step("a2") === "qr");
+  await waitFor("a3 waiting on its summary", () => step("a3") === "ready");
+  const a3 = portal.applications.get(store.get("a3")!.portal!.applicationId)!;
+  if (a3.qrShown) fail("pay several: a QR was made for a tab nobody chose");
+  console.log("  pay several: two tabs; the chosen one at its QR, the other waiting on its summary");
+
+  await payments.select("a3");
+  await waitFor("a3's QR", () => step("a3") === "qr");
+  portal.approvePayment(store.get("a2")!.portal!.applicationId, "21/12/2026");
+  await payments.check("a2");
+  if (step("a2") !== "paid" || store.get("a2")!.stage !== "paid") fail(`pay several: a2 is ${step("a2")}`);
+  if (!paymentWindow.isOpen || payments.current?.tabs.length !== 2) fail("pay several: the paid tab didn't stay open");
+  console.log("  pay several: one paid; its tab stays open");
+
+  payments.closeTab("a3");
+  if (payments.current?.tabs.length !== 1 || store.get("a3")!.stage === "paid") fail("pay several: closing a tab");
+  payments.cancel();
+  if (payments.current || paymentWindow.isOpen || windowClosedByOperator) fail("pay several: closing the window");
+  console.log("  pay several: tabs and window close; nothing paid by closing");
+  portalWindow.destroy();
 }

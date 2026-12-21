@@ -1,4 +1,4 @@
-import type { DgpsCheckRun, InterruptedRun, JournalLine, PayView, PortalState, RunView } from "@bc/contracts";
+import type { DgpsCheckRun, InterruptedRun, JournalLine, PayWindowView, PortalState, RunView } from "@bc/contracts";
 import type { GazettePagesResult } from "./adapter";
 import type { DesktopPortal } from "./adapter";
 
@@ -6,7 +6,9 @@ export interface SamplePortal extends DesktopPortal {
   calls: Array<[string, ...unknown[]]>;
   setStatus(state: PortalState): void;
   setRun(run: RunView | undefined): void;
-  setPayment(view: PayView | undefined): void;
+  setPayment(view: PayWindowView | undefined): void;
+  /** What Pay answers (spec 0016). */
+  payResult: { opened: number; alreadyPaid: number };
   receiptProblem: string | undefined;
   checkPaymentsResult: { paid: number; receiptsMissing: number };
   /** What Check status answers (spec 0012); a rejection makes it fail with that message. */
@@ -24,8 +26,8 @@ export interface SamplePortal extends DesktopPortal {
 export function samplePortal(initial: PortalState = "ready"): SamplePortal {
   let status = initial;
   let run: RunView | undefined;
-  let payment: PayView | undefined;
-  const payListeners = new Set<(v: PayView | undefined) => void>();
+  let payment: PayWindowView | undefined;
+  const payListeners = new Set<(v: PayWindowView | undefined) => void>();
   const statusListeners = new Set<(s: PortalState) => void>();
   const runListeners = new Set<(r: RunView | undefined) => void>();
   const record =
@@ -66,16 +68,23 @@ export function samplePortal(initial: PortalState = "ready"): SamplePortal {
     async gazetteShow(folder) {
       sample.calls.push(["gazetteShow", folder]);
     },
-    async pay(id) {
-      sample.calls.push(["pay", id]);
+    payResult: { opened: 1, alreadyPaid: 0 },
+    async pay(ids) {
+      sample.calls.push(["pay", ids]);
+      return sample.payResult;
     },
     payment: async () => payment,
     onPayment(l) {
       payListeners.add(l);
       return () => payListeners.delete(l);
     },
+    selectPayTab: record("selectPayTab"),
     paidCheck: record("paidCheck"),
     newQr: record("newQr"),
+    printPayTab: record("printPayTab"),
+    printPayReceipt: record<string | undefined>("printPayReceipt"),
+    closePayTab: record("closePayTab"),
+    showPayments: record("showPayments"),
     cancelPayment: record("cancelPayment"),
     async checkPayments() {
       sample.calls.push(["checkPayments"]);

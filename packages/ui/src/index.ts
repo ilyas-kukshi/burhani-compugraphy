@@ -7,6 +7,7 @@ export { Button } from "./components/Button";
 export { Dashboard, type DashboardProps, type Capabilities } from "./features/gazette-name-change/dashboard/Dashboard";
 export type { DesktopPortal, GazettePagesResult, GazetteRequest } from "./features/gazette-name-change/portal/adapter";
 export { samplePortal, type SamplePortal } from "./features/gazette-name-change/portal/testing";
+export { PayTabs } from "./features/gazette-name-change/portal/PayTabs";
 export { SettingsPage, type SettingsPageProps } from "./settings/SettingsPage";
 export { ApplicantPage, type ApplicantPageProps } from "./features/gazette-name-change/applicant/ApplicantPage";
 export { type LocationSource } from "./features/gazette-name-change/applicant/LocationPicker";

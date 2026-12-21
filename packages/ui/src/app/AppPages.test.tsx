@@ -82,7 +82,7 @@ describe("paying from the dashboard (desktop)", () => {
     await openTab(user, /^Submitted/);
     const ravi = await screen.findByRole("row", { name: /RAVI KUMAR SHARMA/ });
     await user.click(within(ravi).getByRole("button", { name: "Pay" }));
-    expect(portal.calls).toContainEqual(["pay", "ap-10"]);
+    expect(portal.calls).toContainEqual(["pay", ["ap-10"]]);
   });
 
   it("a payment reaching Paid reloads the list, so the row moves to the Paid tab", async () => {
@@ -90,8 +90,9 @@ describe("paying from the dashboard (desktop)", () => {
     await openTab(user, /^Submitted/);
     await screen.findByRole("row", { name: /RAVI KUMAR SHARMA/ });
     const list = vi.spyOn(api, "listApplicants");
-    portal.setPayment({ applicantId: "ap-10", name: "RAVI KUMAR SHARMA", applicationId: "x", step: "qr" });
-    portal.setPayment({ applicantId: "ap-10", name: "RAVI KUMAR SHARMA", applicationId: "x", step: "paid", message: "Paid on 12/12/2026." });
+    // Spec 0016: the payment window's tabs.
+    portal.setPayment({ tabs: [{ applicantId: "ap-10", name: "RAVI KUMAR SHARMA", applicationId: "x", step: "qr" }], active: "ap-10" });
+    portal.setPayment({ tabs: [{ applicantId: "ap-10", name: "RAVI KUMAR SHARMA", applicationId: "x", step: "paid", message: "Paid on 12/12/2026." }], active: "ap-10" });
     await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
   });
 

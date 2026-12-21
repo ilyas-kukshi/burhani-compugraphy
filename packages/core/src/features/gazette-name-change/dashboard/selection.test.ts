@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { isSelectable, pruneSelection, selectAllShown, toggleSelected } from "./selection.js";
+import { isSelectable, pruneSelection, selectAllShown, selectionKind, toggleSelected } from "./selection.js";
 import { makeApplicant } from "./testing.js";
 
 const ready1 = makeApplicant({ id: "r1", stage: "ready_to_submit" });
 const ready2 = makeApplicant({ id: "r2", stage: "ready_to_submit" });
-const submitted = makeApplicant({ id: "s1", stage: "submitted" });
+// Paid rows are never selectable (Submitted ones are since spec 0016; see below).
+const submitted = makeApplicant({ id: "s1", stage: "paid" });
 const sorted = (s: ReadonlySet<string>) => [...s].sort();
 
 // AC 6: only Ready to submit applicants can be selected; select all = shown Ready to submit;
@@ -35,7 +36,7 @@ describe("selection for Submit to portal", () => {
   });
 
   it("drops selections that are no longer ready", () => {
-    const moved = { ...ready1, stage: "submitted" as const };
+    const moved = { ...ready1, stage: "paid" as const };
     expect(sorted(pruneSelection(new Set(["r1"]), [moved]))).toEqual([]);
   });
 
@@ -59,5 +60,25 @@ describe("selecting Published applicants", () => {
     expect([...s]).toEqual(["r1"]);
     expect([...toggleSelected(s, shown[3]!, shown)]).toEqual(["r1"]);
     expect([...selectAllShown(shown.slice(1))]).toEqual(["p1", "p2"]);
+  });
+});
+
+// Spec 0016: Submitted rows are selected for Pay.
+describe("selecting Submitted applicants to pay", () => {
+  const onPortal = makeApplicant({ id: "s1", stage: "submitted", applicationId: "2651990042239600379050" });
+  const noId = makeApplicant({ id: "s2", stage: "submitted" });
+  it("selects Submitted rows that are on the portal, one kind at a time", () => {
+    expect(isSelectable(onPortal)).toBe(true);
+    expect(isSelectable({ ...noId, applicationId: undefined } as typeof noId)).toBe(false);
+    const shown = [ready1, onPortal];
+    const s = toggleSelected(new Set(["r1"]), onPortal, shown);
+    expect(sorted(s)).toEqual(["s1"]);
+    expect(selectionKind(s, shown)).toBe("submitted");
+  });
+
+  it("select all takes Ready to submit first, then Submitted, then Published", () => {
+    const published = makeApplicant({ id: "p1", stage: "published" });
+    expect(sorted(selectAllShown([onPortal, published]))).toEqual(["s1"]);
+    expect(sorted(selectAllShown([onPortal, ready1]))).toEqual(["r1"]);
   });
 });

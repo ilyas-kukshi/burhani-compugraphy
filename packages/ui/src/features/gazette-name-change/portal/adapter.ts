@@ -1,4 +1,4 @@
-import type { DgpsCheckRun, InterruptedRun, JournalLine, PayView, PortalState, RunView } from "@bc/contracts";
+import type { DgpsCheckRun, InterruptedRun, JournalLine, PayStartResult, PayWindowView, PortalState, RunView } from "@bc/contracts";
 
 /**
  * What the screens can ask of the desktop app about Aaple Sarkar and submitting (spec 0005). The desktop
@@ -24,12 +24,26 @@ export interface DesktopPortal {
   openHistory(): Promise<void>;
   refreshLists(): Promise<void>;
   onRefreshProgress(listener: (done: number, total: number) => void): () => void;
-  /** Paying (spec 0006). */
-  pay(applicantId: string): Promise<void>;
-  payment(): Promise<PayView | undefined>;
-  onPayment(listener: (view: PayView | undefined) => void): () => void;
-  paidCheck(): Promise<void>;
-  newQr(): Promise<void>;
+  /**
+   * Paying (spec 0006), several at once in one window with a tab each (spec 0016). Applicants the portal
+   * already shows paid move to Paid and get no tab.
+   */
+  pay(applicantIds: string[]): Promise<PayStartResult>;
+  payment(): Promise<PayWindowView | undefined>;
+  onPayment(listener: (view: PayWindowView | undefined) => void): () => void;
+  /** Shows that tab; a tab waiting on its summary goes on to the QR. */
+  selectPayTab(applicantId: string): Promise<void>;
+  /** I've paid / Check again, for that tab. */
+  paidCheck(applicantId: string): Promise<void>;
+  /** A fresh QR (or Try again) for that tab. */
+  newQr(applicantId: string): Promise<void>;
+  /** Prints the page shown in that tab. */
+  printPayTab(applicantId: string): Promise<void>;
+  /** Prints that application's pay slip; returns a problem, if any. */
+  printPayReceipt(applicantId: string): Promise<string | undefined>;
+  closePayTab(applicantId: string): Promise<void>;
+  showPayments(): Promise<void>;
+  /** Closes the payment window and all its tabs; unpaid applicants stay Submitted. */
   cancelPayment(): Promise<void>;
   checkPayments(): Promise<{ paid: number; receiptsMissing: number }>;
   openReceipt(applicantId: string): Promise<string | undefined>;

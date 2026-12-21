@@ -3,9 +3,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { shell } from "electron";
 import type { ApiClient } from "@bc/api-client";
-import { backOnPortal, goToQr, PortalLoggedOut, readPaySlip, savePaySlip, type PaySlip, type SavedApplication } from "@bc/automation";
-import type { Applicant, ApplicantSummary, PayView } from "@bc/contracts";
+import { backOnPortal, goToQr, openPaymentSummary, paySlipUrl, PortalLoggedOut, readPaySlip, savePaySlip, summaryToQr, type PaySlip, type PortalPage, type SavedApplication } from "@bc/automation";
+import type { Applicant, ApplicantSummary, PayStartResult, PayView, PayWindowView } from "@bc/contracts";
 import type { FolderKeeper } from "./documents.js";
+import { electronPage } from "./electronPage.js";
+import type { PaymentWindow } from "./paymentWindow.js";
 import type { PortalWindow } from "./portalWindow.js";
 import type { SummaryLinks } from "./summaryLinks.js";
 
@@ -16,26 +18,41 @@ const paidFrom = (slip: PaySlip): Paid | undefined =>
   slip.transactionNo && slip.paidOn ? { paidOn: slip.paidOn, transactionNo: slip.transactionNo } : undefined;
 const WATCH_MS = 3000;
 const LIST_EVERY_MS = 20_000;
+const PAID_STAGES = new Set(["paid", "approved", "published"]);
+
+/** One applicant's payment in its own tab of the payment window (spec 0016). */
+interface Tab {
+  applicant: Applicant;
+  saved: SavedApplication;
+  view: PayView;
+  page: PortalPage;
+  watch?: ReturnType<typeof setInterval>;
+  lastListCheck: number;
+  checking: boolean;
+  /** Going through the gateway right now. */
+  going: boolean;
+}
 
 /**
- * Paying (spec 0006): the portal window goes to the UPI QR for one application; the operator pays on
- * their phone; "paid" comes only from Aaple Sarkar's list (read in a second hidden window, so the QR
- * isn't disturbed); the receipt is saved on this computer.
+ * Paying (spec 0006), several at once (spec 0016): each applicant gets a tab in the payment window, opened
+ * as far as its checked payment summary; choosing a tab goes on to the UPI QR (a QR expires after 5 minutes,
+ * so they aren't all made at once). The operator pays on their phone. "Paid" comes only from the
+ * application's pay slip, read in a hidden window; the receipt is saved on this computer and the tab stays
+ * open for printing.
  */
 export class Payments {
-  private view: PayView | undefined;
-  private applicant: Applicant | undefined;
-  private saved: SavedApplication | undefined;
-  private listeners = new Set<(v: PayView | undefined) => void>();
-  private watch: ReturnType<typeof setInterval> | undefined;
-  private lastListCheck = 0;
-  private checking = false;
+  private readonly tabs = new Map<string, Tab>();
+  private active: string | undefined;
+  private listeners = new Set<(v: PayWindowView | undefined) => void>();
   private quietRunning = false;
+  /** Pay-slip reads take turns on the one hidden reader page. */
+  private reading: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly deps: {
       api: () => ApiClient | undefined;
       portal: PortalWindow;
+      window: PaymentWindow;
       keeper: FolderKeeper;
       /** The app's own folder for receipts of applicants not linked on this computer. */
       receiptsDir: string;
@@ -47,26 +64,35 @@ export class Payments {
     },
   ) {}
 
-  get current() {
-    return this.view;
+  /** The payment window, while it has tabs: in Sr. No. order. */
+  get current(): PayWindowView | undefined {
+    if (this.tabs.size === 0) return undefined;
+    const tabs = [...this.tabs.values()].map((t) => ({ ...t.view })).sort((a, b) => (a.serial ?? Infinity) - (b.serial ?? Infinity));
+    return { tabs, ...(this.active ? { active: this.active } : {}) };
   }
 
-  onChange(listener: (v: PayView | undefined) => void) {
+  /** Tabs not yet paid: submitting waits for them (spec 0016). */
+  get unpaidOpen(): boolean {
+    return [...this.tabs.values()].some((t) => t.view.step !== "paid");
+  }
+
+  onChange(listener: (v: PayWindowView | undefined) => void) {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  private set(view: PayView | undefined) {
-    this.view = view;
-    this.listeners.forEach((l) => l(view && { ...view }));
+  private emit() {
+    const view = this.current;
+    this.listeners.forEach((l) => l(view));
   }
 
-  /** Changes the view; a field given as undefined is removed. */
-  private update(patch: { [K in keyof PayView]?: PayView[K] | undefined }) {
-    if (!this.view) return;
-    const next: Record<string, unknown> = { ...this.view, ...patch };
+  /** Changes a tab's view; a field given as undefined is removed. */
+  private update(tab: Tab, patch: { [K in keyof PayView]?: PayView[K] | undefined }) {
+    if (this.tabs.get(tab.applicant.id) !== tab) return; // closed meanwhile
+    const next: Record<string, unknown> = { ...tab.view, ...patch };
     for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
-    this.set(next as unknown as PayView);
+    tab.view = next as unknown as PayView;
+    this.emit();
   }
 
   private api(): ApiClient {
@@ -75,92 +101,247 @@ export class Payments {
     return api;
   }
 
-  /** Pay on a Submitted row. */
-  async pay(applicantId: string): Promise<void> {
-    // Pay again (or for someone else) replaces whatever payment was open: nothing is paid until the
-    // operator approves on their phone, and an unpaid attempt blocks nothing on the portal.
-    if (this.view && this.checking) throw new Error("Checking the portal; try again in a moment.");
-    this.stopWatching();
-    this.set(undefined);
-    if (this.deps.submissionRunning()) throw new Error("Wait for the submission to finish.");
-    const api = this.api();
-    const applicant = await api.getApplicant(applicantId);
-    if (applicant.stage === "paid" || applicant.stage === "approved" || applicant.stage === "published" || applicant.payment) throw new Error("This application is already paid.");
-    if (applicant.stage !== "submitted" || !applicant.portal) throw new Error("Only submitted applications can be paid.");
-    const account = await api.getPortalAccount();
-    if (!account) throw new Error("Add the portal account details in Settings first.");
-    this.applicant = applicant;
-    this.saved = { username: account.username, applicationId: applicant.portal.applicationId, districtId: applicant.portal.districtId };
-    this.set({ applicantId, name: `${applicant.newName.first} ${applicant.newName.last}`.trim(), applicationId: applicant.portal.applicationId, step: "checking", message: "Checking the portal first…" });
-
-    // Never sent to the payment site twice: if the portal already shows it paid, record that.
-    try {
-      const row = await this.findPaid();
-      if (row) return void (await this.finish(row));
-    } catch (e) {
-      return this.failed(e);
-    }
-    await this.openQr();
+  private withReader<T>(work: (page: PortalPage) => Promise<T>): Promise<T> {
+    const run = this.reading.then(() => work(this.deps.portal.readerPage()));
+    this.reading = run.catch(() => undefined);
+    return run;
   }
 
-  private async openQr() {
-    const { portal } = this.deps;
-    this.update({ step: "opening", message: "Opening the payment…" });
-    portal.busy = true;
-    portal.show();
+  /**
+   * Pay for these applicants: each the portal already shows paid moves to Paid; the others get a tab,
+   * opened as far as the payment summary. Applicants already in a tab are just shown.
+   */
+  async pay(applicantIds: string[]): Promise<PayStartResult> {
+    if (this.deps.submissionRunning()) throw new Error("Wait for the submission to finish.");
+    const api = this.api();
+    const account = await api.getPortalAccount();
+    if (!account) throw new Error("Add the portal account details in Settings first.");
+    const single = applicantIds.length === 1;
+    let alreadyPaid = 0;
+    const opened: Tab[] = [];
+    for (const id of applicantIds) {
+      if (this.tabs.has(id)) continue;
+      const applicant = await api.getApplicant(id);
+      if (PAID_STAGES.has(applicant.stage) || applicant.payment) {
+        if (single) throw new Error("This application is already paid.");
+        continue;
+      }
+      if (applicant.stage !== "submitted" || !applicant.portal) {
+        if (single) throw new Error("Only submitted applications can be paid.");
+        continue;
+      }
+      const saved = { username: account.username, applicationId: applicant.portal.applicationId, districtId: applicant.portal.districtId };
+      // Never sent to the payment site twice: if the portal already shows it paid, record that.
+      let paid: Paid | undefined;
+      try {
+        paid = await this.findPaid(saved);
+      } catch (e) {
+        if (e instanceof PortalLoggedOut) {
+          void this.deps.portal.login();
+          throw new Error("Log in to Aaple Sarkar first, then Pay again.");
+        }
+        throw e;
+      }
+      if (paid) {
+        await this.recordPaid(applicant, paid);
+        alreadyPaid++;
+        continue;
+      }
+      const page = electronPage(this.deps.window.tab(id));
+      const tab: Tab = {
+        applicant,
+        saved,
+        page,
+        lastListCheck: 0,
+        checking: false,
+        going: false,
+        view: {
+          applicantId: id,
+          name: `${applicant.newName.first} ${applicant.newName.last}`.trim(),
+          applicationId: saved.applicationId,
+          ...(applicant.serial !== undefined ? { serial: applicant.serial } : {}),
+          step: "opening",
+          message: "Opening the payment summary…",
+        },
+      };
+      this.tabs.set(id, tab);
+      opened.push(tab);
+    }
+    const shown = applicantIds.find((id) => this.tabs.has(id));
+    if (shown) {
+      this.deps.window.show();
+      if (!this.active || opened.length) this.show(opened[0]?.applicant.id ?? shown);
+    }
+    this.emit();
+    // The summaries open one after another, in the background; the chosen tab then goes on to its QR.
+    void (async () => {
+      for (const tab of opened) await this.openSummary(tab);
+    })();
+    return { opened: opened.length, alreadyPaid };
+  }
+
+  private show(applicantId: string) {
+    this.active = applicantId;
+    this.deps.window.select(applicantId);
+  }
+
+  private async openSummary(tab: Tab) {
+    if (this.tabs.get(tab.applicant.id) !== tab) return;
     try {
-      const saved = this.saved!;
+      const saved = tab.saved;
       const summaryUrl = this.deps.summaryLinks.get(saved.applicationId);
-      this.deps.summaryLinks.note(saved.applicationId, summaryUrl ? "Pay: trying the saved link" : "Pay: no saved link, reopening the form");
-      const result = await goToQr(portal.page(), portal.urls, saved, {
+      await openPaymentSummary(tab.page, this.deps.portal.urls, saved, {
         ...(summaryUrl ? { summaryUrl } : {}),
         onSummary: (url) => this.deps.summaryLinks.set(saved.applicationId, url),
         onDirectFailed: (landed, why) => this.deps.summaryLinks.note(saved.applicationId, `saved link refused: landed on ${landed}: ${why}`),
       });
-      if (!this.view) return; // cancelled meanwhile
-      if (result.step === "qr") this.update({ step: "qr", message: undefined, qrExpiresAt: new Date(Date.now() + QR_MINUTES * 60_000).toISOString() });
-      else this.update({ step: "manual", message: `The payment site looked different at “${result.stoppedAt}”. Choose UPI and show the QR in the portal window, then pay.`, qrExpiresAt: undefined });
-      this.startWatching();
+      this.update(tab, { step: "ready", message: undefined });
+      if (this.active === tab.applicant.id) await this.toQr(tab);
     } catch (e) {
-      this.failed(e);
+      this.failed(tab, e);
     }
   }
 
-  /** Show a new QR (the old one expired): a fresh attempt; an unpaid one blocks nothing. */
-  async newQr() {
-    if (!this.saved) return;
-    this.stopWatching();
-    await this.openQr();
+  /** Choosing a tab: show it; one waiting on its summary goes on to the QR. */
+  async select(applicantId: string): Promise<void> {
+    const tab = this.tabs.get(applicantId);
+    if (!tab) return;
+    this.show(applicantId);
+    this.emit();
+    if (tab.view.step === "ready") await this.toQr(tab);
   }
 
-  /** I've paid: check the portal's list now. */
-  async check(): Promise<void> {
-    if (!this.saved || this.checking) return;
-    this.checking = true;
-    const before = this.view?.step;
-    this.update({ step: "checking", message: "Checking the portal…" });
+  private async toQr(tab: Tab) {
+    if (tab.going) return;
+    tab.going = true;
+    this.update(tab, { step: "opening", message: "Going to the QR…" });
     try {
-      const row = await this.findPaid();
-      if (row) await this.finish(row);
-      else this.update({ step: "not_yet", message: "The portal doesn't show this payment yet. It can take a few minutes." });
+      const result = await summaryToQr(tab.page);
+      this.afterGateway(tab, result);
     } catch (e) {
-      if (before) this.update({ step: before === "checking" ? "not_yet" : before });
-      this.failed(e);
+      this.failed(tab, e);
     } finally {
-      this.checking = false;
+      tab.going = false;
     }
   }
 
-  /** The operator closed the portal window while paying: keep checking the list, and let them pay again. */
-  windowClosed() {
-    if (!this.view || !["opening", "qr", "manual"].includes(this.view.step)) return;
-    this.deps.portal.busy = false;
-    this.update({ step: "not_yet", message: "The portal window was closed. If you paid, press Check again; otherwise press Pay again.", qrExpiresAt: undefined });
+  private afterGateway(tab: Tab, result: { step: "qr" } | { step: "manual"; stoppedAt: string }) {
+    if (result.step === "qr") this.update(tab, { step: "qr", message: undefined, qrExpiresAt: new Date(Date.now() + QR_MINUTES * 60_000).toISOString() });
+    else this.update(tab, { step: "manual", message: `The payment site looked different at “${result.stoppedAt}”. Choose UPI and show the QR in this tab, then pay.`, qrExpiresAt: undefined });
+    this.startWatching(tab);
   }
 
-  /** Check payments without being asked (portal window closed, every few minutes). Never throws. */
+  /** Show a new QR (the old one expired), or Try again: a fresh attempt; an unpaid one blocks nothing. */
+  async newQr(applicantId: string): Promise<void> {
+    const tab = this.tabs.get(applicantId);
+    if (!tab || tab.going) return;
+    this.stopWatching(tab);
+    this.show(applicantId);
+    tab.going = true;
+    this.update(tab, { step: "opening", message: "Opening the payment…", qrExpiresAt: undefined });
+    try {
+      const saved = tab.saved;
+      const summaryUrl = this.deps.summaryLinks.get(saved.applicationId);
+      const result = await goToQr(tab.page, this.deps.portal.urls, saved, {
+        ...(summaryUrl ? { summaryUrl } : {}),
+        onSummary: (url) => this.deps.summaryLinks.set(saved.applicationId, url),
+      });
+      this.afterGateway(tab, result);
+    } catch (e) {
+      this.failed(tab, e);
+    } finally {
+      tab.going = false;
+    }
+  }
+
+  /** I've paid / Check again: read the pay slip now. */
+  async check(applicantId: string): Promise<void> {
+    const tab = this.tabs.get(applicantId);
+    if (!tab || tab.checking) return;
+    tab.checking = true;
+    const before = tab.view.step;
+    this.update(tab, { step: "checking", message: "Checking the portal…" });
+    try {
+      const row = await this.findPaid(tab.saved);
+      if (row) await this.finish(tab, row);
+      else this.update(tab, { step: "not_yet", message: "The portal doesn't show this payment yet. It can take a few minutes." });
+    } catch (e) {
+      this.update(tab, { step: before === "checking" ? "not_yet" : before });
+      this.failed(tab, e);
+    } finally {
+      tab.checking = false;
+    }
+  }
+
+  /** Closes one tab: nothing changes for that applicant; the background check still finds a payment. */
+  closeTab(applicantId: string) {
+    const tab = this.tabs.get(applicantId);
+    if (!tab) return;
+    this.stopWatching(tab);
+    this.tabs.delete(applicantId);
+    this.deps.window.close(applicantId);
+    if (this.tabs.size === 0) {
+      this.active = undefined;
+      this.deps.window.closeAll();
+    } else if (this.active === applicantId) {
+      const next = this.current!.tabs[0]!.applicantId;
+      void this.select(next);
+    }
+    this.emit();
+    void this.checkQuietly();
+  }
+
+  /** Closes the payment window and every tab. */
+  cancel() {
+    this.forgetTabs();
+    this.deps.window.closeAll();
+    this.emit();
+    void this.checkQuietly();
+  }
+
+  /** The operator closed the payment window. */
+  windowClosed() {
+    this.forgetTabs();
+    this.emit();
+    void this.checkQuietly();
+  }
+
+  showWindow() {
+    if (this.tabs.size) this.deps.window.show();
+  }
+
+  print(applicantId: string): Promise<void> {
+    return this.deps.window.print(applicantId);
+  }
+
+  /** Prints the application's pay slip (the official receipt) in its own window. */
+  async printReceipt(applicantId: string): Promise<string | undefined> {
+    const tab = this.tabs.get(applicantId);
+    if (!tab) return "This tab is closed.";
+    try {
+      // Reading it first logs the gazette site in for this application, so the slip shows in the new window.
+      const slip = await this.withReader((page) => readPaySlip(page, this.deps.portal.urls, tab.saved));
+      if (!slip.transactionNo) return "The portal shows no payment for this application yet.";
+      await this.deps.window.printAddress(paySlipUrl(this.deps.portal.urls, tab.saved), `Receipt: ${tab.view.name}`);
+      return undefined;
+    } catch (e) {
+      if (e instanceof PortalLoggedOut) {
+        void this.deps.portal.login();
+        return "Log in to Aaple Sarkar, then print the receipt again.";
+      }
+      return e instanceof Error ? e.message : "Couldn't print the receipt.";
+    }
+  }
+
+  private forgetTabs() {
+    for (const tab of this.tabs.values()) this.stopWatching(tab);
+    this.tabs.clear();
+    this.active = undefined;
+  }
+
+  /** Check payments without being asked (window closed, every few minutes). Never throws. */
   async checkQuietly(): Promise<void> {
-    const paying = this.view && !["paid", "failed"].includes(this.view.step);
+    const paying = [...this.tabs.values()].some((t) => !["paid", "failed"].includes(t.view.step));
     if (this.quietRunning || paying || this.deps.submissionRunning() || this.deps.portal.busy) return;
     this.quietRunning = true;
     try {
@@ -174,32 +355,25 @@ export class Payments {
     }
   }
 
-  cancel() {
-    this.stopWatching();
-    this.set(undefined);
-    this.deps.portal.busy = false;
-    this.deps.portal.hide();
+  /** While a tab's QR shows: notice it coming back to the portal, and read the pay slip now and then. */
+  private startWatching(tab: Tab) {
+    this.stopWatching(tab);
+    tab.watch = setInterval(() => void this.tick(tab), WATCH_MS);
   }
 
-  /** While the QR shows: notice the window coming back to the portal, and look at the list now and then. */
-  private startWatching() {
-    this.stopWatching();
-    this.watch = setInterval(() => void this.tick(), WATCH_MS);
+  private stopWatching(tab: Tab) {
+    if (tab.watch) clearInterval(tab.watch);
+    delete tab.watch;
   }
 
-  private stopWatching() {
-    if (this.watch) clearInterval(this.watch);
-    this.watch = undefined;
-  }
-
-  private async tick() {
-    if (!this.view || this.checking || !["qr", "manual", "not_yet"].includes(this.view.step)) return;
-    const back = backOnPortal(await this.deps.portal.page().url(), this.deps.portal.urls);
-    if (back || Date.now() - this.lastListCheck > LIST_EVERY_MS) {
-      this.lastListCheck = Date.now();
-      const row = await this.findPaid().catch(() => undefined);
-      if (row) await this.finish(row);
-      else if (back) this.update({ step: "not_yet", message: "Back on the portal, but it doesn't show this payment yet." });
+  private async tick(tab: Tab) {
+    if (this.tabs.get(tab.applicant.id) !== tab || tab.checking || tab.going || !["qr", "manual", "not_yet"].includes(tab.view.step)) return;
+    const back = backOnPortal(await tab.page.url().catch(() => ""), this.deps.portal.urls);
+    if (back || Date.now() - tab.lastListCheck > LIST_EVERY_MS) {
+      tab.lastListCheck = Date.now();
+      const row = await this.findPaid(tab.saved).catch(() => undefined);
+      if (row) await this.finish(tab, row);
+      else if (back && tab.view.step !== "not_yet") this.update(tab, { step: "not_yet", message: "Back on the portal, but it doesn't show this payment yet." });
     }
   }
 
@@ -207,30 +381,32 @@ export class Payments {
    * Paid or not, from the application's own pay slip on the gazette site (fix of 12 Dec 2026): Aaple
    * Sarkar's list shows only the 5 newest applications, so it can't tell about older ones.
    */
-  private async findPaid(saved: SavedApplication = this.saved!): Promise<Paid | undefined> {
-    return paidFrom(await readPaySlip(this.deps.portal.readerPage(), this.deps.portal.urls, saved));
+  private async findPaid(saved: SavedApplication): Promise<Paid | undefined> {
+    return paidFrom(await this.withReader((page) => readPaySlip(page, this.deps.portal.urls, saved)));
   }
 
-  private async finish(row: Paid) {
-    this.stopWatching();
-    const applicant = this.applicant!;
-    await this.api().recordPayment(applicant.id, { paidOn: row.paidOn, ...(row.transactionNo ? { reference: row.transactionNo } : {}) });
+  /** Records the payment and saves the receipt. Returns whether the receipt was saved. */
+  private async recordPaid(applicant: Applicant, row: Paid): Promise<boolean> {
+    const recorded = await this.api().recordPayment(applicant.id, { paidOn: row.paidOn, ...(row.transactionNo ? { reference: row.transactionNo } : {}) });
     this.deps.changed(applicant.id);
-    const saved = await this.saveReceipt(applicant).catch(() => undefined);
-    this.update({ step: "paid", message: saved ? `Paid on ${row.paidOn}. Receipt saved.` : `Paid on ${row.paidOn}. The receipt couldn't be saved yet: use Receipt on the row.`, qrExpiresAt: undefined });
-    this.deps.portal.busy = false;
-    this.deps.portal.hide();
+    return Boolean(await this.saveReceipt(recorded).catch(() => undefined));
   }
 
-  private failed(e: unknown) {
-    this.stopWatching();
-    this.deps.portal.busy = false;
+  /** Paid: recorded, receipt saved, and the tab stays open on whatever the portal showed, for printing. */
+  private async finish(tab: Tab, row: Paid) {
+    this.stopWatching(tab);
+    const saved = await this.recordPaid(tab.applicant, row);
+    this.update(tab, { step: "paid", message: saved ? `Paid on ${row.paidOn}. Receipt saved.` : `Paid on ${row.paidOn}. The receipt couldn't be saved yet: use Receipt on the row.`, qrExpiresAt: undefined });
+  }
+
+  private failed(tab: Tab, e: unknown) {
+    this.stopWatching(tab);
     if (e instanceof PortalLoggedOut) {
-      this.update({ step: "failed", message: "Log in to Aaple Sarkar first, then Pay again." });
+      this.update(tab, { step: "failed", message: "Log in to Aaple Sarkar first, then Try again." });
       void this.deps.portal.login();
       return;
     }
-    this.update({ step: "failed", message: e instanceof Error ? e.message : "Something went wrong; nothing was paid." });
+    this.update(tab, { step: "failed", message: e instanceof Error ? e.message : "Something went wrong; nothing was paid." });
   }
 
   /**
@@ -288,7 +464,8 @@ export class Payments {
   /** Saves receipt-<application ID>.pdf into the applicant's linked folder, or the app's Receipts folder. */
   private async saveReceipt(applicant: Applicant): Promise<string | undefined> {
     if (!applicant.portal) return undefined;
-    const receipt = await savePaySlip(this.deps.portal.readerPage(), this.deps.portal.urls, { applicationId: applicant.portal.applicationId, districtId: applicant.portal.districtId });
+    const portal = applicant.portal;
+    const receipt = await this.withReader((page) => savePaySlip(page, this.deps.portal.urls, { applicationId: portal.applicationId, districtId: portal.districtId }));
     const linked = await this.deps.keeper.folderOf(applicant.id);
     const folder = linked && existsSync(linked) ? linked : this.deps.receiptsDir;
     await mkdir(folder, { recursive: true });

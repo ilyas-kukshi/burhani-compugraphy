@@ -15,7 +15,7 @@ name: desktop
 on:
   push:
     branches: [main]
-    paths: [apps/desktop/**, packages/**, package.json, package-lock.json]
+    paths: [apps/desktop/**, packages/**, package.json, package-lock.json, .github/workflows/desktop.yml]
   workflow_dispatch:
 
 jobs:
@@ -98,9 +98,11 @@ jobs:
             apps/desktop/release/latest.yml
           retention-days: 30
 
+  # Publishes when Windows built. If the Mac build didn't (e.g. GitHub had no Mac runner free), the release
+  # carries the previous release's Mac files, so Macs keep their update file and stay on that version.
   release:
     needs: [mac, windows]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.AUTO_RELEASE != 'false'))
+    if: always() && needs.windows.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.AUTO_RELEASE != 'false'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -111,11 +113,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
           VERSION: 0.1.${{ github.run_number }}
+          MAC_BUILT: ${{ needs.mac.result == 'success' }}
         run: |
-          ls -la dist
           test -n "$GH_TOKEN" || (echo "The RELEASES_TOKEN secret is missing" && exit 1)
+          MAC_NOTE="Mac: the .dmg for your processor (Apple Silicon: arm64)."
+          if [ "$MAC_BUILT" != "true" ]; then
+            PREVIOUS=$(gh release view --repo ilyas-kukshi/burhani-compugraphy-releases --json tagName --jq .tagName)
+            echo "The Mac build didn't finish; keeping the Mac files of $PREVIOUS"
+            gh release download "$PREVIOUS" --repo ilyas-kukshi/burhani-compugraphy-releases --dir dist \
+              --pattern 'latest-mac.json' --pattern '*.zip' --pattern '*.dmg'
+            test -f dist/latest-mac.json || (echo "$PREVIOUS has no Mac update file" && exit 1)
+            MAC_NOTE="Mac: unchanged from $PREVIOUS (the Mac build didn't run this time)."
+          fi
+          ls -la dist
           gh release create "v$VERSION" dist/* \
             --repo ilyas-kukshi/burhani-compugraphy-releases \
             --title "Burhani Compugraphy $VERSION" \
-            --notes "Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d). Mac: the .dmg for your processor (Apple Silicon: arm64). Windows: the setup .exe." \
+            --notes "Built from ${GITHUB_SHA::7} on $(date -u +%Y-%m-%d). $MAC_NOTE Windows: the setup .exe." \
             --latest

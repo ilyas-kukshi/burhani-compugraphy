@@ -1,6 +1,6 @@
 # Plan 0017: Reason for change of name, with suggestions as you type
 
-Spec: `docs/specs/0017-reason-suggestions.md` (waiting for approval). Tests first at each step.
+Spec: `docs/specs/0017-reason-suggestions.md` (approved 23 Dec 2026; merge waits for Ilyas). Tests first at each step.
 
 ## 1. The reasons and the matching (core `applicant/reasons.ts`)
 

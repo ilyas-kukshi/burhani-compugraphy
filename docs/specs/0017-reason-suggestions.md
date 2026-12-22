@@ -1,6 +1,6 @@
 # Spec 0017: Reason for change of name, with suggestions as you type
 
-Status: **waiting for approval** (2026-12-23)
+Status: **approved** (2026-12-23)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0002 (the one-click **Common reasons** under the reason field).
 

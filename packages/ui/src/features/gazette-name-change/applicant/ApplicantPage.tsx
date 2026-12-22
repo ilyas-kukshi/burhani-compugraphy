@@ -3,7 +3,6 @@ import { ApiConflictError, ApiForbiddenError, ApiSignInRequired, ApiValidationEr
 import { SOURCES, type Applicant, type ApplicantDetails, type ApplicantSummary, type PersonName, type Source } from "@bc/contracts";
 import {
   ADDRESS_MAX,
-  COMMON_REASONS,
   REASON_MAX,
   detailsEditable,
   findDuplicate,
@@ -12,12 +11,15 @@ import {
   formFingerprint,
   formNoLongerMatches,
   fullName,
+  isFinishedReason,
   isValid,
   STAGE_LABELS,
+  suggestReasons,
   validateDetails,
   type DetailField,
 } from "@bc/core";
 import { Button } from "../../../components/Button";
+import { SuggestInput, type Suggestions } from "../../../components/SuggestInput";
 import { useCan, useSession } from "../../../access/SessionContext";
 import { LocationPicker, type LocationSource } from "./LocationPicker";
 import { FormReady } from "./FormReady";
@@ -53,6 +55,9 @@ const NAME_PARTS: Array<{ part: keyof PersonName; label: string }> = [
   { part: "middle", label: "Father's or husband's name" },
   { part: "last", label: "Surname" },
 ];
+
+/** Spec 0017. */
+const REASON_SUGGESTIONS: Suggestions = { suggest: suggestReasons, isFinished: isFinishedReason };
 
 const blank = (): ApplicantDetails => ({
   source: "generated_form",
@@ -351,27 +356,11 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
           <TextField
             label="Reason for change of name"
             value={details.reason}
-            counter={`${details.reason.length} / ${REASON_MAX}`}
+            counter={`${details.reason.trimEnd().length} / ${REASON_MAX}`}
             error={errorFor("reason")}
             onChange={(v) => update({ reason: v.toUpperCase() }, ["reason"])}
             onBlur={() => touch("reason")}
-            after={
-              locked ? undefined : (
-                <div className={styles.quick} role="group" aria-label="Common reasons">
-                  {COMMON_REASONS.map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      className={styles.quickPick}
-                      aria-pressed={details.reason === reason}
-                      onClick={() => update({ reason }, ["reason"])}
-                    >
-                      {reason}
-                    </button>
-                  ))}
-                </div>
-              )
-            }
+            suggestions={REASON_SUGGESTIONS}
           />
           <TextField
             label="Address"
@@ -446,11 +435,11 @@ interface TextFieldProps {
   hint?: ReactNode;
   counter?: string;
   inputMode?: "numeric" | "text";
-  /** Shown below the field and its message, e.g. one-click entries. */
-  after?: ReactNode;
+  /** Offers these in a list while typing. */
+  suggestions?: Suggestions;
 }
 
-function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hint, counter, inputMode, after }: TextFieldProps) {
+function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hint, counter, inputMode, suggestions }: TextFieldProps) {
   const id = useId();
   const describedBy = [error ? `${id}-error` : undefined, !error && hint ? `${id}-hint` : undefined].filter(Boolean).join(" ") || undefined;
   const common = {
@@ -474,7 +463,11 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
           </span>
         )}
       </div>
-      <input {...common} type="text" inputMode={inputMode} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+      {suggestions ? (
+        <SuggestInput {...common} listLabel={`Suggestions: ${label}`} suggestions={suggestions} onChange={onChange} />
+      ) : (
+        <input {...common} type="text" inputMode={inputMode} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+      )}
       {error ? (
         <p id={`${id}-error`} className={styles.error}>
           {error}
@@ -486,7 +479,6 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
           </p>
         )
       )}
-      {after}
     </div>
   );
 }

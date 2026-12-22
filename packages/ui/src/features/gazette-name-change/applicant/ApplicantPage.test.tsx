@@ -16,6 +16,8 @@ beforeAll(() => {
   URL.revokeObjectURL = vi.fn();
 });
 
+const REASON = "Reason for change of name";
+
 function setup(props: Partial<ApplicantPageProps> = {}) {
   const user = userEvent.setup();
   const api = props.api ?? new MockApiClient();
@@ -36,7 +38,7 @@ function setup(props: Partial<ApplicantPageProps> = {}) {
   return { user, api, onDone, onCancel, confirmDiscard };
 }
 
-const field = (name: string) => screen.getByRole("textbox", { name });
+const field = (name: string) => screen.getByRole(name === REASON ? "combobox" : "textbox", { name });
 const ready = () => screen.findByRole("heading", { name: /New applicant|Edit applicant/ });
 
 async function fillValid(user: ReturnType<typeof userEvent.setup>) {
@@ -84,18 +86,35 @@ describe("new applicant", () => {
     expect(field("Old name: Name")).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("fills the reason with one click from the common reasons, and still lets you edit it", async () => {
+  // Spec 0017, acceptance 1, 2 and 7.
+  it("suggests the reason while typing: Tab fills it, typing carries on, and Tab then moves on", async () => {
     const { user } = setup();
     await ready();
-    const quick = screen.getByRole("group", { name: "Common reasons" });
-    await user.click(within(quick).getByRole("button", { name: "SPELL CORRECTION IN SURNAME" }));
-    expect(field("Reason for change of name")).toHaveValue("SPELL CORRECTION IN SURNAME");
-    expect(within(quick).getByRole("button", { name: "SPELL CORRECTION IN SURNAME" })).toHaveAttribute("aria-pressed", "true");
-    await user.click(within(quick).getByRole("button", { name: "DUE TO MARRIAGE" }));
-    expect(field("Reason for change of name")).toHaveValue("DUE TO MARRIAGE");
-    await user.type(field("Reason for change of name"), " with x");
-    expect(field("Reason for change of name")).toHaveValue("DUE TO MARRIAGE WITH X");
-    expect(within(quick).getByRole("button", { name: "DUE TO MARRIAGE" })).toHaveAttribute("aria-pressed", "false");
+    await user.click(field(REASON));
+    await user.keyboard("change in f{Tab}");
+    expect(field(REASON)).toHaveValue("CHANGE IN FIRST NAME ");
+    expect(field(REASON)).toHaveFocus();
+    await user.keyboard("and change in m{Tab}");
+    expect(field(REASON)).toHaveValue("CHANGE IN FIRST NAME AND CHANGE IN MIDDLE NAME ");
+    await user.tab();
+    expect(field("Address")).toHaveFocus();
+    expect(field(REASON)).toHaveValue("CHANGE IN FIRST NAME AND CHANGE IN MIDDLE NAME");
+    expect(screen.getByText("46 / 100")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Common reasons" })).toBeNull();
+  });
+
+  it("fills with Enter without saving, and saves the reason without the space left after it", async () => {
+    const { user, api, onDone } = setup();
+    await ready();
+    await fillValid(user);
+    await user.clear(field(REASON));
+    await user.type(field(REASON), "sp{Tab}and ch{Tab}due to ma{Enter}");
+    expect(field(REASON)).toHaveValue("SPELL CORRECTION IN FIRST NAME AND CHANGE IN MIDDLE NAME DUE TO MARRIAGE ");
+    expect(onDone).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    const saved = await api.getApplicant(onDone.mock.calls[0]![0].id);
+    expect(saved.details.reason).toBe("SPELL CORRECTION IN FIRST NAME AND CHANGE IN MIDDLE NAME DUE TO MARRIAGE");
   });
 
   it("counts the address against the portal's 100 characters", async () => {
@@ -284,6 +303,9 @@ describe("once the portal has the application", () => {
   it("shows the details read-only, saying why", async () => {
     const { user, onCancel } = setup({ applicantId: "ap-10" });
     expect(await screen.findByRole("heading", { name: "Applicant" })).toBeInTheDocument();
+    expect(field(REASON)).toBeDisabled();
+    await user.click(field(REASON));
+    expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.getByRole("note")).toHaveTextContent("Created on the portal as 2651741652239600444521. The app doesn't change details on the portal, so they're read-only here.");
     expect(field("Old name: Surname")).toHaveValue("SHARMA");
     expect(field("Old name: Surname")).toBeDisabled();

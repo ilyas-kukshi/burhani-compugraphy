@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildReference, checkSignatures, boxOnScan } from "./check.js";
 import { findFrame } from "./frame.js";
-import { BOXES, blankForm, faint, sign, speckle, transform } from "./testing.js";
+import { BOXES, PROBE, blankForm, faint, sign, speckle, transform } from "./testing.js";
 
 const blank = blankForm();
 const reference = buildReference(blank, BOXES);
@@ -73,5 +73,35 @@ describe("signature check", () => {
     const area = boxOnScan(transform(blank, { degrees: 2 }), reference, "new_name")!;
     expect(area.width).toBeGreaterThan(500);
     expect(area.height).toBeGreaterThan(80);
+  });
+});
+
+// Spec 0018: scans can be of the official layout or the redrawn one.
+describe("signature check with two layouts", () => {
+  const MOVED = 24;
+  const movedBoxes = BOXES.map((b) => (b.box === "new_name" ? b : { ...b, y0: b.y0 + MOVED, y1: b.y1 + MOVED }));
+  const redrawn = blankForm({ moved: MOVED });
+  const references = [buildReference(blank, BOXES, PROBE), buildReference(redrawn, movedBoxes, PROBE)];
+  const all = ["guardian", "old_name", "new_name"] as const;
+  const check = (scan: ReturnType<typeof blankForm>) =>
+    Object.fromEntries(Object.entries(checkSignatures(scan, references, [...all]).boxes).map(([k, v]) => [k, v!.result]));
+  const allEmpty = { guardian: "empty", old_name: "empty", new_name: "empty" };
+
+  it("never says signed for an unsigned form of either layout, straight or crooked", () => {
+    for (const form of [blank, redrawn]) {
+      expect(check(form)).toEqual(allEmpty);
+      expect(check(speckle(transform(form, { degrees: 1.5, scale: 0.8 })))).toEqual(allEmpty);
+    }
+  });
+
+  it("finds signatures in either layout", () => {
+    expect(check(transform(sign(blank, "old_name"), { degrees: 1 }))).toEqual({ ...allEmpty, old_name: "signed" });
+    expect(check(transform(sign(redrawn, "old_name", { boxes: movedBoxes }), { degrees: 1 }))).toEqual({ ...allEmpty, old_name: "signed" });
+  });
+
+  it("shows the box from the matching layout", () => {
+    const a = boxOnScan(blank, references, "old_name")!;
+    const b = boxOnScan(redrawn, references, "old_name")!;
+    expect(b.y - a.y).toBeCloseTo(MOVED, -1);
   });
 });

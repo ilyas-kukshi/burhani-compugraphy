@@ -2,7 +2,7 @@ import type { ApplicantDetails } from "@bc/contracts";
 import { normalizeDetails } from "../applicant/normalize.js";
 import type { DetailField } from "../applicant/validate.js";
 import { fullName } from "../dashboard/filter.js";
-import { ADDRESS_BLOCK, NAME_SLOTS, NEW_NAME_SLOT, REASON_AREA, type Font, type LineSlot, type WrapArea } from "./fields.js";
+import { ADDRESS_BLOCK, baselineAt, CAP_HEIGHT, NAME_SLOTS, NEW_NAME_SLOT, REASON_AREA, type Font, type LineSlot, type WrapArea } from "./fields.js";
 
 /** Width of `text` in points at `size`, at normal horizontal scale. */
 export type Measure = (text: string, font: Font, size: number) => number;
@@ -27,12 +27,16 @@ export interface FormLayout {
 const SIZE_STEP = 0.5;
 const round = (n: number) => Math.floor(n * 1000) / 1000;
 
-/** Fits one line: narrow first (down to minScale), then shrink (down to minSize). */
+/** Fits one line: narrow first (down to minScale), then shrink (down to minSize). Centred slots centre the text. */
 function fitLine(text: string, slot: LineSlot, measure: Measure): Omit<Placement, "field"> | undefined {
   for (let size = slot.maxSize; size >= slot.minSize - 1e-9; size -= SIZE_STEP) {
     const natural = measure(text, slot.font, size);
     const scale = natural <= slot.width ? 1 : round(slot.width / natural);
-    if (scale >= slot.minScale) return { text, x: slot.x, y: slot.y, size, scale, font: slot.font };
+    if (scale >= slot.minScale) {
+      const x = slot.align === "center" ? slot.x + (slot.width - natural * scale) / 2 : slot.x;
+      const y = slot.middle === undefined ? slot.y : baselineAt(x, slot.middle + (CAP_HEIGHT * size) / 2);
+      return { text, x, y, size, scale, font: slot.font };
+    }
   }
   return undefined;
 }

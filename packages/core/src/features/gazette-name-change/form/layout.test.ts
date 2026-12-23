@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { makeDetails } from "../applicant/testing.js";
-import { ADDRESS_BLOCK, NAME_SLOTS, NEW_NAME_SLOT, REASON_AREA, type LineSlot, type WrapArea } from "./fields.js";
+import { ADDRESS_BLOCK, baselineAt, CAP_HEIGHT, NAME_SLOTS, NEW_NAME_SLOT, REASON_AREA, type LineSlot, type WrapArea } from "./fields.js";
 import { layoutForm, type Measure, type Placement } from "./layout.js";
 import { createMeasure } from "./render.js";
 
@@ -42,7 +42,8 @@ function expectWithinLimits(p: Placement, slot: LineSlot) {
   expect(p.size).toBeLessThanOrEqual(slot.maxSize);
   expect(p.scale).toBeGreaterThanOrEqual(slot.minScale);
   expect(p.scale).toBeLessThanOrEqual(1);
-  expect(p.y).toBe(slot.y);
+  // Centred slots sit the capitals in the middle of the box, whatever the size.
+  expect(p.y).toBeCloseTo(slot.middle === undefined ? slot.y : baselineAt(p.x, slot.middle + (CAP_HEIGHT * p.size) / 2), 5);
 }
 
 // AC 6: each value inside its box; names shrink but not below the minimum; too-long names error;
@@ -61,6 +62,12 @@ describe("layoutForm: names", () => {
     }
   });
 
+  // Spec 0018
+  it("prints names up to 14 pt in boxes about 20 pt tall", () => {
+    const p = one(layoutForm(makeDetails(), measure).placements, "oldName.first");
+    expect(p.size).toBe(14);
+  });
+
   it("narrows, then shrinks, a long multi-word part to fit its box", () => {
     const { placements, errors } = layoutForm(makeDetails({ newName: { first: "MOHAMMED IQBAL ABDUL", last: "SHAIKH" } }), measure);
     expect(errors).toEqual({});
@@ -72,6 +79,29 @@ describe("layoutForm: names", () => {
   it("refuses a part that can't fit even at the minimum, naming the field", () => {
     const { errors } = layoutForm(makeDetails({ oldName: { first: "BALKRISHNA VITTHALRAO MAHADEO DATTATRAY PATIL", last: "SHARMA" } }), measure);
     expect(errors["oldName.first"]).toBe("Too long to fit the form's box.");
+  });
+
+  it("centres every name part in its box, old and new, first, middle and last", () => {
+    const { placements } = layoutForm(makeDetails({ newName: { first: "SUNITA", middle: "ANIL", last: "PAWAR" } }), measure);
+    for (const who of ["oldName", "newName"] as const) {
+      for (const part of ["first", "middle", "last"] as const) {
+        const found = at(placements, `${who}.${part}`);
+        if (found.length === 0) continue;
+        const p = found[0]!;
+        const slot = NAME_SLOTS[who][part];
+        const width = measure(p.text, p.font, p.size) * p.scale;
+        expect(p.x + width / 2).toBeCloseTo(slot.x + slot.width / 2, 2);
+      }
+    }
+  });
+
+  it("keeps a narrowed or shrunk name centred in its box", () => {
+    const { placements } = layoutForm(makeDetails({ newName: { first: "MOHAMMED IQBAL ABDUL", last: "SHAIKH" } }), measure);
+    const p = one(placements, "newName.first");
+    const slot = NAME_SLOTS.newName.first;
+    const width = measure(p.text, p.font, p.size) * p.scale;
+    expect(p.scale < 1 || p.size < slot.maxSize).toBe(true);
+    expect(p.x + width / 2).toBeCloseTo(slot.x + slot.width / 2, 2);
   });
 
   it("leaves an empty middle name box empty", () => {
@@ -97,6 +127,19 @@ describe("layoutForm: corresponding address", () => {
     expect(joined(placements)).toBe("FLAT 12, SAI KRUPA CHS, SECTOR 8, AIROLI, NAVI MUMBAI, PINCODE: 400708, MOBILE NO: 9876543210");
     expectWrapped(block(placements), ADDRESS_BLOCK);
     expect(block(placements)[0]!.size).toBe(ADDRESS_BLOCK.maxSize);
+    expect(block(placements)[0]!.size).toBe(12);
+  });
+
+  // Spec 0018: bigger and further apart; the printed labels stay where they are.
+  it("prints the new name at 12 pt and address lines 14 pt apart", () => {
+    const address = "FLAT NO 1204, B WING, SAI KRUPA CO OP HSG SOCIETY, PLOT 23, SECTOR 8, AIROLI, NAVI MUMBAI THANE WEST";
+    const { placements } = layoutForm(makeDetails({ address }), measure);
+    const name = one(placements, "address.newName");
+    const lines = block(placements);
+    expect(name.size).toBe(12);
+    expect(lines[0]!.size).toBe(12);
+    expect(name.y - lines[0]!.y).toBeCloseTo(13.5, 5);
+    lines.slice(1).forEach((l, i) => expect(lines[i]!.y - l.y).toBeCloseTo(14, 5));
   });
 
   it("lets a 100-character address run onto the next rows at full size, keeping pincode and mobile whole", () => {
@@ -137,6 +180,7 @@ describe("layoutForm: reason", () => {
     const lines = at(placements, "reason");
     expect(lines).toHaveLength(1);
     expect(lines[0]!.x).toBe(194);
+    expect(lines[0]!.size).toBe(10);
     expectWrapped(lines, REASON_AREA);
   });
 

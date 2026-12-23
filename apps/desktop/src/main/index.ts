@@ -7,6 +7,7 @@ import { CHANNELS } from "../bridge.js";
 import { signInThroughBrowser, TokenStore } from "./auth.js";
 import { FolderKeeper } from "./documents.js";
 import { LinkStore } from "./links.js";
+import { LinkStart } from "./linkStart.js";
 import { openSaved, paths, PortalLoggedOut } from "@bc/automation";
 import { Journal } from "./journal.js";
 import { LocationsStore } from "./locationsStore.js";
@@ -96,6 +97,7 @@ function createWindow() {
 app.whenReady().then(async () => {
   const links = new LinkStore(join(data(), "links.json"));
   const keeper = new FolderKeeper(links, () => api, join(data(), "prepared"), (id) => window?.webContents.send(CHANNELS.changed, id));
+  const linkStart = new LinkStart(join(data(), "link-start.txt"));
   clientFor(await tokens().load());
 
   ipcMain.on(CHANNELS.backendUrl, (event) => {
@@ -120,13 +122,16 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle(CHANNELS.view, (_e, id: string) => keeper.view(id));
   ipcMain.handle(CHANNELS.link, async (_e, id: string) => {
-    const current = await keeper.folderOf(id);
+    const startAt = (await keeper.folderOf(id)) ?? (await linkStart.get());
     const picked = await dialog.showOpenDialog(window!, {
       title: "Choose this applicant's documents folder",
       properties: ["openDirectory"],
-      ...(current ? { defaultPath: current } : {}),
+      ...(startAt ? { defaultPath: startAt } : {}),
     });
-    return picked.canceled || !picked.filePaths[0] ? undefined : keeper.link(id, picked.filePaths[0]);
+    const folder = picked.canceled ? undefined : picked.filePaths[0];
+    if (!folder) return undefined;
+    await linkStart.remember(folder);
+    return keeper.link(id, folder);
   });
   ipcMain.handle(CHANNELS.openFolder, async (_e, id: string) => {
     const folder = await keeper.folderOf(id);

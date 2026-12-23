@@ -20,7 +20,7 @@ export const TEXT_ANGLE = Math.atan(SKEW); // radians, counter-clockwise
 const REF_X = 154;
 
 /** PDF y of a baseline that is `fromTopAtRef` pt from the top at REF_X, moved along the scan's slope to x. */
-const baselineAt = (x: number, fromTopAtRef: number) => PAGE.height - (fromTopAtRef - SKEW * (x - REF_X));
+export const baselineAt = (x: number, fromTopAtRef: number) => PAGE.height - (fromTopAtRef - SKEW * (x - REF_X));
 
 export type Font = "bold" | "regular";
 
@@ -35,7 +35,14 @@ export interface LineSlot {
   minSize: number;
   /** Narrowest horizontal scaling allowed (1 = normal width). */
   minScale: number;
+  /** Where the text sits in the slot: left from x (default), or centred across its width. */
+  align?: "left" | "center";
+  /** Points from the top (at REF_X) of the box's middle: capitals are centred on it instead of sitting on y. */
+  middle?: number;
 }
+
+/** Height of a Helvetica capital, as a share of the font size. */
+export const CAP_HEIGHT = 0.718;
 
 /**
  * A wrapped area: lines start at `xFor(i)`, are at most `widthFor(i)` wide, and sit on
@@ -53,32 +60,38 @@ export interface WrapArea {
 
 const PAD = 3; // inner padding inside name boxes
 
-/** Name boxes: columns at 154 / 263.5 / 373.5 / 483 pt; rows 293–305 pt (old) and 317–329 pt (new) from the top. */
-const nameBox = (left: number, right: number, baselineFromTop: number): LineSlot => ({
-  x: left + PAD,
-  y: baselineAt(left + PAD, baselineFromTop),
-  width: right - left - 2 * PAD,
-  font: "bold",
-  maxSize: 9,
-  minSize: 6.5,
-  minScale: 0.7,
-});
+/**
+ * The name table is redrawn with taller rows (spec 0018, redraw.ts): the old-name row grows upwards and
+ * the new-name row downwards by TABLE_GROW. Printed rows were 293.4–305.3 and 316.9–328.7 pt from the top.
+ */
+export const TABLE_GROW = 8.5;
+export const TABLE = {
+  /** Column lines: left edge of the labels, then the three name columns. */
+  columns: [88.3, 153.44, 262.9, 372.85, 482.44],
+  oldRow: { top: 293.4 - TABLE_GROW, bottom: 305.3 },
+  newRow: { top: 316.9, bottom: 328.7 + TABLE_GROW },
+} as const;
 
-const COLUMNS = { first: [154, 263.5], middle: [263.5, 373.5], last: [373.5, 483] } as const;
-const OLD_BASELINE = 302.5;
-const NEW_BASELINE = 326.5;
+const nameBox = (column: 1 | 2 | 3, row: { top: number; bottom: number }): LineSlot => {
+  const x = TABLE.columns[column]! + PAD;
+  const middle = (row.top + row.bottom) / 2;
+  const maxSize = 14;
+  return {
+    x,
+    y: baselineAt(x, middle + (CAP_HEIGHT * maxSize) / 2),
+    width: TABLE.columns[column + 1]! - TABLE.columns[column]! - 2 * PAD,
+    font: "bold",
+    maxSize,
+    minSize: 6.5,
+    minScale: 0.7,
+    align: "center",
+    middle,
+  };
+};
 
 export const NAME_SLOTS = {
-  oldName: {
-    first: nameBox(...COLUMNS.first, OLD_BASELINE),
-    middle: nameBox(...COLUMNS.middle, OLD_BASELINE),
-    last: nameBox(...COLUMNS.last, OLD_BASELINE),
-  },
-  newName: {
-    first: nameBox(...COLUMNS.first, NEW_BASELINE),
-    middle: nameBox(...COLUMNS.middle, NEW_BASELINE),
-    last: nameBox(...COLUMNS.last, NEW_BASELINE),
-  },
+  oldName: { first: nameBox(1, TABLE.oldRow), middle: nameBox(2, TABLE.oldRow), last: nameBox(3, TABLE.oldRow) },
+  newName: { first: nameBox(1, TABLE.newRow), middle: nameBox(2, TABLE.newRow), last: nameBox(3, TABLE.newRow) },
 } as const;
 
 /**
@@ -90,7 +103,7 @@ export const NAME_SLOTS = {
 const REASON = { firstX: 194, otherX: 87.5, right: 522, firstBaseline: 499.5, lastBaseline: 570, leading: 1.25 };
 export const REASON_AREA: WrapArea = {
   font: "regular",
-  maxSize: 8.5,
+  maxSize: 10,
   minSize: 6.5,
   xFor: (i) => (i === 0 ? REASON.firstX : REASON.otherX),
   widthFor: (i) => REASON.right - (i === 0 ? REASON.firstX : REASON.otherX),
@@ -99,29 +112,28 @@ export const REASON_AREA: WrapArea = {
 };
 
 /**
- * Corresponding address. The new name stays on its own line after "New Name :". Address, pincode
- * and mobile are one block that flows across the four rows below (Address, Pincode, Tel. No and
- * Mobile No), after the colons (~148 pt), stopping ~12 pt short of the page border (~528 pt).
+ * Corresponding address. The new name is written after "New Name :", and address, pincode and mobile are
+ * one block of up to four lines below it, after the colons (~148 pt), stopping ~12 pt short of the page
+ * border (~528 pt). The lines are further apart than the printed labels, which stay as they are (spec 0018).
  */
-const ADDRESS = { x: 151, right: 516, newNameBaseline: 657, firstBaseline: 666.75, rowStep: 9.75, rows: 4 };
+const ADDRESS = { x: 151, right: 516, newNameBaseline: 657.5, firstBaseline: 671, lineStep: 14, lines: 4 };
 
 export const NEW_NAME_SLOT: LineSlot = {
   x: ADDRESS.x,
   y: baselineAt(ADDRESS.x, ADDRESS.newNameBaseline),
   width: ADDRESS.right - ADDRESS.x,
   font: "bold",
-  maxSize: 9,
+  maxSize: 12,
   minSize: 7,
   minScale: 0.7,
 };
 
 export const ADDRESS_BLOCK: WrapArea = {
   font: "regular",
-  maxSize: 9,
+  maxSize: 12,
   minSize: 7,
   xFor: () => ADDRESS.x,
   widthFor: () => ADDRESS.right - ADDRESS.x,
-  // Lines follow the printed rows whatever the size, so each row's label still lines up.
-  baselineFor: (i) => baselineAt(ADDRESS.x, ADDRESS.firstBaseline + i * ADDRESS.rowStep),
-  maxLines: () => ADDRESS.rows,
+  baselineFor: (i) => baselineAt(ADDRESS.x, ADDRESS.firstBaseline + i * ADDRESS.lineStep),
+  maxLines: () => ADDRESS.lines,
 };

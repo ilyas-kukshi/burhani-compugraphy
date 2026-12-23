@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { makeDetails } from "../applicant/testing.js";
 import { PAGE } from "./fields.js";
-import { formFileName, renderForm } from "./render.js";
+import { formFileName, renderBlankForm, renderForm } from "./render.js";
 
 const template = new Uint8Array(
   readFileSync(fileURLToPath(new URL("../../../../assets/forms/gazette-name-change/NameChangeAppFormEng.pdf", import.meta.url))),
@@ -34,6 +34,18 @@ describe("renderForm", () => {
     const block = result.placements.filter((p) => p.field === "address.block").map((p) => p.text).join(" ");
     expect(block).toContain("PINCODE: 400708");
     expect(block).toContain("MOBILE NO: 9876543210");
+  });
+
+  // Spec 0018
+  it("can draw the new layout without any values, leaving the official file as it is", async () => {
+    const before = Uint8Array.from(template);
+    const blank = await renderBlankForm(template);
+    const pdf = await PDFDocument.load(blank);
+    expect(pdf.getPageCount()).toBe(1);
+    expect(pdf.getPage(0).getSize()).toEqual({ width: PAGE.width, height: PAGE.height });
+    expect(template).toEqual(before);
+    // The page image is stored once, so the file stays small enough to upload.
+    expect(blank.length).toBeLessThan(template.length * 1.5);
   });
 
   it("names the file after the new name", () => {

@@ -84,6 +84,8 @@ Entry conveniences:
 
 ## The generated form
 
+The layout and text sizes changed in spec 0018; where they differ, spec 0018 applies.
+
 - The template page stays exactly as it is. Text is placed on top of it, in block letters, at fixed
   positions. Nothing on the official page is redrawn or changed.
 - **Fitting**: each value is measured before it's placed.

@@ -1,10 +1,11 @@
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
+import { shrinkPdf } from "./shrinkPdf.js";
 
 /**
  * Prepares files to the portal's limits (spec 0004). Works on copies; originals are never changed.
  *   photo: 160 × 210 JPEG, 5–20 KB, cropped from the centre (a smaller photo is enlarged)
- *   documents: JPG or PDF ≤ 1 MB; numbered pages become one PDF
+ *   documents: JPG or PDF ≤ 1 MB, larger ones shrunk (PDFs: spec 0020); numbered pages become one PDF
  */
 export const PHOTO = { width: 160, height: 210, minBytes: 5 * 1024, maxBytes: 20 * 1024 };
 export const MAX_DOCUMENT_BYTES = 1024 * 1024;
@@ -104,18 +105,26 @@ export async function prepareDocument(files: InputFile[], label: string): Promis
     const [f] = files as [InputFile];
     if (isPdf(f)) {
       if (f.bytes.length <= MAX_DOCUMENT_BYTES) return { ok: true, bytes: f.bytes, type: "pdf", pages: (await PDFDocument.load(f.bytes)).getPageCount() };
-      return { ok: false, message: `${f.name} is ${size(f.bytes.length)}, over the portal's 1 MB. Scan it again at a lower quality, or as JPG.` };
+      const shrunk = await shrinkPdf(f.bytes, MAX_DOCUMENT_BYTES);
+      if (shrunk.ok) return { ok: true, bytes: shrunk.bytes, type: "pdf", pages: shrunk.pages, note: `${size(shrunk.bytes.length)} (was ${size(f.bytes.length)})` };
+      return {
+        ok: false,
+        message:
+          shrunk.reason === "too_big"
+            ? `${f.name} is ${size(f.bytes.length)} and can't be brought under 1 MB without becoming unreadable. Scan it again at a lower quality.`
+            : `${f.name} is ${size(f.bytes.length)}, over the portal's 1 MB. Scan it again at a lower quality, or as JPG.`,
+      };
     }
     const fitted = await fitJpeg(f.bytes, MAX_DOCUMENT_BYTES);
     if (!fitted) return { ok: false, message: `${f.name} can't be brought under 1 MB without becoming unreadable. Scan it again at a lower quality.` };
     return { ok: true, bytes: fitted, type: "jpg", pages: 1, ...(fitted !== f.bytes ? { note: `${size(fitted.length)} (was ${size(f.bytes.length)})` } : {}) };
   }
 
-  // Several pages: one PDF in page order, images squeezed to share what's left of the 1 MB.
-  const pdfBytes = files.filter(isPdf).reduce((n, f) => n + f.bytes.length, 0);
-  const images = files.filter((f) => !isPdf(f));
-  const perImage = images.length ? Math.floor((MAX_DOCUMENT_BYTES * 0.97 - pdfBytes) / images.length) : 0;
-  if (images.length && perImage < 60 * 1024) return { ok: false, message: `The ${label} pages together are over the portal's 1 MB. Scan them again at a lower quality.` };
+  // Several pages: one PDF in page order. JPGs alone share the 1 MB between them; with a PDF among them, the
+  // pages are put together first and the whole is shrunk if it's too large.
+  const withPdf = files.some(isPdf);
+  const perImage = withPdf ? Infinity : Math.floor((MAX_DOCUMENT_BYTES * 0.97) / files.length);
+  if (perImage < 60 * 1024) return { ok: false, message: `The ${label} pages together are over the portal's 1 MB. Scan them again at a lower quality.` };
   const out = await PDFDocument.create();
   for (const f of files) {
     if (isPdf(f)) {
@@ -131,7 +140,11 @@ export async function prepareDocument(files: InputFile[], label: string): Promis
     const page = out.addPage([image.width * scale, image.height * scale]);
     page.drawImage(image, { x: 0, y: 0, width: image.width * scale, height: image.height * scale });
   }
-  const bytes = await out.save();
+  let bytes = await out.save();
+  if (withPdf && bytes.length > MAX_DOCUMENT_BYTES) {
+    const shrunk = await shrinkPdf(bytes, MAX_DOCUMENT_BYTES);
+    if (shrunk.ok) bytes = shrunk.bytes;
+  }
   if (bytes.length > MAX_DOCUMENT_BYTES) return { ok: false, message: `The ${label} pages come to ${size(bytes.length)} together, over 1 MB. Scan them again at a lower quality.` };
   return { ok: true, bytes, type: "pdf", pages: out.getPageCount(), note: `${files.length} pages, ${size(bytes.length)}` };
 }

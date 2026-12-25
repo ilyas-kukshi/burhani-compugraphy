@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiSignInRequired, type ApiClient } from "@bc/api-client";
 import type { Applicant, ApplicantSummary, Batch, DgpsCheckRun, Location, Source, Stage } from "@bc/contracts";
 import {
@@ -39,6 +39,7 @@ import type { DesktopPortal } from "../portal/adapter";
 import { PortalStrip } from "../portal/PortalStrip";
 import { usePortal } from "../portal/usePortal";
 import { StageTabs } from "./StageTabs";
+import type { DashboardView } from "./view";
 import { Connecting, NoApplicants, Unreachable } from "./states";
 import styles from "./Dashboard.module.css";
 
@@ -63,8 +64,11 @@ export interface DashboardProps {
    * batch and starts the run. Rejects with a message to show in the dialog.
    */
   onSubmitToPortal: (applicants: Applicant[], chosen: Record<string, Location>) => Promise<void>;
-  /** Just saved on the applicant page: open on that applicant's tab and show the message. */
-  returnedFrom?: { applicantId: string; message: string };
+  /** Just saved on the applicant page: show the message. A new applicant's tab is opened, without filters. */
+  returnedFrom?: { applicantId: string; message: string; isNew?: boolean };
+  /** Spec 0022: where the operator was in the list; absent on first opening. */
+  initialView?: DashboardView | undefined;
+  onViewChange?: (view: DashboardView) => void;
   /** Desktop: the app changed an applicant in the background (documents, a payment found); reload the list. */
   onApplicantChanged?: (listener: (applicantId: string) => void) => () => void;
   /** Desktop: choose the folder for an applicant, without leaving the Submit window (spec 0021). */
@@ -77,12 +81,16 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready"; app
 
 const LIST_ID = "gazette-applicants";
 
-export function Dashboard({ api, capabilities, portal, locations, onAction, onSecondary, onNewApplicant, onSubmitToPortal, returnedFrom, onApplicantChanged, onLinkFolder }: DashboardProps) {
+export function Dashboard({ api, capabilities, portal, locations, onAction, onSecondary, onNewApplicant, onSubmitToPortal, returnedFrom, initialView, onViewChange, onApplicantChanged, onLinkFolder }: DashboardProps) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
-  const [scope, setScope] = useState<BatchScope>("all");
-  const [stage, setStage] = useState<Stage>("needs_fix");
-  const [source, setSource] = useState<Source | undefined>();
-  const [query, setQuery] = useState("");
+  const [remembered] = useState(() => (returnedFrom?.isNew ? undefined : initialView));
+  const [scope, setScope] = useState<BatchScope>(remembered?.batch ?? "all");
+  const [stage, setStage] = useState<Stage>(remembered?.stage ?? "needs_fix");
+  const [source, setSource] = useState<Source | undefined>(remembered?.source);
+  const [query, setQuery] = useState(remembered?.query ?? "");
+  const [allStages, setAllStages] = useState(remembered?.allStages ?? false);
+  const [movedTo, setMovedTo] = useState<Stage | undefined>();
+  const scrollY = useRef(remembered?.scrollY ?? 0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [paymentsNote, setPaymentsNote] = useState<string | undefined>();
   // Spec 0010: Change a submitted application.
@@ -114,9 +122,14 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
     try {
       const [applicants, batches] = await Promise.all([api.listApplicants(), api.listBatches()]);
       setLoad({ status: "ready", applicants, batches });
-      setScope("all");
       const saved = returnedFrom && applicants.find((a) => a.id === returnedFrom.applicantId);
-      setStage(saved ? saved.stage : openingStage(countByStage(applicants)));
+      if (remembered) {
+        if (remembered.batch !== "all" && !batches.some((b) => b.id === remembered.batch)) setScope("all");
+        const before = saved && remembered.stages.get(saved.id);
+        if (before && before !== saved.stage) setMovedTo(saved.stage);
+      } else {
+        setStage(saved ? saved.stage : openingStage(countByStage(applicants)));
+      }
     } catch (e) {
       // The sign-in ended: sign in again over the page, then load.
       if (e instanceof ApiSignInRequired && sessionRef.current) {
@@ -125,7 +138,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
       }
       setLoad({ status: "error" });
     }
-    // returnedFrom only matters for the first load after coming back, so it isn't a dependency.
+    // returnedFrom and remembered only matter for the first load after coming back, so they aren't dependencies.
   }, [api]);
 
   useEffect(() => {
@@ -180,7 +193,28 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   const all = load.status === "ready" ? load.applicants : [];
   const scoped = useMemo(() => inBatch(all, scope), [all, scope]);
   const counts = useMemo(() => countByStage(scoped), [scoped]);
-  const visible = useMemo(() => filterApplicants(scoped, { query, stage, source }), [scoped, query, stage, source]);
+  const visible = useMemo(() => filterApplicants(scoped, { query, stage, source, allStages }), [scoped, query, stage, source, allStages]);
+  const searching = query.trim() !== "";
+  const elsewhere = useMemo(() => (searching ? filterApplicants(scoped, { query, source }).length - visible.length : 0), [scoped, query, source, searching, visible]);
+
+  // Spec 0022: tell the app where the operator is, for when they come back.
+  const listShown = load.status === "ready" && !showArchived;
+  const stages = useMemo(() => new Map(all.map((a) => [a.id, a.stage])), [all]);
+  const report = useRef(() => {});
+  report.current = () => onViewChange?.({ stage, batch: scope, source, query, allStages, scrollY: scrollY.current, stages });
+  useEffect(() => {
+    if (listShown) report.current();
+  }, [listShown, stage, scope, source, query, allStages, stages]);
+  useLayoutEffect(() => {
+    if (!listShown) return;
+    if (scrollY.current > 0) window.scrollTo(0, scrollY.current);
+    const onScroll = () => {
+      scrollY.current = window.scrollY;
+      report.current();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [listShown]);
   const batchSizes = useMemo(() => {
     const sizes: Record<string, number> = {};
     for (const a of all) if (a.batchId) sizes[a.batchId] = (sizes[a.batchId] ?? 0) + 1;
@@ -190,6 +224,12 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   // Selections that are no longer shown, or no longer ready, don't count.
   const effectiveSelection = pruneSelection(selected, visible);
   const selectedApplicants = visible.filter((a) => effectiveSelection.has(a.id));
+
+  // Choosing a tab also means searching that tab (spec 0022).
+  const selectTab = (next: Stage) => {
+    setStage(next);
+    setAllStages(false);
+  };
 
   const isEmpty = load.status === "ready" && load.applicants.length === 0;
   const header = (
@@ -264,6 +304,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
       {returnedFrom && (
         <p role="status" className={styles.saved}>
           {returnedFrom.message}
+          {movedTo && ` Now in ${STAGE_LABELS[movedTo]}.`}
         </p>
       )}
       {changeNote && (
@@ -284,7 +325,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
             }}
           />
         )}
-        <StageTabs counts={counts} selected={stage} onSelect={setStage} controls={LIST_ID} inactive={query.trim() !== ""} />
+        <StageTabs counts={counts} selected={stage} onSelect={selectTab} controls={LIST_ID} inactive={allStages && searching} />
       </div>
       {capabilities.desktop && portal && (stage === "submitted" || stage === "needs_fix") && (
         <div className={styles.paymentsBar}>
@@ -374,7 +415,10 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         total={scoped.length}
         query={query}
         onQuery={setQuery}
-        searchingAllStages={query.trim() !== ""}
+        stage={stage}
+        allStages={allStages}
+        onAllStages={setAllStages}
+        elsewhere={elsewhere}
         source={source}
         onSource={setSource}
         onClearAll={() => {

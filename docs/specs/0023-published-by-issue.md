@@ -1,6 +1,6 @@
 # Spec 0023: Published and History tabs, by gazette issue
 
-Status: **draft**, waiting for approval. The design was agreed on 2026-12-25.
+Status: **approved** (2026-12-25)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0001 (tabs), spec 0013 (Published tab, gazette pages) and spec 0022 (search on these tabs). Other tabs
 don't change.
@@ -39,7 +39,7 @@ Both tabs have a section per weekly issue, highest batch number first. An issue 
 - In Published, all sections are open. In History, the newest two are open and the rest closed; a click opens or
   closes one.
 - History shows the newest 10 issues. **Show more** adds 10 at a time. This is the only list with Show more.
-- Rows: Sr. No., old and new name, M- number and application number; in History also "Pages made 24 Dec". View on DGPS
+- Applicants are in Sr. No. order. Rows: Sr. No., old and new name, M- number and application number; in History also "Pages made 24 Dec". View on DGPS
   and Archive stay. Stage, Source and Updated are left out here.
 - The batch and source filters still apply.
 

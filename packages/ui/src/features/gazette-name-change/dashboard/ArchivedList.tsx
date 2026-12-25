@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@bc/api-client";
 import type { ApplicantSummary } from "@bc/contracts";
-import { formatApplicationId, formatSerial, fullName, STAGE_LABELS } from "@bc/core";
+import { formatApplicationId, formatSerial, fullName, tabLabel } from "@bc/core";
 import { Button } from "../../../components/Button";
 import styles from "./ArchivedList.module.css";
 
@@ -56,7 +56,7 @@ export function ArchivedList({ api, onBack, onRestored }: Props) {
                   {fullName(a.newName)}
                 </span>
                 <span className={styles.meta}>
-                  {STAGE_LABELS[a.stage]}
+                  {tabLabel(a)}
                   {a.applicationId ? `, ${formatApplicationId(a.applicationId)}` : ""}. Archived by {a.archived?.by.name}
                   {a.archived ? `, ${when.format(new Date(a.archived.at))}` : ""}
                   {a.archived?.reason ? `: ${a.archived.reason}` : ""}
@@ -69,7 +69,7 @@ export function ArchivedList({ api, onBack, onRestored }: Props) {
                   api.restoreApplicant(a.id).then(
                     () => {
                       setItems((current) => (Array.isArray(current) ? current.filter((x) => x.id !== a.id) : current));
-                      onRestored(a, `${fullName(a.newName)} is restored, in ${STAGE_LABELS[a.stage]}.`);
+                      onRestored(a, `${fullName(a.newName)} is restored, in ${tabLabel(a)}.`);
                     },
                     (e: unknown) => setNote(e instanceof Error ? e.message : "Couldn't restore it. Try again."),
                   );

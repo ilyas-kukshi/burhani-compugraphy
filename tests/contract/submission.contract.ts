@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiConflictError, ApiForbiddenError, ApiValidationError } from "@bc/api-client";
+import { ApiConflictError, ApiForbiddenError, ApiNotFoundError, ApiValidationError } from "@bc/api-client";
 import type { DocumentReport } from "@bc/contracts";
 import { formFingerprint } from "@bc/core";
 import { details } from "./fixtures.js";
@@ -335,6 +335,21 @@ export function dgpsContract(name: string, makeWorld: MakeWorld) {
       expect((await api.listApplicants()).find((a) => a.id === paid.id)).toMatchObject({ stage: "published", gazette: { batch: "3389" } });
       expect(await api.recordPayment(paid.id, { paidOn: "12/12/2026" })).toMatchObject({ stage: "published" });
       await expect(api.reportDgpsAnswer(paid.id, { outcome: "pending", gazetteBatch: "3389" })).rejects.toBeInstanceOf(ApiValidationError);
+    });
+
+    // Spec 0023.
+    it("remembers whose gazette pages are made, and can undo it", async () => {
+      const { api, paid } = await paidApplicant();
+      const listed = async () => (await api.listApplicants()).find((a) => a.id === paid.id)!;
+      await expect(api.markGazettePages([paid.id], true)).rejects.toBeInstanceOf(ApiValidationError); // not published
+      await api.reportDgpsAnswer(paid.id, { outcome: "approved", registrationNumber: "M-26516837", message: "Approved.", gazetteBatch: "3389" });
+      expect(await listed()).not.toHaveProperty("gazettePages");
+      await api.markGazettePages([paid.id, paid.id], true);
+      expect(await listed()).toMatchObject({ stage: "published", gazettePages: { at: expect.any(String), by: { name: "Ilyas" } } });
+      await api.markGazettePages([paid.id], false);
+      expect(await listed()).not.toHaveProperty("gazettePages");
+      await expect(api.markGazettePages([], true)).rejects.toBeInstanceOf(ApiValidationError);
+      await expect(api.markGazettePages(["nobody"], true)).rejects.toBeInstanceOf(ApiNotFoundError);
     });
 
     it("rejected: Needs fix with DGPS's message", async () => {

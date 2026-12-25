@@ -1,22 +1,18 @@
 import { useRef, type KeyboardEvent } from "react";
-import { PIPELINE_STAGES, type Stage } from "@bc/contracts";
-import { STAGE_LABELS, type StageCounts } from "@bc/core";
+import { LIST_TABS as TABS, TAB_LABELS, type ListTab, type StageCounts } from "@bc/core";
 import styles from "./StageTabs.module.css";
-
-/** Needs fix first: blocked applicants are what the operator should see first. */
-const TABS: Stage[] = ["needs_fix", ...PIPELINE_STAGES];
 
 interface Props {
   counts: StageCounts;
-  selected: Stage;
-  onSelect: (stage: Stage) => void;
+  selected: ListTab;
+  onSelect: (tab: ListTab) => void;
   /** id of the element the tabs filter (the applicant list). */
   controls: string;
   /** While searching all stages, the selected tab is shown faded: it isn't filtering the results. */
   inactive?: boolean;
 }
 
-/** "Stage name (count)" tabs, Needs fix first. Exactly one is selected; arrow keys move between them. */
+/** "Stage name (count)" tabs, Needs fix first, History last. Exactly one is selected; arrow keys move between them. */
 export function StageTabs({ counts, selected, onSelect, controls, inactive = false }: Props) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -46,7 +42,7 @@ export function StageTabs({ counts, selected, onSelect, controls, inactive = fal
           onClick={() => onSelect(tab)}
           onKeyDown={(e) => onKeyDown(e, i)}
         >
-          {STAGE_LABELS[tab]} <span className={styles.count}>({counts[tab]})</span>
+          {TAB_LABELS[tab]} <span className={styles.count}>({counts[tab]})</span>
         </button>
       ))}
     </div>

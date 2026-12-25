@@ -1,11 +1,13 @@
-import type { ApplicantSummary, PersonName, Source, Stage } from "@bc/contracts";
+import type { ApplicantSummary, PersonName, Source } from "@bc/contracts";
 import { normalizeApplicationId } from "./applicationId.js";
 import { serialFromQuery } from "./serial.js";
 import type { BatchScope } from "./summary.js";
+import { tabOf, type ListTab } from "./tabs.js";
 
 export interface ApplicantFilter {
   query?: string;
-  stage?: Stage | undefined;
+  /** The open tab: a stage, or History. */
+  stage?: ListTab | undefined;
   /** Spec 0022: a non-blank search looks across all stages, ignoring the selected one. */
   allStages?: boolean;
   source?: Source | undefined;
@@ -39,7 +41,7 @@ export function filterApplicants(applicants: ApplicantSummary[], filter: Applica
   const stage = filter.allStages && query.trim() ? undefined : filter.stage;
   return applicants.filter(
     (a) =>
-      (stage === undefined || a.stage === stage) &&
+      (stage === undefined || tabOf(a) === stage) &&
       (source === undefined || a.source === source) &&
       (batchId === "all" || a.batchId === batchId) &&
       matchesQuery(a, query),

@@ -109,6 +109,8 @@ export interface ApplicantSummary {
   serial?: number;
   /** Printed in the weekly gazette (spec 0013): the issue's batch number, as DGPS's status page gives it. */
   gazette?: GazetteRef;
+  /** Their gazette pages were made (spec 0023): they are in the History tab. */
+  gazettePages?: GazettePagesMade;
   /** ISO 8601 timestamp. */
   updatedAt: string;
   /** Who added it; decides "own" for roles scoped to their own applicants (spec 0003). */
@@ -184,6 +186,19 @@ export interface GazetteRef {
   batch: string;
   /** ISO 8601: when the app first saw it published. */
   seenAt: string;
+}
+
+/** When a published applicant's gazette pages were last made, and by whom (spec 0023). */
+export interface GazettePagesMade {
+  /** ISO 8601. */
+  at: string;
+  by: PersonRef;
+}
+
+/** Marks gazette pages as made, or not made after all, for many applicants at once (spec 0023). */
+export interface MarkGazettePagesRequest {
+  ids: string[];
+  made: boolean;
 }
 
 /** One run of the DGPS check by the desktop app: automatic (on opening, then daily) or Check status (spec 0012). */

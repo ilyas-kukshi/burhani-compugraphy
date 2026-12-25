@@ -27,7 +27,7 @@ const all = [ravi, anita, salim];
 const ids = (list: { id: string }[]) => list.map((a) => a.id);
 
 // AC 3: search matches old name, new name (case-insensitive, any part) and application ID (ignoring spaces),
-// across all stages: a non-blank search ignores the selected stage.
+// Spec 0022: within the selected stage, or across all stages when asked.
 describe("filterApplicants: search", () => {
   it("returns everyone for an empty or blank query", () => {
     expect(ids(filterApplicants(all, { query: "" }))).toEqual(ids(all));
@@ -52,12 +52,17 @@ describe("filterApplicants: search", () => {
     expect(ids(filterApplicants(all, { query: "26517 41652" }))).toEqual([ravi.id]);
   });
 
-  it("searches across all stages, ignoring the selected stage", () => {
-    expect(ids(filterApplicants(all, { query: "anita", stage: "submitted" }))).toEqual([anita.id]);
+  it("searches only the selected stage", () => {
+    expect(ids(filterApplicants(all, { query: "anita", stage: "submitted" }))).toEqual([]);
+    expect(ids(filterApplicants(all, { query: "anita", stage: "paid" }))).toEqual([anita.id]);
+  });
+
+  it("searches across all stages when asked, ignoring the selected stage", () => {
+    expect(ids(filterApplicants(all, { query: "anita", stage: "submitted", allStages: true }))).toEqual([anita.id]);
   });
 
   it("applies the stage again when the search is blank", () => {
-    expect(ids(filterApplicants(all, { query: "  ", stage: "paid" }))).toEqual([anita.id]);
+    expect(ids(filterApplicants(all, { query: "  ", stage: "paid", allStages: true }))).toEqual([anita.id]);
   });
 
   it("returns nothing when nothing matches", () => {

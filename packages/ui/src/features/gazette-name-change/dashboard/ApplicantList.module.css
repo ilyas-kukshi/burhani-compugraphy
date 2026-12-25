@@ -225,15 +225,6 @@
   min-width: 25rem;
 }
 
-/* Spec 0021: Ready to submit rows say how the documents are, above the buttons. */
-.readyCell {
-  min-width: 19rem;
-}
-
-.readyCell > button {
-  white-space: nowrap;
-}
-
 .none {
   display: flex;
   align-items: center;
@@ -320,8 +311,7 @@
     display: none !important;
   }
 
-  .checklistCell,
-  .readyCell {
+  .checklistCell {
     min-width: 0;
     padding-top: var(--s2) !important;
   }

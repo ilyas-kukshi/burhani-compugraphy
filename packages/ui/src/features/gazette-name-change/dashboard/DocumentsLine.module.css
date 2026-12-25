@@ -1,13 +1,20 @@
 .lines {
   display: grid;
   gap: 0.1rem;
-  margin-bottom: var(--s1);
+  margin-top: var(--s2);
   text-align: left;
 }
 
 .lines p {
   margin: 0;
   font-size: var(--text-sm);
+}
+
+/* Lined up with the text above it. */
+.lines > button {
+  justify-self: start;
+  min-height: 1.75rem;
+  padding: 0;
 }
 
 .ready {
@@ -27,22 +34,15 @@
     center / 100% no-repeat;
 }
 
-/* A long folder name is cut short; the time always shows. */
+/* A long folder name wraps; the time stays in one piece. */
 .folder {
-  display: flex;
-  min-width: 0;
-  max-width: 24rem;
+  max-width: 32rem;
+  overflow-wrap: anywhere;
   color: var(--ink-2);
 }
 
-.name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .when {
-  flex: none;
+  display: inline-block;
   white-space: pre;
 }
 

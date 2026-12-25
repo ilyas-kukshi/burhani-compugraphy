@@ -180,7 +180,18 @@ describe("layoutForm: reason", () => {
     const lines = at(placements, "reason");
     expect(lines).toHaveLength(1);
     expect(lines[0]!.x).toBe(194);
-    expect(lines[0]!.size).toBe(10);
+    expect(lines[0]!.size).toBe(12);
+    expect(lines[0]!.font).toBe("bold");
+    expectWrapped(lines, REASON_AREA);
+  });
+
+  // Spec 0024
+  it("keeps a reason at the 100-character limit bold at 12 pt", () => {
+    const reason = words.slice(0, 100).trim();
+    const { placements, errors } = layoutForm(makeDetails({ reason }), measure);
+    expect(errors).toEqual({});
+    const lines = at(placements, "reason");
+    expect(lines.every((l) => l.size === 12 && l.font === "bold")).toBe(true);
     expectWrapped(lines, REASON_AREA);
   });
 

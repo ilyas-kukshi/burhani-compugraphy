@@ -32,6 +32,7 @@ export function gazetteSummary(r: GazettePagesResult): string {
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArchivedList } from "./ArchivedList";
 import { BatchSelector } from "./BatchSelector";
+import { MovedBackNotice } from "./MovedBackNotice";
 import { SubmitDialog } from "./SubmitDialog";
 import type { LocationSource } from "../applicant/LocationPicker";
 import type { DesktopPortal } from "../portal/adapter";
@@ -70,6 +71,8 @@ export interface DashboardProps {
   onViewChange?: (view: DashboardView) => void;
   /** Desktop: the app changed an applicant in the background (documents, a payment found); reload the list. */
   onApplicantChanged?: (listener: (applicantId: string) => void) => () => void;
+  /** Desktop: choose the folder for an applicant, without leaving the Submit window (spec 0021). */
+  onLinkFolder?: (applicantId: string) => Promise<unknown>;
 }
 
 export type SecondaryAction = "what_happened" | "open_on_portal";
@@ -78,7 +81,7 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready"; app
 
 const LIST_ID = "gazette-applicants";
 
-export function Dashboard({ api, capabilities, portal, locations, onAction, onSecondary, onNewApplicant, onSubmitToPortal, returnedFrom, initialView, onViewChange, onApplicantChanged }: DashboardProps) {
+export function Dashboard({ api, capabilities, portal, locations, onAction, onSecondary, onNewApplicant, onSubmitToPortal, returnedFrom, initialView, onViewChange, onApplicantChanged, onLinkFolder }: DashboardProps) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [remembered] = useState(() => (returnedFrom?.isNew ? undefined : initialView));
   const [scope, setScope] = useState<BatchScope>(remembered?.batch ?? "all");
@@ -309,6 +312,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           {changeNote}
         </p>
       )}
+      <MovedBackNotice applicants={all} desktop={capabilities.desktop} onAction={onAction} />
       <div className={styles.filters}>
         {load.batches.length > 0 && (
           <BatchSelector
@@ -533,6 +537,8 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           locations={locations}
           onLogin={() => void portal.login()}
           onCancel={() => setConfirming(false)}
+          {...(onLinkFolder ? { onLinkFolder: (id: string) => onLinkFolder(id).then(() => reloadQuietly()) } : {})}
+          onLeaveOut={(id) => setSelected((s) => new Set([...s].filter((x) => x !== id)))}
           onSubmit={async (applicants, chosen) => {
             await onSubmitToPortal(applicants, chosen);
             setConfirming(false);

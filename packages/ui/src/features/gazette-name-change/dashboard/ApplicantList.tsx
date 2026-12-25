@@ -5,7 +5,9 @@ import { CopyNumber } from "../../../components/CopyNumber";
 import { formatSerial, selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { NamePair } from "./NamePair";
+import { DocumentsLine } from "./DocumentsLine";
 import { PreparingChecklist } from "./PreparingChecklist";
+import { useLinkedFolders } from "../documents/adapter";
 import { useCan } from "../../../access/SessionContext";
 import { isAvailable, permissionFor } from "./actions";
 import styles from "./ApplicantList.module.css";
@@ -66,6 +68,7 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 export function ApplicantList(props: Props) {
   const { id, applicants, total, query, onQuery, stage, allStages, onAllStages, elsewhere, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, onPay, onClearSelection } = props;
   const can = useCan();
+  const folders = useLinkedFolders();
   const allButton = useRef<HTMLButtonElement>(null);
   const searching = query.trim() !== "";
   // Selecting is a desktop action: Ready to submit for roles that may submit; Published (gazette pages,
@@ -182,6 +185,21 @@ export function ApplicantList(props: Props) {
                         <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
                       </a>
                       {a.needsFix && <p className={styles.reason}>{a.needsFix.reason}</p>}
+                      {a.stage === "ready_to_submit" && (
+                        <DocumentsLine applicant={a} desktop={onDesktop}>
+                          {onDesktop && folders?.has(a.id) && (
+                            <Button variant="quiet" onClick={() => onAction("view_documents", a)}>
+                              View documents
+                            </Button>
+                          )}
+                          {onDesktop && folders && !folders.has(a.id) && can("applicants.edit", a) && (
+                            <Button variant="quiet" onClick={() => onAction("link_folder", a)}>
+                              Link here
+                            </Button>
+                          )}
+                        </DocumentsLine>
+                      )}
+                      {a.stage === "preparing" && a.movedBack && <p className={styles.reason}>Moved back from Ready to submit. {a.movedBack.reason}</p>}
                       {a.stage === "paid" && dgpsLine(a) && <p className={styles.waiting}>{dgpsLine(a)}</p>}
                       {a.stage === "published" && a.gazette && <p className={styles.waiting}>{publishedLine(a.gazette)}</p>}
                       {gazetteOverdue(a) && <p className={styles.reason}>Not in the gazette 4 weeks after approval. Check with DGPS.</p>}

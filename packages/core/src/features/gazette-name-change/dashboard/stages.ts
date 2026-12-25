@@ -4,6 +4,8 @@ export type NextActionKind =
   | "generate_form"
   | "link_folder"
   | "check_documents"
+  /** Spec 0021: the documents page, when nothing is missing. */
+  | "view_documents"
   | "submit_to_portal"
   | "pay"
   | "view_receipt"
@@ -101,7 +103,7 @@ export function checklistItems(applicant: ApplicantSummary): ChecklistItem[] {
     done: docsDone,
     status: linked ? `${checked} of ${total} checked` : "No folder linked",
     ...(docsDone
-      ? {}
+      ? { action: { kind: "view_documents", label: "View documents" } as NextAction }
       : { action: (linked ? { kind: "check_documents", label: "See what's missing" } : { kind: "link_folder", label: "Link folder" }) as NextAction }),
   });
   return items;

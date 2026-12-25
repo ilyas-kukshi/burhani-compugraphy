@@ -71,6 +71,13 @@ export interface PreparingChecklist {
   };
 }
 
+/** Why a check of the folder took an applicant out of Ready to submit (spec 0021). Never a file or folder name. */
+export interface MovedBack {
+  reason: string;
+  /** ISO 8601: when it left Ready to submit. */
+  at: string;
+}
+
 export interface ApplicantSummary {
   id: string;
   oldName: PersonName;
@@ -81,6 +88,10 @@ export interface ApplicantSummary {
   needsFix?: NeedsFix;
   /** Present for applicants in "preparing". */
   checklist?: PreparingChecklist;
+  /** Present in "ready_to_submit" once a folder was checked: what will be uploaded, and when that was checked (spec 0021). */
+  documentsReady?: { count: number; checkedAt: string };
+  /** A change in the folder took it out of Ready to submit, and it isn't in order again yet (spec 0021). */
+  movedBack?: MovedBack;
   /** Portal application ID, once submitted. Digits only, no spaces. */
   applicationId?: string;
   /** Set once the applicant has been submitted to the portal. */

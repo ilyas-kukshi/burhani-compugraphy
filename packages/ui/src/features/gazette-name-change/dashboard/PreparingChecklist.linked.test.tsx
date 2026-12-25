@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ApplicantSummary } from "@bc/contracts";
-import { LinkedHereContext } from "../documents/adapter";
+import { LinkedFoldersContext } from "../documents/adapter";
 import { PreparingChecklist } from "./PreparingChecklist";
 
 const linked: ApplicantSummary = {
@@ -21,9 +21,9 @@ describe("documents linked elsewhere", () => {
   it("says so on the desktop and offers Link here", async () => {
     const onAction = vi.fn();
     render(
-      <LinkedHereContext.Provider value={new Set(["other"])}>
+      <LinkedFoldersContext.Provider value={new Map([["other", { applicantId: "other", folder: "/c/OTHER" }]])}>
         <PreparingChecklist applicant={linked} desktop onAction={onAction} />
-      </LinkedHereContext.Provider>,
+      </LinkedFoldersContext.Provider>,
     );
     expect(screen.getByText("Linked on another computer")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Link here" }));
@@ -32,9 +32,9 @@ describe("documents linked elsewhere", () => {
 
   it("shows the counts when it's linked on this computer", () => {
     render(
-      <LinkedHereContext.Provider value={new Set(["a1"])}>
+      <LinkedFoldersContext.Provider value={new Map([["a1", { applicantId: "a1", folder: "/c/ANITA PATIL" }]])}>
         <PreparingChecklist applicant={linked} desktop onAction={() => {}} />
-      </LinkedHereContext.Provider>,
+      </LinkedFoldersContext.Provider>,
     );
     expect(screen.getByText("3 of 9 checked")).toBeInTheDocument();
   });

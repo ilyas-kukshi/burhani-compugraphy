@@ -78,7 +78,7 @@ describe("checklistItems", () => {
     expect(items[0]!.status).toBe("1 missing");
     expect(items[1]).toMatchObject({ done: false, status: "Not generated", action: { kind: "generate_form", label: "Generate form" } });
     expect(items[2]).toMatchObject({ done: true, status: "5 of 5 checked" });
-    expect(items[2]!.action).toBeUndefined();
+    expect(items[2]!.action).toEqual({ kind: "view_documents", label: "View documents" }); // spec 0021
   });
 
   it("is empty for applicants that aren't preparing", () => {

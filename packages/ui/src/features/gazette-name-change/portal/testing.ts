@@ -59,7 +59,7 @@ export function samplePortal(initial: PortalState = "ready"): SamplePortal {
     async viewOnDgps(applicationId) {
       sample.calls.push(["viewOnDgps", applicationId]);
     },
-    gazetteResult: { folder: "/Users/sample/Gazette", made: 0, files: 0, problems: [] },
+    gazetteResult: { folder: "/Users/sample/Gazette", made: 0, madeIds: [], files: 0, problems: [] },
     async gazettePages(requests, onProgress) {
       sample.calls.push(["gazettePages", requests]);
       onProgress("Downloading issue 1 of 1…");

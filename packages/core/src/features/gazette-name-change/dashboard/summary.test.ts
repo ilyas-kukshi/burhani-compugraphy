@@ -26,6 +26,7 @@ describe("countByStage", () => {
       paid: 1,
       approved: 0,
       published: 0,
+      history: 0,
       needs_fix: 1,
     });
   });

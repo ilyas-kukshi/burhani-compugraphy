@@ -13,6 +13,8 @@ import {
   dgpsReportedRecord,
   dgpsRunProblem,
   type DgpsAnswer,
+  gazettePagesProblem,
+  gazettePagesRecord,
   ARCHIVED_MESSAGE,
   archivedRecord,
   restoredRecord,
@@ -34,7 +36,7 @@ import {
   type RecordResult,
 } from "@bc/core";
 import type { DgpsCheckRun, RecordPaymentRequest } from "@bc/contracts";
-import type { ConfirmWarningRequest, CreateBatchRequest, DocumentReport, MarkSignatureRequest, PortalAccountInput, SubmissionEvent } from "@bc/contracts";
+import type { ConfirmWarningRequest, CreateBatchRequest, DocumentReport, MarkGazettePagesRequest, MarkSignatureRequest, PortalAccountInput, SubmissionEvent } from "@bc/contracts";
 import { conflict, forbidden, invalid, notFound } from "../../http.js";
 import { ensureSerials } from "./serials.js";
 import { requirePermission, requireSignIn, type AccessDeps } from "../../access/session.js";
@@ -218,6 +220,25 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
       }
     }
     throw conflict();
+  });
+
+  // Spec 0023: whose gazette pages are made. Anyone who sees an applicant may make their pages (spec 0013).
+  router.post("/gazette-pages", requirePermission("applicants.view", roles), async (req, res) => {
+    const problem = gazettePagesProblem(req.body);
+    if (problem) throw invalid({ gazettePages: problem }, problem);
+    const { ids, made } = req.body as MarkGazettePagesRequest;
+    const change = async (id: string) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const found = await store.applicants.byId(id);
+        if (!found || !can(req.person!, "applicants.view", found, roles)) throw notFound();
+        const result = gazettePagesRecord(found, made, context(req));
+        if (!result.ok) throw invalid({}, result.message);
+        if (result.applicant === found || (await store.applicants.replaceIfVersion(result.applicant, found.version))) return;
+      }
+      throw conflict();
+    };
+    for (const id of new Set(ids)) await change(id);
+    res.status(204).end();
   });
 
   router.get("/batches", requirePermission("applicants.view", roles), async (_req, res) => {

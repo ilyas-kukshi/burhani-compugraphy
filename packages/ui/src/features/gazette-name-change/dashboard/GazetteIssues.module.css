@@ -1,0 +1,95 @@
+/* Spec 0023: Published and History, one framed section per weekly gazette issue. */
+.issues {
+  display: grid;
+  gap: var(--s3);
+}
+
+.issue {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  min-height: 3.25rem;
+  padding: var(--s2) var(--s4);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.toggle::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: 0 0.2rem;
+  border-right: 2px solid var(--ink-2);
+  border-bottom: 2px solid var(--ink-2);
+  transform: rotate(-45deg);
+}
+
+.toggle[aria-expanded="true"]::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.about {
+  margin-right: auto;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.make {
+  white-space: nowrap;
+}
+
+.scroller {
+  position: relative;
+  overflow-x: auto;
+  border-top: 1px solid var(--rule);
+}
+
+.table {
+  min-width: 50rem;
+}
+
+.table th,
+.serial {
+  white-space: nowrap;
+}
+
+.actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .scroller {
+    overflow: visible;
+    padding: var(--s3) var(--s3) 0;
+  }
+
+  .table {
+    min-width: 0;
+  }
+}

@@ -13,7 +13,7 @@ import {
   fullName,
   isFinishedReason,
   isValid,
-  STAGE_LABELS,
+  tabLabel,
   suggestReasons,
   validateDetails,
   type DetailField,
@@ -25,7 +25,7 @@ import { LocationPicker, type LocationSource } from "./LocationPicker";
 import { FormReady } from "./FormReady";
 import { ArchiveDialog } from "../dashboard/ArchiveDialog";
 import { CopyNumber } from "../../../components/CopyNumber";
-import { dgpsLine, whenChecked } from "../dashboard/dgpsText";
+import { dgpsLine, shortDay, whenChecked } from "../dashboard/dgpsText";
 import styles from "./ApplicantPage.module.css";
 
 export interface ApplicantPageProps {
@@ -251,7 +251,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
                 <br />
               </>
             )}
-            Stage: {STAGE_LABELS[loaded.applicant.stage]}
+            Stage: {tabLabel(loaded.applicant)}
             <br />
             {loaded.applicant.applicationId && (
               <>
@@ -281,7 +281,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
               onClick={() => {
                 const a = loaded.applicant!;
                 api.restoreApplicant(a.id).then(
-                  (restored) => onDone(restored, `${nameOf(restored)} is restored, in ${STAGE_LABELS[restored.stage]}.`),
+                  (restored) => onDone(restored, `${nameOf(restored)} is restored, in ${tabLabel(restored)}.`),
                   (e: unknown) => setProblem(e instanceof Error ? e.message : "Couldn't restore it. Try again."),
                 );
               }}
@@ -346,7 +346,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
           {nameRow("newName", "New name")}
           {duplicate && (
             <p className={styles.warning} role="status">
-              An applicant with the same old and new name already exists ({fullName(duplicate.newName)}, {STAGE_LABELS[duplicate.stage]}). Save anyway if this is a
+              An applicant with the same old and new name already exists ({fullName(duplicate.newName)}, {tabLabel(duplicate)}). Save anyway if this is a
               different person.
             </p>
           )}
@@ -486,7 +486,7 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
 /** Spec 0012: DGPS's decision in a sentence. */
 function dgpsSentence(a: Applicant): string {
   const d = a.dgps;
-  if (a.stage === "published" && a.gazette) return `In the gazette: batch ${a.gazette.batch}. Make its pages from the Published tab in the desktop app.`;
+  if (a.stage === "published" && a.gazette) return `In the gazette: issue ${a.gazette.batch}. ${a.gazettePages ? `Pages made ${shortDay(a.gazettePages.at)}. Make them again from the History tab in the desktop app.` : "Make its pages from the Published tab in the desktop app."}`;
   if (d?.outcome === "approved") return `Approved by DGPS, checked ${whenChecked(d.checkedAt)}. Next: the gazette.`;
   if (d?.outcome === "rejected") return `Rejected by DGPS, checked ${whenChecked(d.checkedAt)}: ${d.message ?? "no reason given"}`;
   return dgpsLine(a) ?? "Waiting for DGPS's decision. The desktop app checks once a day.";

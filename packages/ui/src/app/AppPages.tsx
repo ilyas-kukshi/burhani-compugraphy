@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApiClient } from "@bc/api-client";
 import { DGPS_STATUS_URL, fullName, roleLabel, type NextActionKind } from "@bc/core";
 import { useSession } from "../access/SessionContext";
 import { AppShell } from "../components/AppShell";
 import { Dashboard } from "../features/gazette-name-change/dashboard/Dashboard";
+import type { DashboardView } from "../features/gazette-name-change/dashboard/view";
 import type { Applicant, ApplicantSummary, Location } from "@bc/contracts";
 import type { DesktopPortal } from "../features/gazette-name-change/portal/adapter";
 import { CheckPortalDialog } from "../features/gazette-name-change/portal/CheckPortalDialog";
@@ -61,7 +62,9 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
   const updatesView = useUpdates(updates);
   const { session, can, signOut } = useSession()!;
   const [route, setRoute] = useState<Route>(() => readRoute(window.location.hash));
-  const [returnedFrom, setReturnedFrom] = useState<{ applicantId: string; message: string } | undefined>();
+  const [returnedFrom, setReturnedFrom] = useState<{ applicantId: string; message: string; isNew: boolean } | undefined>();
+  // Spec 0022: where the operator was in the list, until the app is closed or they sign out.
+  const listView = useRef<DashboardView | undefined>(undefined);
   const [linkedHere, setLinkedHere] = useState<ReadonlySet<string> | undefined>();
   const [open, setOpen] = useState<Open>();
   const [reloadKey, setReloadKey] = useState(0);
@@ -74,6 +77,8 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
   }, []);
   useEffect(() => {
     window.scrollTo(0, 0);
+    // The message from the last save has been read once another page is opened.
+    if (route.page !== "dashboard") setReturnedFrom(undefined);
   }, [route]);
   useEffect(() => {
     if (!documents) return;
@@ -180,6 +185,10 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
               else void portal.openSaved(applicant.id);
             }}
             {...(returnedFrom ? { returnedFrom } : {})}
+            initialView={listView.current}
+            onViewChange={(view) => {
+              listView.current = view;
+            }}
             {...(documents ? { onApplicantChanged: documents.onChange } : {})}
             onAction={onAction}
             onNewApplicant={() => {
@@ -200,7 +209,7 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
               go("#/");
             }}
             onDone={(applicant, message) => {
-              setReturnedFrom({ applicantId: applicant.id, message });
+              setReturnedFrom({ applicantId: applicant.id, message, isNew: !page.id });
               go("#/");
             }}
             onViewOnDgps={(a) => viewOnDgps(a)}

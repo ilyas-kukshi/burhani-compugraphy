@@ -1,6 +1,6 @@
 # Spec 0022: Back keeps your tab, and search says where it looks
 
-Status: **draft**, waiting for approval. The design was agreed on 2026-12-25.
+Status: **approved** (2026-12-25)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0001 (opening tab, search) and spec 0002 (where Save returns to). Website and desktop app.
 

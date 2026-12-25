@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
+import { SOURCES, type ApplicantSummary, type Source, type Stage } from "@bc/contracts";
 import { dgpsLine, gazetteOverdue, publishedLine } from "./dgpsText";
 import { CopyNumber } from "../../../components/CopyNumber";
 import { formatSerial, selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
@@ -24,8 +24,13 @@ interface Props {
   total: number;
   query: string;
   onQuery: (query: string) => void;
-  /** True while a search is entered: results come from every stage, not just the selected tab. */
-  searchingAllStages: boolean;
+  /** The open tab. */
+  stage: Stage;
+  /** Spec 0022: a search looks in every stage, not just the open tab. */
+  allStages: boolean;
+  onAllStages: (all: boolean) => void;
+  /** How many more applicants match the search in other stages. */
+  elsewhere: number;
   source: Source | undefined;
   onSource: (source: Source | undefined) => void;
   onClearAll: () => void;
@@ -59,8 +64,10 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 }
 
 export function ApplicantList(props: Props) {
-  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, onPay, onClearSelection } = props;
+  const { id, applicants, total, query, onQuery, stage, allStages, onAllStages, elsewhere, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, onPay, onClearSelection } = props;
   const can = useCan();
+  const allButton = useRef<HTMLButtonElement>(null);
+  const searching = query.trim() !== "";
   // Selecting is a desktop action: Ready to submit for roles that may submit; Published (gazette pages,
   // spec 0013) for anyone who sees them.
   const mayPick = (a: ApplicantSummary) =>
@@ -76,16 +83,28 @@ export function ApplicantList(props: Props) {
       <div className={styles.toolbar}>
         <h2 id={`${id}-title`} className={styles.title}>
           Applicants <span className={styles.shown}>({applicants.length === total ? total : `${applicants.length} of ${total}`})</span>
-          {searchingAllStages && <span className={styles.scopeNote}>Searching all stages</span>}
         </h2>
         <input
           type="search"
           className={styles.search}
-          placeholder="Search name, Sr. No. or number"
+          placeholder={allStages ? "Search all stages" : `Search in ${STAGE_LABELS[stage]}`}
           aria-label="Search name, Sr. No. or number"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
+        <div role="group" aria-labelledby={`${id}-scope`} className={styles.scope}>
+          <span id={`${id}-scope`} className={styles.scopeLabel}>
+            Search in
+          </span>
+          <div className={styles.scopeSwitch}>
+            <button type="button" className={styles.scopeOption} aria-pressed={!allStages} onClick={() => onAllStages(false)}>
+              {STAGE_LABELS[stage]} only
+            </button>
+            <button ref={allButton} type="button" className={styles.scopeOption} aria-pressed={allStages} onClick={() => onAllStages(true)}>
+              All stages
+            </button>
+          </div>
+        </div>
         <select className={styles.select} aria-label="Source" value={source ?? ""} onChange={(e) => onSource((e.target.value || undefined) as Source | undefined)}>
           <option value="">All sources</option>
           {SOURCES.map((s) => (
@@ -96,7 +115,15 @@ export function ApplicantList(props: Props) {
         </select>
       </div>
 
-      {applicants.length === 0 ? (
+      <p className={styles.found} aria-live="polite">
+        {searching && `${applicants.length} found in ${allStages ? "all stages" : STAGE_LABELS[stage]}`}
+      </p>
+
+      {applicants.length === 0 && !searching && !source ? (
+        <div className={styles.none}>
+          <p>Nothing in {STAGE_LABELS[stage]}.</p>
+        </div>
+      ) : applicants.length === 0 ? (
         <div className={styles.none}>
           <p>No applicants match.</p>
           <Button onClick={onClearAll}>Clear search and filters</Button>
@@ -232,6 +259,19 @@ export function ApplicantList(props: Props) {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {elsewhere > 0 && (
+        <div className={styles.elsewhereBar}>
+          <Button
+            onClick={() => {
+              onAllStages(true);
+              allButton.current?.focus();
+            }}
+          >
+            {elsewhere} more in other stages. Show all
+          </Button>
         </div>
       )}
 

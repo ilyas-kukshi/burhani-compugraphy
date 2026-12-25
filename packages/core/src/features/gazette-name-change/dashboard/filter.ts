@@ -5,8 +5,9 @@ import type { BatchScope } from "./summary.js";
 
 export interface ApplicantFilter {
   query?: string;
-  /** Ignored while a search is entered. */
   stage?: Stage | undefined;
+  /** Spec 0022: a non-blank search looks across all stages, ignoring the selected one. */
+  allStages?: boolean;
   source?: Source | undefined;
   batchId?: BatchScope | undefined;
 }
@@ -31,11 +32,11 @@ function matchesQuery(applicant: ApplicantSummary, rawQuery: string): boolean {
 
 /**
  * Applies search and filters together (AND), keeping the input order.
- * A non-blank search looks across all stages, so the selected stage is ignored while searching.
+ * With allStages, a non-blank search ignores the selected stage; a blank one still applies it.
  */
 export function filterApplicants(applicants: ApplicantSummary[], filter: ApplicantFilter): ApplicantSummary[] {
   const { query = "", source, batchId = "all" } = filter;
-  const stage = query.trim() ? undefined : filter.stage;
+  const stage = filter.allStages && query.trim() ? undefined : filter.stage;
   return applicants.filter(
     (a) =>
       (stage === undefined || a.stage === stage) &&

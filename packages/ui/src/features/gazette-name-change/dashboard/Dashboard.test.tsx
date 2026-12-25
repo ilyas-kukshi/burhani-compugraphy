@@ -448,20 +448,60 @@ describe("batches and search", () => {
     expect(rows()).toHaveLength(7);
   });
 
-  // AC 14: searching shows matches from every stage; clearing returns to the tab.
-  it("searches across all stages by name and application ID, then returns to the tab", async () => {
+  // Spec 0022 AC 9-12.
+  const searchbox = () => screen.getByRole("searchbox", { name: "Search name, Sr. No. or number" });
+  const scopeButton = (name: string) => within(screen.getByRole("group", { name: "Search in" })).getByRole("button", { name });
+
+  it("searches only the open tab, and offers the matches in other stages", async () => {
     const { user } = setup();
     await loaded();
-    const search = screen.getByRole("searchbox", { name: "Search name, Sr. No. or number" });
-    await user.type(search, "verma"); // a Submitted applicant, while the Needs fix tab is open
-    expect(screen.getByText("Searching all stages")).toBeInTheDocument();
+    expect(scopeButton("Needs fix only")).toHaveAttribute("aria-pressed", "true");
+    expect(searchbox()).toHaveAttribute("placeholder", "Search in Needs fix");
+    await user.type(searchbox(), "verma"); // a Submitted applicant, while the Needs fix tab is open
+    expect(screen.queryByRole("table", { name: "Applicants" })).not.toBeInTheDocument();
+    expect(screen.getByText("0 found in Needs fix")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "1 more in other stages. Show all" }));
     expect(rows()).toHaveLength(1);
-    await user.clear(search);
-    await user.type(search, "26521 41882");
+    expect(screen.getByText("1 found in all stages")).toBeInTheDocument();
+    expect(scopeButton("All stages")).toHaveAttribute("aria-pressed", "true");
+    expect(scopeButton("All stages")).toHaveFocus();
+    expect(screen.queryByRole("button", { name: /more in other stages/ })).not.toBeInTheDocument();
+  });
+
+  it("searches every stage with All stages; clicking a tab searches that tab, keeping the text", async () => {
+    const { user } = setup();
+    await loaded();
+    scopeButton("All stages").focus();
+    await user.keyboard("{Enter}");
+    expect(searchbox()).toHaveAttribute("placeholder", "Search all stages");
+    expect(rows()).toHaveLength(8); // nothing typed: still the tab
+    await user.type(searchbox(), "26521 41882");
     expect(rows()).toHaveLength(1);
-    await user.clear(search);
-    expect(screen.queryByText("Searching all stages")).not.toBeInTheDocument();
-    expect(rows()).toHaveLength(8);
+    await user.clear(searchbox());
+    await user.type(searchbox(), "verma");
+    await openTab(user, "Submitted (6)");
+    expect(searchbox()).toHaveValue("verma");
+    expect(scopeButton("Submitted only")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1 found in Submitted")).toBeInTheDocument();
+    await user.clear(searchbox());
+    expect(rows()).toHaveLength(6);
+  });
+
+  it("counts matches elsewhere only inside the selected batch", async () => {
+    const { user } = setup();
+    await loaded();
+    await user.click(screen.getByRole("button", { name: "Batch 4 Dec, 7 applicants" })); // all Paid
+    await user.type(searchbox(), "verma");
+    expect(screen.queryByRole("button", { name: /more in other stages/ })).not.toBeInTheDocument();
+  });
+
+  it("says an empty tab is empty, without offering to clear filters", async () => {
+    const { user } = setup();
+    await loaded();
+    await user.click(screen.getByRole("button", { name: "Batch 4 Dec, 7 applicants" }));
+    await openTab(user, "Needs fix (0)");
+    expect(screen.getByText("Nothing in Needs fix.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear search and filters" })).not.toBeInTheDocument();
   });
 
   it("starts a new applicant from the header", async () => {

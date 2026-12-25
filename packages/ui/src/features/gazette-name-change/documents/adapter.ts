@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { FolderView, SignatureBox, SlotId } from "@bc/contracts";
+import type { FolderView, LinkedFolder, SignatureBox, SlotId } from "@bc/contracts";
 
 /**
  * What the screens may ask of the desktop app about local folders (spec 0004). The desktop app passes
@@ -18,10 +18,10 @@ export interface DesktopDocuments {
   signatureImage(applicantId: string, box: SignatureBox): Promise<string | undefined>;
   /** Called with the applicant's id when its folder changes and has been read again. */
   onChange(listener: (applicantId: string) => void): () => void;
-  /** Applicants whose folder is linked on this computer. */
-  linkedHere(): Promise<string[]>;
+  /** The folders linked on this computer, and when each was last checked (spec 0021). */
+  linkedFolders(): Promise<LinkedFolder[]>;
 }
 
-/** Applicants linked on this computer, for the dashboard's checklist ("Linked on another computer"). */
-export const LinkedHereContext = createContext<ReadonlySet<string> | undefined>(undefined);
-export const useLinkedHere = () => useContext(LinkedHereContext);
+/** Folders linked on this computer, by applicant, for the dashboard; undefined on the website. */
+export const LinkedFoldersContext = createContext<ReadonlyMap<string, LinkedFolder> | undefined>(undefined);
+export const useLinkedFolders = () => useContext(LinkedFoldersContext);

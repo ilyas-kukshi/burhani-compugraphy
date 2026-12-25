@@ -1,6 +1,6 @@
 # Spec 0021: Document status after Ready to submit
 
-Status: **draft**, waiting for approval
+Status: **approved** (2026-12-25)
 Workflow: spec → plan → build (tests first)
 Changes: spec 0001 (dashboard rows), 0004 (documents), 0005 (Submit window). Desktop and web app.
 

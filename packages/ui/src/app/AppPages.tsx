@@ -4,7 +4,7 @@ import { DGPS_STATUS_URL, fullName, roleLabel, type NextActionKind } from "@bc/c
 import { useSession } from "../access/SessionContext";
 import { AppShell } from "../components/AppShell";
 import { Dashboard } from "../features/gazette-name-change/dashboard/Dashboard";
-import type { Applicant, ApplicantSummary, Location } from "@bc/contracts";
+import type { Applicant, ApplicantSummary, LinkedFolder, Location } from "@bc/contracts";
 import type { DesktopPortal } from "../features/gazette-name-change/portal/adapter";
 import { CheckPortalDialog } from "../features/gazette-name-change/portal/CheckPortalDialog";
 import { JournalDialog } from "../features/gazette-name-change/portal/JournalDialog";
@@ -15,7 +15,7 @@ import { useUpdates } from "./updates/useUpdates";
 import { ApplicantPage } from "../features/gazette-name-change/applicant/ApplicantPage";
 import type { LocationSource } from "../features/gazette-name-change/applicant/LocationPicker";
 import { DocumentsPage } from "../features/gazette-name-change/documents/DocumentsPage";
-import { LinkedHereContext, type DesktopDocuments } from "../features/gazette-name-change/documents/adapter";
+import { LinkedFoldersContext, type DesktopDocuments } from "../features/gazette-name-change/documents/adapter";
 import { PeoplePage } from "../people/PeoplePage";
 
 /**
@@ -53,7 +53,7 @@ const go = (hash: string) => {
   window.location.hash = hash;
 };
 
-const DOCUMENT_ACTIONS: NextActionKind[] = ["link_folder", "check_documents", "relink_folder", "replace_scan"];
+const DOCUMENT_ACTIONS: NextActionKind[] = ["link_folder", "check_documents", "view_documents", "relink_folder", "replace_scan"];
 
 type Open = { kind: "check_portal" | "journal"; applicant: ApplicantSummary } | undefined;
 
@@ -62,7 +62,7 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
   const { session, can, signOut } = useSession()!;
   const [route, setRoute] = useState<Route>(() => readRoute(window.location.hash));
   const [returnedFrom, setReturnedFrom] = useState<{ applicantId: string; message: string } | undefined>();
-  const [linkedHere, setLinkedHere] = useState<ReadonlySet<string> | undefined>();
+  const [linkedFolders, setLinkedFolders] = useState<ReadonlyMap<string, LinkedFolder> | undefined>();
   const [open, setOpen] = useState<Open>();
   const [reloadKey, setReloadKey] = useState(0);
   const desktop = Boolean(documents) || previewDesktop;
@@ -77,7 +77,7 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
   }, [route]);
   useEffect(() => {
     if (!documents) return;
-    const load = () => void documents.linkedHere().then((ids) => setLinkedHere(new Set(ids)));
+    const load = () => void documents.linkedFolders().then((list) => setLinkedFolders(new Map(list.map((f) => [f.applicantId, f]))));
     load();
     return documents.onChange(load);
   }, [documents]);
@@ -136,7 +136,7 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
   };
 
   return (
-    <LinkedHereContext.Provider value={linkedHere}>
+    <LinkedFoldersContext.Provider value={linkedFolders}>
       <AppShell
         automations={[{ id: "gazette-name-change", label: "Gazette: change of name", current: onDashboard, onSelect: () => go("#/") }]}
         pages={[
@@ -180,7 +180,7 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
               else void portal.openSaved(applicant.id);
             }}
             {...(returnedFrom ? { returnedFrom } : {})}
-            {...(documents ? { onApplicantChanged: documents.onChange } : {})}
+            {...(documents ? { onApplicantChanged: documents.onChange, onLinkFolder: documents.link } : {})}
             onAction={onAction}
             onNewApplicant={() => {
               setReturnedFrom(undefined);
@@ -231,6 +231,6 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
           }}
         />
       )}
-    </LinkedHereContext.Provider>
+    </LinkedFoldersContext.Provider>
   );
 }

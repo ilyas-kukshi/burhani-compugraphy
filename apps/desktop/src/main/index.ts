@@ -142,7 +142,7 @@ app.whenReady().then(async () => {
     if (path) await shell.openPath(path);
   });
   ipcMain.handle(CHANNELS.signatureImage, (_e, id: string, box: SignatureBox) => keeper.signatureImage(id, box));
-  ipcMain.handle(CHANNELS.linkedHere, async () => Object.keys(await links.all()));
+  ipcMain.handle(CHANNELS.linkedFolders, () => keeper.linked());
 
   // Aaple Sarkar and submitting (spec 0005).
   // BC_PORTAL_AAPLE / BC_PORTAL_GAZETTE point the app at a stand-in portal (reviews and tests only).

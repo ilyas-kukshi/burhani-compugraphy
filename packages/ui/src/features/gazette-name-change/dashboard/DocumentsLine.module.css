@@ -1,0 +1,51 @@
+.lines {
+  display: grid;
+  gap: 0.1rem;
+  margin-bottom: var(--s1);
+  text-align: left;
+}
+
+.lines p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.ready {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.ready::before {
+  content: "";
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--green)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6.2l2 2 4-4.4' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+
+/* A long folder name is cut short; the time always shows. */
+.folder {
+  display: flex;
+  min-width: 0;
+  max-width: 24rem;
+  color: var(--ink-2);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.when {
+  flex: none;
+  white-space: pre;
+}
+
+.elsewhere {
+  color: var(--amber-text);
+}

@@ -102,8 +102,8 @@ export const NAME_SLOTS = {
  */
 const REASON = { firstX: 194, otherX: 87.5, right: 522, firstBaseline: 499.5, lastBaseline: 570, leading: 1.25 };
 export const REASON_AREA: WrapArea = {
-  font: "regular",
-  maxSize: 10,
+  font: "bold",
+  maxSize: 12,
   minSize: 6.5,
   xFor: (i) => (i === 0 ? REASON.firstX : REASON.otherX),
   widthFor: (i) => REASON.right - (i === 0 ? REASON.firstX : REASON.otherX),

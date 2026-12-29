@@ -2,10 +2,14 @@ import { useEffect, useRef } from "react";
 import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
 import { dgpsLine, gazetteOverdue, publishedLine } from "./dgpsText";
 import { CopyNumber } from "../../../components/CopyNumber";
-import { formatSerial, selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, STAGE_LABELS, type NextActionKind } from "@bc/core";
+import { formatSerial, selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, TAB_LABELS, tabLabel, type ListTab, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
+import { GazetteIssues } from "./GazetteIssues";
+import type { IssuesView } from "./view";
 import { NamePair } from "./NamePair";
+import { DocumentsLine } from "./DocumentsLine";
 import { PreparingChecklist } from "./PreparingChecklist";
+import { useLinkedFolders } from "../documents/adapter";
 import { useCan } from "../../../access/SessionContext";
 import { isAvailable, permissionFor } from "./actions";
 import styles from "./ApplicantList.module.css";
@@ -24,8 +28,13 @@ interface Props {
   total: number;
   query: string;
   onQuery: (query: string) => void;
-  /** True while a search is entered: results come from every stage, not just the selected tab. */
-  searchingAllStages: boolean;
+  /** The open tab. */
+  stage: ListTab;
+  /** Spec 0022: a search looks in every stage, not just the open tab. */
+  allStages: boolean;
+  onAllStages: (all: boolean) => void;
+  /** How many more applicants match the search in other stages. */
+  elsewhere: number;
   source: Source | undefined;
   onSource: (source: Source | undefined) => void;
   onClearAll: () => void;
@@ -42,7 +51,17 @@ interface Props {
   onSelectAll: (all: boolean) => void;
   onSubmit: () => void;
   /** Spec 0013: make gazette pages for the selected Published applicants (desktop). */
-  onGazettePages?: () => void;
+  onGazettePages?: (applicants: ApplicantSummary[]) => void;
+  /** Pages are being made. */
+  makingPages: boolean;
+  /** Spec 0023: mark the selected as made (Published) or not made after all (History). */
+  onMarkMade?: (made: boolean) => void;
+  /** Ticks or unticks several at once: a whole gazette issue. */
+  onSelectMany: (ids: string[], on: boolean) => void;
+  issues: IssuesView;
+  onIssues: (view: IssuesView) => void;
+  /** How many of each gazette issue are in Published and in History. */
+  issueSizes: ReadonlyMap<string, { published: number; history: number }>;
   /** Spec 0016: pay the selected Submitted applicants, one tab each (desktop, for those who may pay). */
   onPay?: () => void;
   onClearSelection: () => void;
@@ -59,8 +78,11 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 }
 
 export function ApplicantList(props: Props) {
-  const { id, applicants, total, query, onQuery, searchingAllStages, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, onPay, onClearSelection } = props;
+  const { id, applicants, total, query, onQuery, stage, allStages, onAllStages, elsewhere, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, makingPages, onMarkMade, onSelectMany, issues, onIssues, issueSizes, onPay, onClearSelection } = props;
   const can = useCan();
+  const folders = useLinkedFolders();
+  const allButton = useRef<HTMLButtonElement>(null);
+  const searching = query.trim() !== "";
   // Selecting is a desktop action: Ready to submit for roles that may submit; Published (gazette pages,
   // spec 0013) for anyone who sees them.
   const mayPick = (a: ApplicantSummary) =>
@@ -70,22 +92,39 @@ export function ApplicantList(props: Props) {
   const canSelect = desktop;
   const selectedCount = selected.size;
   const kind = selectionKind(selected, applicants);
+  const forPages = kind === "published" || kind === "history";
+  // Published and History are grouped by gazette issue, except while searching all stages (spec 0023).
+  const issueTab = (stage === "published" || stage === "history") && !(allStages && searching) ? stage : undefined;
+  const nothing =
+    stage === "history" ? "No gazette pages made yet." : stage === "published" && [...issueSizes.values()].some((s) => s.history > 0) ? "All gazette pages are made." : `Nothing in ${TAB_LABELS[stage]}.`;
 
   return (
     <section aria-labelledby={`${id}-title`} className={styles.section}>
       <div className={styles.toolbar}>
         <h2 id={`${id}-title`} className={styles.title}>
           Applicants <span className={styles.shown}>({applicants.length === total ? total : `${applicants.length} of ${total}`})</span>
-          {searchingAllStages && <span className={styles.scopeNote}>Searching all stages</span>}
         </h2>
         <input
           type="search"
           className={styles.search}
-          placeholder="Search name, Sr. No. or number"
+          placeholder={allStages ? "Search all stages" : `Search in ${TAB_LABELS[stage]}`}
           aria-label="Search name, Sr. No. or number"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
+        <div role="group" aria-labelledby={`${id}-scope`} className={styles.scope}>
+          <span id={`${id}-scope`} className={styles.scopeLabel}>
+            Search in
+          </span>
+          <div className={styles.scopeSwitch}>
+            <button type="button" className={styles.scopeOption} aria-pressed={!allStages} onClick={() => onAllStages(false)}>
+              {TAB_LABELS[stage]} only
+            </button>
+            <button ref={allButton} type="button" className={styles.scopeOption} aria-pressed={allStages} onClick={() => onAllStages(true)}>
+              All stages
+            </button>
+          </div>
+        </div>
         <select className={styles.select} aria-label="Source" value={source ?? ""} onChange={(e) => onSource((e.target.value || undefined) as Source | undefined)}>
           <option value="">All sources</option>
           {SOURCES.map((s) => (
@@ -96,11 +135,35 @@ export function ApplicantList(props: Props) {
         </select>
       </div>
 
-      {applicants.length === 0 ? (
+      <p className={styles.found} aria-live="polite">
+        {searching && `${applicants.length} found in ${allStages ? "all stages" : TAB_LABELS[stage]}`}
+      </p>
+
+      {applicants.length === 0 && !searching && !source ? (
+        <div className={styles.none}>
+          <p>{nothing}</p>
+        </div>
+      ) : applicants.length === 0 ? (
         <div className={styles.none}>
           <p>No applicants match.</p>
           <Button onClick={onClearAll}>Clear search and filters</Button>
         </div>
+      ) : issueTab ? (
+        <GazetteIssues
+          id={id}
+          tab={issueTab}
+          applicants={applicants}
+          sizes={issueSizes}
+          searching={searching}
+          view={issues}
+          onView={onIssues}
+          selected={selected}
+          onSelect={onDesktop && onGazettePages ? onSelectMany : undefined}
+          onMake={onDesktop ? onGazettePages : undefined}
+          busy={makingPages}
+          onAction={onAction}
+          onArchive={onArchive}
+        />
       ) : (
         <div className={styles.scroller}>
           <table id={id} className={styles.table} aria-label="Applicants">
@@ -155,13 +218,28 @@ export function ApplicantList(props: Props) {
                         <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
                       </a>
                       {a.needsFix && <p className={styles.reason}>{a.needsFix.reason}</p>}
+                      {a.stage === "ready_to_submit" && (
+                        <DocumentsLine applicant={a} desktop={onDesktop}>
+                          {onDesktop && folders?.has(a.id) && (
+                            <Button variant="quiet" onClick={() => onAction("view_documents", a)}>
+                              View documents
+                            </Button>
+                          )}
+                          {onDesktop && folders && !folders.has(a.id) && can("applicants.edit", a) && (
+                            <Button variant="quiet" onClick={() => onAction("link_folder", a)}>
+                              Link here
+                            </Button>
+                          )}
+                        </DocumentsLine>
+                      )}
+                      {a.stage === "preparing" && a.movedBack && <p className={styles.reason}>Moved back from Ready to submit. {a.movedBack.reason}</p>}
                       {a.stage === "paid" && dgpsLine(a) && <p className={styles.waiting}>{dgpsLine(a)}</p>}
                       {a.stage === "published" && a.gazette && <p className={styles.waiting}>{publishedLine(a.gazette)}</p>}
                       {gazetteOverdue(a) && <p className={styles.reason}>Not in the gazette 4 weeks after approval. Check with DGPS.</p>}
                     </td>
                     <td data-label="Stage">
                       <span className={styles.stage} data-stage={a.stage}>
-                        {STAGE_LABELS[a.stage]}
+                        {tabLabel(a)}
                       </span>
                       {a.updateOnPortal && <span className={styles.update}>Update on portal</span>}
                       {(a.stage === "approved" || a.stage === "published") && a.dgps?.registrationNumber && (
@@ -235,15 +313,33 @@ export function ApplicantList(props: Props) {
         </div>
       )}
 
+      {elsewhere > 0 && (
+        <div className={styles.elsewhereBar}>
+          <Button
+            onClick={() => {
+              onAllStages(true);
+              allButton.current?.focus();
+            }}
+          >
+            {elsewhere} more in other stages. Show all
+          </Button>
+        </div>
+      )}
+
       {desktop && selectedCount > 0 && (
-        <div className={styles.submitBar} role="region" aria-label={kind === "published" ? "Selected for gazette pages" : kind === "submitted" ? "Selected to pay" : "Selected for submission"}>
+        <div className={styles.submitBar} role="region" aria-label={forPages ? "Selected for gazette pages" : kind === "submitted" ? "Selected to pay" : "Selected for submission"}>
           <span className={styles.selectedCount}>{selectedCount} selected</span>
           <Button variant="quiet" onClick={onClearSelection}>
             Clear
           </Button>
-          {kind === "published" ? (
-            <Button variant="primary" onClick={onGazettePages}>
-              Gazette pages ({selectedCount})
+          {forPages && onMarkMade && (
+            <Button disabled={makingPages} onClick={() => onMarkMade(kind === "published")}>
+              {kind === "published" ? "Mark as made" : "Move to Published"}
+            </Button>
+          )}
+          {forPages ? (
+            <Button variant="primary" disabled={makingPages} onClick={() => onGazettePages?.(applicants.filter((a) => selected.has(a.id)))}>
+              {kind === "published" ? "Gazette pages" : "Make again"} ({selectedCount})
             </Button>
           ) : kind === "submitted" ? (
             <Button variant="primary" onClick={onPay}>

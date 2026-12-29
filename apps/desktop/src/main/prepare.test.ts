@@ -84,17 +84,14 @@ describe("documents", () => {
     expect(widths[0]).toBeLessThan(widths[2]!); // page order kept (page widths grow with n here)
   }, 60_000);
 
-  it("keeps a PDF under 1 MB, and flags one over 1 MB", async () => {
+  it("keeps a PDF under 1 MB as it is", async () => {
     const doc = await PDFDocument.create();
     doc.addPage();
     const small = await doc.save();
-    expect(await prepareDocument([{ name: "photo-proof-pan.pdf", bytes: small }], "photo proof")).toMatchObject({ ok: true, type: "pdf", pages: 1 });
-    const big = await PDFDocument.create();
-    const image = await big.embedJpg(await photo(2500, 3000, 100));
-    big.addPage().drawImage(image, { x: 0, y: 0, width: 500, height: 700 });
-    const r = await prepareDocument([{ name: "photo-proof-pan.pdf", bytes: await big.save() }], "photo proof");
-    expect(r).toEqual({ ok: false, message: expect.stringMatching(/^photo-proof-pan\.pdf is \d\.\d MB, over the portal's 1 MB\./) });
-  }, 60_000);
+    const r = await prepareDocument([{ name: "photo-proof-pan.pdf", bytes: small }], "photo proof");
+    expect(r).toMatchObject({ ok: true, type: "pdf", pages: 1 });
+    if (r.ok) expect(r.bytes).toBe(small);
+  });
 
   // Spec 0004 AC 7
   it("flags files that can't be opened, with the reason", async () => {

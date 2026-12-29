@@ -127,7 +127,7 @@ export async function makeGazettePages(bridge: DesktopBridge["portal"], requests
     progress(`Finding ${group.length} applicant${group.length === 1 ? "" : "s"} in batch ${batch}…`);
     found.push(...(await fromIssue(bytes, group, problems, progress)));
   }
-  if (!found.length) return { folder, made: 0, files: 0, problems };
+  if (!found.length) return { folder, made: 0, madeIds: [], files: 0, problems };
   progress("Making the PDFs…");
   const order = new Map(requests.map((r, n) => [r.id, n]));
   found.sort((a, b) => order.get(a.request.id)! - order.get(b.request.id)!);
@@ -142,5 +142,5 @@ export async function makeGazettePages(bridge: DesktopBridge["portal"], requests
   files.push({ name: `Gazette pages ${today()} (${found.length} applicant${found.length === 1 ? "" : "s"})`, bytes: await combined.save() });
   progress("Saving…");
   await bridge.gazetteSave(folder, files);
-  return { folder, made: found.length, files: files.length, problems };
+  return { folder, made: found.length, madeIds: found.map((f) => f.request.id), files: files.length, problems };
 }

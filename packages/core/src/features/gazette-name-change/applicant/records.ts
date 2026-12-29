@@ -1,5 +1,5 @@
 import type { Applicant, ApplicantDetails, ApplicantSummary, ConfirmWarningRequest, DocumentReport, MarkSignatureRequest, PersonRef } from "@bc/contracts";
-import { reconcileStage } from "../documents/readiness.js";
+import { movedBackAfter, reconcileStage } from "../documents/readiness.js";
 import { normalizeDetails } from "./normalize.js";
 import { checklistFor, detailsEditable, formNoLongerMatches, stageAfterEdit, STAGE_FOR_NEW_APPLICANT } from "./stages.js";
 import { isValid, validateDetails } from "./validate.js";
@@ -99,7 +99,8 @@ const documentsOf = (a: Applicant) => a.documents ?? { confirmations: [], signat
  * arrive in the background and mustn't make someone's open edit look out of date.
  */
 export function documentsReportedRecord(current: Applicant, report: DocumentReport, { now }: Pick<ChangeContext, "now">): Applicant {
-  return reconcileStage({ ...current, documents: { ...documentsOf(current), report, reportedAt: now } });
+  const updated = reconcileStage({ ...current, documents: { ...documentsOf(current), report, reportedAt: now } });
+  return movedBackAfter(current, updated, now); // spec 0021
 }
 
 /** The operator confirmed a warning; replaces any earlier confirmation of the same rule. */
@@ -122,6 +123,13 @@ export function signatureMarkedRecord(current: Applicant, { box, scan, signed }:
 
 /** The list view of an applicant. */
 export function summaryOf(applicant: Applicant): ApplicantSummary {
-  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, updatedBy: _ub, documents: _docs, portal: _p, submission: _s, payment: _pay, portalUpdate, ...summary } = applicant;
-  return portalUpdate ? { ...summary, updateOnPortal: { edited: portalUpdate.edited } } : summary;
+  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, updatedBy: _ub, documents, portal: _p, submission: _s, payment: _pay, portalUpdate, ...summary } = applicant;
+  const report = documents?.report;
+  return {
+    ...summary,
+    ...(summary.stage === "ready_to_submit" && report?.folderFound && documents?.reportedAt
+      ? { documentsReady: { count: report.slots.length, checkedAt: documents.reportedAt } }
+      : {}),
+    ...(portalUpdate ? { updateOnPortal: { edited: portalUpdate.edited } } : {}),
+  };
 }

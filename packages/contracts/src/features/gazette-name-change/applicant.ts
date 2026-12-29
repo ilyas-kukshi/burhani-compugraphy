@@ -71,6 +71,13 @@ export interface PreparingChecklist {
   };
 }
 
+/** Why a check of the folder took an applicant out of Ready to submit (spec 0021). Never a file or folder name. */
+export interface MovedBack {
+  reason: string;
+  /** ISO 8601: when it left Ready to submit. */
+  at: string;
+}
+
 export interface ApplicantSummary {
   id: string;
   oldName: PersonName;
@@ -81,6 +88,10 @@ export interface ApplicantSummary {
   needsFix?: NeedsFix;
   /** Present for applicants in "preparing". */
   checklist?: PreparingChecklist;
+  /** Present in "ready_to_submit" once a folder was checked: what will be uploaded, and when that was checked (spec 0021). */
+  documentsReady?: { count: number; checkedAt: string };
+  /** A change in the folder took it out of Ready to submit, and it isn't in order again yet (spec 0021). */
+  movedBack?: MovedBack;
   /** Portal application ID, once submitted. Digits only, no spaces. */
   applicationId?: string;
   /** Set once the applicant has been submitted to the portal. */
@@ -98,6 +109,8 @@ export interface ApplicantSummary {
   serial?: number;
   /** Printed in the weekly gazette (spec 0013): the issue's batch number, as DGPS's status page gives it. */
   gazette?: GazetteRef;
+  /** Their gazette pages were made (spec 0023): they are in the History tab. */
+  gazettePages?: GazettePagesMade;
   /** ISO 8601 timestamp. */
   updatedAt: string;
   /** Who added it; decides "own" for roles scoped to their own applicants (spec 0003). */
@@ -173,6 +186,19 @@ export interface GazetteRef {
   batch: string;
   /** ISO 8601: when the app first saw it published. */
   seenAt: string;
+}
+
+/** When a published applicant's gazette pages were last made, and by whom (spec 0023). */
+export interface GazettePagesMade {
+  /** ISO 8601. */
+  at: string;
+  by: PersonRef;
+}
+
+/** Marks gazette pages as made, or not made after all, for many applicants at once (spec 0023). */
+export interface MarkGazettePagesRequest {
+  ids: string[];
+  made: boolean;
 }
 
 /** One run of the DGPS check by the desktop app: automatic (on opening, then daily) or Check status (spec 0012). */

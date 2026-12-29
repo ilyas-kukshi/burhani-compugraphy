@@ -1,6 +1,6 @@
 import type { PayStartResult, PayWindowView, UpdateState } from "@bc/contracts";
 import type { DgpsCheckRun } from "@bc/contracts";
-import type { FolderView, InterruptedRun, JournalLine, LiveLists, PortalState, RunView, SignatureBox, SlotId } from "@bc/contracts";
+import type { FolderView, InterruptedRun, JournalLine, LinkedFolder, LiveLists, PortalState, RunView, SignatureBox, SlotId } from "@bc/contracts";
 
 /**
  * The only things the app's screens can ask of the computer (spec 0004), exposed by the preload script
@@ -20,7 +20,7 @@ export interface DesktopBridge {
     openFolder(applicantId: string): Promise<void>;
     viewPrepared(applicantId: string, slot: SlotId): Promise<void>;
     signatureImage(applicantId: string, box: SignatureBox): Promise<string | undefined>;
-    linkedHere(): Promise<string[]>;
+    linkedFolders(): Promise<LinkedFolder[]>;
     /** Returns a function that stops listening. */
     onChange(listener: (applicantId: string) => void): () => void;
   };
@@ -101,7 +101,7 @@ export const CHANNELS = {
   openFolder: "documents:open-folder",
   viewPrepared: "documents:view-prepared",
   signatureImage: "documents:signature-image",
-  linkedHere: "documents:linked-here",
+  linkedFolders: "documents:linked-folders",
   changed: "documents:changed",
   updatesState: "updates:state",
   updatesChanged: "updates:changed",

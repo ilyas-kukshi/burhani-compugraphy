@@ -25,6 +25,8 @@ export interface TemplateReference {
   /** Frame height ÷ width on the blank form. */
   aspect: number;
   boxes: ReferenceBox[];
+  /** A region of printed text only, used to tell the layouts apart (spec 0018). */
+  probe?: Omit<ReferenceBox, "box">;
 }
 
 export interface BoxResult {
@@ -60,46 +62,80 @@ const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCo
  * Builds the reference from the blank form (run once by scripts/build-template-reference.mjs; also used
  * by tests on synthetic forms). Boxes are given in the blank form's pixels.
  */
-export function buildReference(blank: Gray, boxes: Array<{ box: SignatureBox; x0: number; y0: number; x1: number; y1: number }>): TemplateReference {
+type Rect = { x0: number; y0: number; x1: number; y1: number };
+
+export function buildReference(blank: Gray, boxes: Array<{ box: SignatureBox } & Rect>, probe?: Rect): TemplateReference {
   const frame = findFrame(blank);
   if (!frame) throw new Error("Can't find the frame on the blank form.");
   const threshold = inkThreshold(blank);
   const frameWidth = frame.right - frame.left;
+  const sample = ({ x0, y0, x1, y1 }: Rect): Omit<ReferenceBox, "box"> => {
+    const a = pointOnFrame(frame, x0, y0);
+    const b = pointOnFrame(frame, x1, y1);
+    const cols = Math.max(8, Math.round((b.u - a.u) * GRID_PER_FRAME_WIDTH));
+    const rows = Math.max(4, Math.round(((b.v - a.v) * (frame.bottom - frame.top) * GRID_PER_FRAME_WIDTH) / frameWidth));
+    const ink = new Uint8Array(cols * rows);
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const p = pointOnImage(frame, a.u + ((i + 0.5) / cols) * (b.u - a.u), a.v + ((j + 0.5) / rows) * (b.v - a.v));
+        if (at(blank, p.x, p.y) < threshold) ink[j * cols + i] = 1;
+      }
+    }
+    // Grow the ink by SLACK cells.
+    const bits = new Uint8Array(Math.ceil((cols * rows) / 8));
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        let near = false;
+        for (let dj = -SLACK; dj <= SLACK && !near; dj++) {
+          for (let di = -SLACK; di <= SLACK && !near; di++) {
+            const jj = j + dj;
+            const ii = i + di;
+            if (jj >= 0 && ii >= 0 && jj < rows && ii < cols && ink[jj * cols + ii]) near = true;
+          }
+        }
+        if (near) bits[(j * cols + i) >> 3]! |= 1 << ((j * cols + i) & 7);
+      }
+    }
+    return { u0: a.u, v0: a.v, u1: b.u, v1: b.v, cols, rows, mask: toBase64(bits) };
+  };
   return {
     aspect: (frame.bottom - frame.top) / frameWidth,
-    boxes: boxes.map(({ box, x0, y0, x1, y1 }) => {
-      const a = pointOnFrame(frame, x0, y0);
-      const b = pointOnFrame(frame, x1, y1);
-      const cols = Math.max(8, Math.round((b.u - a.u) * GRID_PER_FRAME_WIDTH));
-      const rows = Math.max(4, Math.round(((b.v - a.v) * (frame.bottom - frame.top) * GRID_PER_FRAME_WIDTH) / frameWidth));
-      const ink = new Uint8Array(cols * rows);
-      for (let j = 0; j < rows; j++) {
-        for (let i = 0; i < cols; i++) {
-          const p = pointOnImage(frame, a.u + ((i + 0.5) / cols) * (b.u - a.u), a.v + ((j + 0.5) / rows) * (b.v - a.v));
-          if (at(blank, p.x, p.y) < threshold) ink[j * cols + i] = 1;
-        }
-      }
-      // Grow the ink by SLACK cells.
-      const bits = new Uint8Array(Math.ceil((cols * rows) / 8));
-      for (let j = 0; j < rows; j++) {
-        for (let i = 0; i < cols; i++) {
-          let near = false;
-          for (let dj = -SLACK; dj <= SLACK && !near; dj++) {
-            for (let di = -SLACK; di <= SLACK && !near; di++) {
-              const jj = j + dj;
-              const ii = i + di;
-              if (jj >= 0 && ii >= 0 && jj < rows && ii < cols && ink[jj * cols + ii]) near = true;
-            }
-          }
-          if (near) bits[(j * cols + i) >> 3]! |= 1 << ((j * cols + i) & 7);
-        }
-      }
-      return { box, u0: a.u, v0: a.v, u1: b.u, v1: b.v, cols, rows, mask: toBase64(bits) };
-    }),
+    boxes: boxes.map(({ box, ...rect }) => ({ box, ...sample(rect) })),
+    ...(probe ? { probe: sample(probe) } : {}),
   };
 }
 
-export function checkSignatures(scan: Gray, reference: TemplateReference, wanted: SignatureBox[]): SignatureCheck {
+/** How much of the scan's ink in `area` the blank form doesn't have, and how much ink there is. */
+function newInk(scan: Gray, frame: Frame, threshold: number, area: Omit<ReferenceBox, "box">) {
+  const mask = fromBase64(area.mask);
+  let extra = 0;
+  let total = 0;
+  for (let j = 0; j < area.rows; j++) {
+    for (let i = 0; i < area.cols; i++) {
+      const k = j * area.cols + i;
+      const p = pointOnImage(frame, area.u0 + ((i + 0.5) / area.cols) * (area.u1 - area.u0), area.v0 + ((j + 0.5) / area.rows) * (area.v1 - area.v0));
+      if (at(scan, p.x, p.y) >= threshold) continue;
+      total++;
+      if (!(mask[k >> 3]! & (1 << (k & 7)))) extra++;
+    }
+  }
+  return { extra, total };
+}
+
+/** The layout whose printed text explains the scan best; the first when there's nothing to compare. */
+function matchingReference(scan: Gray, frame: Frame, references: TemplateReference | TemplateReference[]): TemplateReference {
+  const all = Array.isArray(references) ? references : [references];
+  const threshold = inkThreshold(scan);
+  const unexplained = (r: TemplateReference) => {
+    if (!r.probe) return 1;
+    const { extra, total } = newInk(scan, frame, threshold, r.probe);
+    return total ? extra / total : 1;
+  };
+  const scores = all.map(unexplained);
+  return all[scores.indexOf(Math.min(...scores))]!;
+}
+
+export function checkSignatures(scan: Gray, references: TemplateReference | TemplateReference[], wanted: SignatureBox[]): SignatureCheck {
   const unclear = (problem: NonNullable<SignatureCheck["problem"]>): SignatureCheck => ({
     problem,
     boxes: Object.fromEntries(wanted.map((b) => [b, { result: "unclear", ink: 0 }])),
@@ -108,6 +144,7 @@ export function checkSignatures(scan: Gray, reference: TemplateReference, wanted
   if (paper - ink < MIN_CONTRAST) return unclear("faint");
   const frame: Frame | undefined = findFrame(scan);
   if (!frame) return unclear("no_form");
+  const reference = matchingReference(scan, frame, references);
   const aspect = (frame.bottom - frame.top) / (frame.right - frame.left);
   if (Math.abs(aspect / reference.aspect - 1) > MAX_SHAPE_DIFFERENCE) return unclear("wrong_shape");
 
@@ -119,16 +156,7 @@ export function checkSignatures(scan: Gray, reference: TemplateReference, wanted
       boxes[name] = { result: "unclear", ink: 0 };
       continue;
     }
-    const mask = fromBase64(ref.mask);
-    let extra = 0;
-    for (let j = 0; j < ref.rows; j++) {
-      for (let i = 0; i < ref.cols; i++) {
-        const k = j * ref.cols + i;
-        if (mask[k >> 3]! & (1 << (k & 7))) continue;
-        const p = pointOnImage(frame, ref.u0 + ((i + 0.5) / ref.cols) * (ref.u1 - ref.u0), ref.v0 + ((j + 0.5) / ref.rows) * (ref.v1 - ref.v0));
-        if (at(scan, p.x, p.y) < threshold) extra++;
-      }
-    }
+    const { extra } = newInk(scan, frame, threshold, ref);
     const share = extra / (ref.cols * ref.rows);
     boxes[name] = { result: share >= SIGNED_AT ? "signed" : share < EMPTY_BELOW ? "empty" : "unclear", ink: share };
   }
@@ -136,10 +164,11 @@ export function checkSignatures(scan: Gray, reference: TemplateReference, wanted
 }
 
 /** The image area of a box on a scan, for showing it cropped to the operator. */
-export function boxOnScan(scan: Gray, reference: TemplateReference, box: SignatureBox): { x: number; y: number; width: number; height: number } | undefined {
+export function boxOnScan(scan: Gray, references: TemplateReference | TemplateReference[], box: SignatureBox): { x: number; y: number; width: number; height: number } | undefined {
   const frame = findFrame(scan);
-  const ref = reference.boxes.find((b) => b.box === box);
-  if (!frame || !ref) return undefined;
+  if (!frame) return undefined;
+  const ref = matchingReference(scan, frame, references).boxes.find((b) => b.box === box);
+  if (!ref) return undefined;
   const corners = [pointOnImage(frame, ref.u0, ref.v0), pointOnImage(frame, ref.u1, ref.v0), pointOnImage(frame, ref.u0, ref.v1), pointOnImage(frame, ref.u1, ref.v1)];
   const x = Math.max(0, Math.floor(Math.min(...corners.map((c) => c.x))));
   const y = Math.max(0, Math.floor(Math.min(...corners.map((c) => c.y))));

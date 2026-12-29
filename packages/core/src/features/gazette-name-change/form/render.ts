@@ -18,6 +18,7 @@ import type { ApplicantDetails } from "@bc/contracts";
 import { normalizeDetails } from "../applicant/normalize.js";
 import { fullName } from "../dashboard/filter.js";
 import { TEXT_ANGLE, type Font } from "./fields.js";
+import { drawBlankForm } from "./redraw.js";
 import { layoutForm, type FormLayout, type Measure, type Placement } from "./layout.js";
 
 export type RenderResult =
@@ -45,17 +46,31 @@ export function formFileName(details: ApplicantDetails): string {
   return `Application form - ${fullName(normalizeDetails(details).newName)}.pdf`;
 }
 
+/** A new one-page PDF holding the official form in the app's layout, with nothing filled in. */
+async function blankDocument(templateBytes: Uint8Array) {
+  const source = await PDFDocument.load(templateBytes);
+  const doc = await PDFDocument.create();
+  const original = source.getPage(0);
+  const page = doc.addPage([original.getWidth(), original.getHeight()]);
+  drawBlankForm(page, await doc.embedPage(original));
+  return { doc, page };
+}
+
+/** The blank form in the app's layout (spec 0018), e.g. for the signature check's reference. */
+export async function renderBlankForm(templateBytes: Uint8Array): Promise<Uint8Array> {
+  return (await blankDocument(templateBytes)).doc.save();
+}
+
 /**
- * Writes the details onto the official template and returns the PDF (spec 0002).
- * The template page is kept as it is; text is drawn on top. Runs in the browser and in Node.
+ * Writes the details onto the form (spec 0002, layout from spec 0018) and returns the PDF.
+ * The official template file isn't changed. Runs in the browser and in Node.
  */
 export async function renderForm(templateBytes: Uint8Array, details: ApplicantDetails): Promise<RenderResult> {
-  const doc = await PDFDocument.load(templateBytes);
+  const { doc, page } = await blankDocument(templateBytes);
   const fonts = await embedFonts(doc);
   const layout = layoutForm(details, measureWith(fonts));
   if (Object.keys(layout.errors).length > 0) return { ok: false, errors: layout.errors };
 
-  const page = doc.getPage(0);
   const fontKeys = { bold: page.node.newFontDictionary(fonts.bold.name, fonts.bold.ref), regular: page.node.newFontDictionary(fonts.regular.name, fonts.regular.ref) };
   // Follow the scan's slight turn so long lines stay on the printed rows (fields.ts, SKEW).
   const cos = Math.cos(TEXT_ANGLE);

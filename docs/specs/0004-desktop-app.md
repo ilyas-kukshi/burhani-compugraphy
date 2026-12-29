@@ -72,8 +72,8 @@ The originals are **never changed**. The app writes prepared copies to its own s
   5 and 20 KB (quality stepped down until it fits). Shown to the operator as it will be uploaded.
   A photo smaller than 160 px wide is enlarged to 160 × 210; the documents page notes "enlarged from N px wide" (changed 21 Dec 2026).
 - **Documents:** JPGs larger than 1 MB are re-compressed (and scaled down if needed) to fit. Multi-page
-  sets become one PDF ≤ 1 MB. A PDF over 1 MB that can't be shrunk is flagged: "This PDF is over the
-  portal's 1 MB. Scan it again at a lower quality, or as JPG."
+  sets become one PDF ≤ 1 MB. A PDF over 1 MB is shrunk too, or flagged if it can't be
+  (changed 23 Dec 2026, spec 0020).
 - **Unreadable files** (damaged, password-protected, not really a JPG/PDF): flagged with the reason.
 
 ## Checks

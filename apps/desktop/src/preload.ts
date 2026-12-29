@@ -20,7 +20,7 @@ const bridge: DesktopBridge = {
     openFolder: (id) => ipcRenderer.invoke(CHANNELS.openFolder, id),
     viewPrepared: (id, slot) => ipcRenderer.invoke(CHANNELS.viewPrepared, id, slot),
     signatureImage: (id, box) => ipcRenderer.invoke(CHANNELS.signatureImage, id, box),
-    linkedHere: () => ipcRenderer.invoke(CHANNELS.linkedHere),
+    linkedFolders: () => ipcRenderer.invoke(CHANNELS.linkedFolders),
     onChange: (listener) => {
       const handler = (_event: unknown, id: string) => listener(id);
       ipcRenderer.on(CHANNELS.changed, handler);

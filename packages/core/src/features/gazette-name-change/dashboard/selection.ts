@@ -1,11 +1,12 @@
 import type { ApplicantSummary } from "@bc/contracts";
+import { tabOf } from "./tabs.js";
 
 /**
  * Rows can be selected for a batch action: Ready to submit (Submit to portal), Submitted on the portal (Pay,
- * spec 0016) and Published (Gazette pages, spec 0013). A selection holds one kind at a time.
+ * spec 0016), Published (Gazette pages, spec 0013) and History (make them again, spec 0023). A selection holds one kind at a time.
  */
-export type SelectionKind = "ready_to_submit" | "submitted" | "published";
-const KINDS: SelectionKind[] = ["ready_to_submit", "submitted", "published"];
+export type SelectionKind = "ready_to_submit" | "submitted" | "published" | "history";
+const KINDS: SelectionKind[] = ["ready_to_submit", "submitted", "published", "history"];
 
 export function isSelectable(applicant: ApplicantSummary): boolean {
   if (applicant.stage === "submitted") return Boolean(applicant.applicationId);
@@ -20,20 +21,20 @@ export function toggleSelected(selected: ReadonlySet<string>, applicant: Applica
     return next;
   }
   if (!isSelectable(applicant)) return new Set(selected);
-  const otherKind = shown.some((a) => selected.has(a.id) && a.stage !== applicant.stage);
+  const otherKind = shown.some((a) => selected.has(a.id) && tabOf(a) !== tabOf(applicant));
   return new Set(otherKind ? [applicant.id] : [...selected, applicant.id]);
 }
 
-/** "Select all": every shown row of the first selectable kind (Ready to submit, then Submitted, then Published). */
+/** "Select all": every shown row of the first selectable kind (Ready to submit, then Submitted, Published, History). */
 export function selectAllShown(shown: ApplicantSummary[]): Set<string> {
-  const kind = KINDS.find((k) => shown.some((a) => a.stage === k && isSelectable(a)));
-  return new Set(shown.filter((a) => a.stage === kind && isSelectable(a)).map((a) => a.id));
+  const kind = KINDS.find((k) => shown.some((a) => tabOf(a) === k && isSelectable(a)));
+  return new Set(shown.filter((a) => tabOf(a) === kind && isSelectable(a)).map((a) => a.id));
 }
 
 /** The kind of the current selection, if any. */
 export function selectionKind(selected: ReadonlySet<string>, shown: ApplicantSummary[]): SelectionKind | undefined {
-  const stage = shown.find((a) => selected.has(a.id))?.stage;
-  return KINDS.find((k) => k === stage);
+  const first = shown.find((a) => selected.has(a.id));
+  return first && KINDS.find((k) => k === tabOf(first));
 }
 
 /**

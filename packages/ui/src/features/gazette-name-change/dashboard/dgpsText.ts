@@ -47,6 +47,13 @@ export function publishedLine(g: GazetteRef): string {
   return `In the gazette: batch ${g.batch}, seen ${day.format(new Date(g.seenAt))}`;
 }
 
+/** "24 Dec", with the year when it isn't this one: History goes back years (spec 0023). */
+export function shortDay(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  const year = (x: Date) => new Intl.DateTimeFormat("en-IN", { year: "numeric", timeZone: "Asia/Kolkata" }).format(x);
+  return year(d) === year(now) ? day.format(d) : `${day.format(d)} ${year(d)}`;
+}
+
 const FOUR_WEEKS = 28 * 24 * 60 * 60 * 1000;
 /** Spec 0013: still Approved four weeks after DGPS approved it. */
 export function gazetteOverdue(a: Pick<ApplicantSummary, "stage" | "dgps">, now: Date = new Date()): boolean {

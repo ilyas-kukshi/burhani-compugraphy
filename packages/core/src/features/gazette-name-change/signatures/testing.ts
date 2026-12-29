@@ -9,23 +9,29 @@ export const BOXES: Array<{ box: SignatureBox; x0: number; y0: number; x1: numbe
   { box: "new_name", x0: 470, y0: 1150, x1: 1060, y1: 1240 },
 ];
 
-export function blankForm(): Gray {
+/** A region that's only printed text, used to tell the layouts apart. */
+export const PROBE = { x0: 100, y0: 130, x1: 1100, y1: 270 };
+
+/** `moved`: the redrawn layout (spec 0018), where the top block is higher and the upper signatures lower. */
+export function blankForm({ moved = 0 } = {}): Gray {
   const { width, height } = FORM;
   const data = new Uint8Array(width * height).fill(245);
   const g = { width, height, data };
   rect(g, 80, 130, 1120, 1480, 3); // the frame
   for (const y of [300, 330, 360]) line(g, 300, y, 1000, y, 2); // name boxes
-  for (let x = 540; x < 980; x += 8) dot(g, x, 760); // dotted signature line
-  text(g, 540, 772, 420); // "Signature in old name"
-  text(g, 150, 760, 200); // "Signature of the guardian"
+  for (const y of [180, 215, 250]) text(g, 120, y - moved, 900); // heading and instructions
+  for (let x = 540; x < 980; x += 8) dot(g, x, 760 + moved); // dotted signature line
+  text(g, 540, 772 + moved, 420); // "Signature in old name"
+  text(g, 150, 760 + moved, 200); // "Signature of the guardian"
   text(g, 490, 1222, 520); // "Signature in new name"
-  for (const y of [420, 460, 900, 1300, 1340]) text(g, 120, y, 900); // other printed lines
+  for (const y of [420, 460]) text(g, 120, y + moved, 900); // the note
+  for (const y of [900, 1300, 1340]) text(g, 120, y, 900); // other printed lines
   return g;
 }
 
 /** A pen scribble across part of a box. */
-export function sign(g: Gray, box: SignatureBox, { strength = 30 } = {}): Gray {
-  const b = BOXES.find((x) => x.box === box)!;
+export function sign(g: Gray, box: SignatureBox, { strength = 30, boxes = BOXES } = {}): Gray {
+  const b = boxes.find((x) => x.box === box)!;
   const out = { ...g, data: Uint8Array.from(g.data) };
   const w = b.x1 - b.x0;
   const h = b.y1 - b.y0;

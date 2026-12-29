@@ -65,7 +65,7 @@ describe("Published and gazette pages", () => {
     await screen.findByRole("tablist", { name: "Stage" });
     await user.click(tabs().getByRole("tab", { name: "Published (2)" }));
     expect(row(/ARIF PATEL/)).toHaveTextContent("M-26412081");
-    expect(row(/ARIF PATEL/)).toHaveTextContent("In the gazette: batch 3390");
+    expect(within(screen.getByRole("region", { name: "Gazette issue 3390" })).getAllByRole("row")).toHaveLength(3);
     await user.click(tabs().getByRole("tab", { name: "Approved (2)" }));
     expect(row(/NILESH DATTA GHARAT/)).toHaveTextContent("Not in the gazette 4 weeks after approval. Check with DGPS.");
     expect(row(/RUBINA SAYYED/)).not.toHaveTextContent("Not in the gazette");
@@ -90,7 +90,7 @@ describe("Published and gazette pages", () => {
 
   it("desktop: select, make the pages, see the summary and the files", async () => {
     const portal = samplePortal("ready");
-    portal.gazetteResult = { folder: "/Users/ilyas/Gazette", made: 1, files: 2, problems: [{ name: "MEENA RAJENDRA SHETTY", registrationNumber: "M-26412083", reason: "M-26412083 isn't in this issue (batch 3390)." }] };
+    portal.gazetteResult = { folder: "/Users/ilyas/Gazette", made: 1, madeIds: ["ap-g1"], files: 2, problems: [{ name: "MEENA RAJENDRA SHETTY", registrationNumber: "M-26412083", reason: "M-26412083 isn't in this issue (batch 3390)." }] };
     const { user } = setup({ capabilities: { desktop: true }, portal, locations: testLocations });
     await screen.findByRole("tablist", { name: "Stage" });
     await user.click(tabs().getByRole("tab", { name: "Published (2)" }));

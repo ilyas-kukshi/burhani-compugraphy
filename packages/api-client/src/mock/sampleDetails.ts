@@ -38,6 +38,17 @@ export function sampleApplicant(summary: Omit<ApplicantSummary, "createdBy">, in
     ...summary,
     details,
     ...(generated ? { formFingerprint: formFingerprint(details) } : {}),
+    // Ready to submit means the folder was checked and in order (spec 0021 shows it).
+    ...(summary.stage === "ready_to_submit"
+      ? {
+          documents: {
+            report: { folderFound: true, slots: ["photo", "photo_proof:aadhaar", "address_proof:aadhaar", "application_form", "legal:affidavit"], fileProblems: 0 },
+            reportedAt: summary.updatedAt,
+            confirmations: [],
+            signatureMarks: [],
+          },
+        }
+      : {}),
     // On the portal, as a real submission leaves it (spec 0005).
     ...(summary.applicationId
       ? { portal: { applicationId: summary.applicationId, districtId: AIROLI.district.id, serviceId: "2239", createdAt: summary.updatedAt, createdBy: by } }

@@ -3,7 +3,6 @@ import { ApiConflictError, ApiForbiddenError, ApiSignInRequired, ApiValidationEr
 import { SOURCES, type Applicant, type ApplicantDetails, type ApplicantSummary, type PersonName, type Source } from "@bc/contracts";
 import {
   ADDRESS_MAX,
-  COMMON_REASONS,
   REASON_MAX,
   detailsEditable,
   findDuplicate,
@@ -12,18 +11,21 @@ import {
   formFingerprint,
   formNoLongerMatches,
   fullName,
+  isFinishedReason,
   isValid,
-  STAGE_LABELS,
+  tabLabel,
+  suggestReasons,
   validateDetails,
   type DetailField,
 } from "@bc/core";
 import { Button } from "../../../components/Button";
+import { SuggestInput, type Suggestions } from "../../../components/SuggestInput";
 import { useCan, useSession } from "../../../access/SessionContext";
 import { LocationPicker, type LocationSource } from "./LocationPicker";
 import { FormReady } from "./FormReady";
 import { ArchiveDialog } from "../dashboard/ArchiveDialog";
 import { CopyNumber } from "../../../components/CopyNumber";
-import { dgpsLine, whenChecked } from "../dashboard/dgpsText";
+import { dgpsLine, shortDay, whenChecked } from "../dashboard/dgpsText";
 import styles from "./ApplicantPage.module.css";
 
 export interface ApplicantPageProps {
@@ -53,6 +55,9 @@ const NAME_PARTS: Array<{ part: keyof PersonName; label: string }> = [
   { part: "middle", label: "Father's or husband's name" },
   { part: "last", label: "Surname" },
 ];
+
+/** Spec 0017. */
+const REASON_SUGGESTIONS: Suggestions = { suggest: suggestReasons, isFinished: isFinishedReason };
 
 const blank = (): ApplicantDetails => ({
   source: "generated_form",
@@ -246,7 +251,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
                 <br />
               </>
             )}
-            Stage: {STAGE_LABELS[loaded.applicant.stage]}
+            Stage: {tabLabel(loaded.applicant)}
             <br />
             {loaded.applicant.applicationId && (
               <>
@@ -276,7 +281,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
               onClick={() => {
                 const a = loaded.applicant!;
                 api.restoreApplicant(a.id).then(
-                  (restored) => onDone(restored, `${nameOf(restored)} is restored, in ${STAGE_LABELS[restored.stage]}.`),
+                  (restored) => onDone(restored, `${nameOf(restored)} is restored, in ${tabLabel(restored)}.`),
                   (e: unknown) => setProblem(e instanceof Error ? e.message : "Couldn't restore it. Try again."),
                 );
               }}
@@ -341,7 +346,7 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
           {nameRow("newName", "New name")}
           {duplicate && (
             <p className={styles.warning} role="status">
-              An applicant with the same old and new name already exists ({fullName(duplicate.newName)}, {STAGE_LABELS[duplicate.stage]}). Save anyway if this is a
+              An applicant with the same old and new name already exists ({fullName(duplicate.newName)}, {tabLabel(duplicate)}). Save anyway if this is a
               different person.
             </p>
           )}
@@ -351,27 +356,11 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
           <TextField
             label="Reason for change of name"
             value={details.reason}
-            counter={`${details.reason.length} / ${REASON_MAX}`}
+            counter={`${details.reason.trimEnd().length} / ${REASON_MAX}`}
             error={errorFor("reason")}
             onChange={(v) => update({ reason: v.toUpperCase() }, ["reason"])}
             onBlur={() => touch("reason")}
-            after={
-              locked ? undefined : (
-                <div className={styles.quick} role="group" aria-label="Common reasons">
-                  {COMMON_REASONS.map((reason) => (
-                    <button
-                      key={reason}
-                      type="button"
-                      className={styles.quickPick}
-                      aria-pressed={details.reason === reason}
-                      onClick={() => update({ reason }, ["reason"])}
-                    >
-                      {reason}
-                    </button>
-                  ))}
-                </div>
-              )
-            }
+            suggestions={REASON_SUGGESTIONS}
           />
           <TextField
             label="Address"
@@ -446,11 +435,11 @@ interface TextFieldProps {
   hint?: ReactNode;
   counter?: string;
   inputMode?: "numeric" | "text";
-  /** Shown below the field and its message, e.g. one-click entries. */
-  after?: ReactNode;
+  /** Offers these in a list while typing. */
+  suggestions?: Suggestions;
 }
 
-function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hint, counter, inputMode, after }: TextFieldProps) {
+function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hint, counter, inputMode, suggestions }: TextFieldProps) {
   const id = useId();
   const describedBy = [error ? `${id}-error` : undefined, !error && hint ? `${id}-hint` : undefined].filter(Boolean).join(" ") || undefined;
   const common = {
@@ -474,7 +463,11 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
           </span>
         )}
       </div>
-      <input {...common} type="text" inputMode={inputMode} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+      {suggestions ? (
+        <SuggestInput {...common} listLabel={`Suggestions: ${label}`} suggestions={suggestions} onChange={onChange} />
+      ) : (
+        <input {...common} type="text" inputMode={inputMode} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+      )}
       {error ? (
         <p id={`${id}-error`} className={styles.error}>
           {error}
@@ -486,7 +479,6 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
           </p>
         )
       )}
-      {after}
     </div>
   );
 }
@@ -494,7 +486,7 @@ function TextField({ label, accessibleLabel, value, onChange, onBlur, error, hin
 /** Spec 0012: DGPS's decision in a sentence. */
 function dgpsSentence(a: Applicant): string {
   const d = a.dgps;
-  if (a.stage === "published" && a.gazette) return `In the gazette: batch ${a.gazette.batch}. Make its pages from the Published tab in the desktop app.`;
+  if (a.stage === "published" && a.gazette) return `In the gazette: issue ${a.gazette.batch}. ${a.gazettePages ? `Pages made ${shortDay(a.gazettePages.at)}. Make them again from the History tab in the desktop app.` : "Make its pages from the Published tab in the desktop app."}`;
   if (d?.outcome === "approved") return `Approved by DGPS, checked ${whenChecked(d.checkedAt)}. Next: the gazette.`;
   if (d?.outcome === "rejected") return `Rejected by DGPS, checked ${whenChecked(d.checkedAt)}: ${d.message ?? "no reason given"}`;
   return dgpsLine(a) ?? "Waiting for DGPS's decision. The desktop app checks once a day.";

@@ -52,8 +52,8 @@ export function fakeDocuments(views: Record<string, FolderView | undefined> = {}
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    async linkedHere() {
-      return Object.keys(views).filter((k) => views[k]);
+    async linkedFolders() {
+      return Object.values(views).flatMap((v) => (v ? [{ applicantId: v.applicantId, folder: v.folder, checkedAt: v.readAt }] : []));
     },
   };
   return adapter;

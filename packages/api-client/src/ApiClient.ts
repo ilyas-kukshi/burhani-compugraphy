@@ -84,6 +84,11 @@ export interface ApiClient {
    * cloud servers). Approved → Approved; rejected → Needs fix. Needs applicants.pay.
    */
   reportDgpsAnswer(id: string, answer: DgpsAnswer): Promise<Applicant>;
+  /**
+   * Spec 0023: these published applicants' gazette pages were made (they move to History), or weren't after
+   * all (back to Published). Needs applicants.view.
+   */
+  markGazettePages(ids: string[], made: boolean): Promise<void>;
   /** Saves the summary of a DGPS check. Needs applicants.pay. */
   saveDgpsCheck(run: DgpsCheckRun): Promise<DgpsCheckRun>;
   /** The last DGPS check; null before the first. */

@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiSignInRequired, type ApiClient } from "@bc/api-client";
-import type { Applicant, ApplicantSummary, Batch, DgpsCheckRun, Location, Source, Stage } from "@bc/contracts";
+import type { Applicant, ApplicantSummary, Batch, DgpsCheckRun, Location, Source } from "@bc/contracts";
 import {
   countByStage,
   formatApplicationId,
   formatSerial,
   fullName,
   STAGE_LABELS,
+  TAB_LABELS,
+  tabOf,
   filterApplicants,
   inBatch,
   openingStage,
@@ -14,6 +16,7 @@ import {
   selectAllShown,
   toggleSelected,
   type BatchScope,
+  type ListTab,
   type NextActionKind,
 } from "@bc/core";
 import { Button } from "../../../components/Button";
@@ -32,12 +35,15 @@ export function gazetteSummary(r: GazettePagesResult): string {
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArchivedList } from "./ArchivedList";
 import { BatchSelector } from "./BatchSelector";
+import { MovedBackNotice } from "./MovedBackNotice";
 import { SubmitDialog } from "./SubmitDialog";
 import type { LocationSource } from "../applicant/LocationPicker";
 import type { DesktopPortal } from "../portal/adapter";
 import { PortalStrip } from "../portal/PortalStrip";
 import { usePortal } from "../portal/usePortal";
 import { StageTabs } from "./StageTabs";
+import { ISSUES_STEP } from "./GazetteIssues";
+import type { DashboardView, IssuesView } from "./view";
 import { Connecting, NoApplicants, Unreachable } from "./states";
 import styles from "./Dashboard.module.css";
 
@@ -62,10 +68,15 @@ export interface DashboardProps {
    * batch and starts the run. Rejects with a message to show in the dialog.
    */
   onSubmitToPortal: (applicants: Applicant[], chosen: Record<string, Location>) => Promise<void>;
-  /** Just saved on the applicant page: open on that applicant's tab and show the message. */
-  returnedFrom?: { applicantId: string; message: string };
+  /** Just saved on the applicant page: show the message. A new applicant's tab is opened, without filters. */
+  returnedFrom?: { applicantId: string; message: string; isNew?: boolean };
+  /** Spec 0022: where the operator was in the list; absent on first opening. */
+  initialView?: DashboardView | undefined;
+  onViewChange?: (view: DashboardView) => void;
   /** Desktop: the app changed an applicant in the background (documents, a payment found); reload the list. */
   onApplicantChanged?: (listener: (applicantId: string) => void) => () => void;
+  /** Desktop: choose the folder for an applicant, without leaving the Submit window (spec 0021). */
+  onLinkFolder?: (applicantId: string) => Promise<unknown>;
 }
 
 export type SecondaryAction = "what_happened" | "open_on_portal";
@@ -74,12 +85,17 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready"; app
 
 const LIST_ID = "gazette-applicants";
 
-export function Dashboard({ api, capabilities, portal, locations, onAction, onSecondary, onNewApplicant, onSubmitToPortal, returnedFrom, onApplicantChanged }: DashboardProps) {
+export function Dashboard({ api, capabilities, portal, locations, onAction, onSecondary, onNewApplicant, onSubmitToPortal, returnedFrom, initialView, onViewChange, onApplicantChanged, onLinkFolder }: DashboardProps) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
-  const [scope, setScope] = useState<BatchScope>("all");
-  const [stage, setStage] = useState<Stage>("needs_fix");
-  const [source, setSource] = useState<Source | undefined>();
-  const [query, setQuery] = useState("");
+  const [remembered] = useState(() => (returnedFrom?.isNew ? undefined : initialView));
+  const [scope, setScope] = useState<BatchScope>(remembered?.batch ?? "all");
+  const [stage, setStage] = useState<ListTab>(remembered?.stage ?? "needs_fix");
+  const [source, setSource] = useState<Source | undefined>(remembered?.source);
+  const [query, setQuery] = useState(remembered?.query ?? "");
+  const [allStages, setAllStages] = useState(remembered?.allStages ?? false);
+  const [movedTo, setMovedTo] = useState<ListTab | undefined>();
+  const [issues, setIssues] = useState<IssuesView>(remembered?.issues ?? { toggled: new Map(), shown: ISSUES_STEP });
+  const scrollY = useRef(remembered?.scrollY ?? 0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [paymentsNote, setPaymentsNote] = useState<string | undefined>();
   // Spec 0010: Change a submitted application.
@@ -90,7 +106,10 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   // Spec 0011: archive, and the Owners' archived list.
   const [archiving, setArchiving] = useState<ApplicantSummary | undefined>();
   // Spec 0013: gazette pages in progress, or their result.
-  const [gazette, setGazette] = useState<{ progress?: string; result?: GazettePagesResult; error?: string } | undefined>();
+  const [gazette, setGazette] = useState<{ progress?: string; result?: GazettePagesResult; after?: string; error?: string } | undefined>();
+  // Spec 0023: ticked applicants to mark as made, once confirmed.
+  const [marking, setMarking] = useState<ApplicantSummary[] | undefined>();
+  const [markProblem, setMarkProblem] = useState<string | undefined>();
   // Spec 0012: DGPS's decision.
   const [dgpsNote, setDgpsNote] = useState<string | undefined>();
   const [lastDgps, setLastDgps] = useState<DgpsCheckRun | null | undefined>();
@@ -111,9 +130,14 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
     try {
       const [applicants, batches] = await Promise.all([api.listApplicants(), api.listBatches()]);
       setLoad({ status: "ready", applicants, batches });
-      setScope("all");
       const saved = returnedFrom && applicants.find((a) => a.id === returnedFrom.applicantId);
-      setStage(saved ? saved.stage : openingStage(countByStage(applicants)));
+      if (remembered) {
+        if (remembered.batch !== "all" && !batches.some((b) => b.id === remembered.batch)) setScope("all");
+        const before = saved && remembered.stages.get(saved.id);
+        if (before && before !== tabOf(saved)) setMovedTo(tabOf(saved));
+      } else {
+        setStage(saved ? tabOf(saved) : openingStage(countByStage(applicants)));
+      }
     } catch (e) {
       // The sign-in ended: sign in again over the page, then load.
       if (e instanceof ApiSignInRequired && sessionRef.current) {
@@ -122,7 +146,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
       }
       setLoad({ status: "error" });
     }
-    // returnedFrom only matters for the first load after coming back, so it isn't a dependency.
+    // returnedFrom and remembered only matter for the first load after coming back, so they aren't dependencies.
   }, [api]);
 
   useEffect(() => {
@@ -177,7 +201,39 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   const all = load.status === "ready" ? load.applicants : [];
   const scoped = useMemo(() => inBatch(all, scope), [all, scope]);
   const counts = useMemo(() => countByStage(scoped), [scoped]);
-  const visible = useMemo(() => filterApplicants(scoped, { query, stage, source }), [scoped, query, stage, source]);
+  const visible = useMemo(() => filterApplicants(scoped, { query, stage, source, allStages }), [scoped, query, stage, source, allStages]);
+  const searching = query.trim() !== "";
+  const elsewhere = useMemo(() => (searching ? filterApplicants(scoped, { query, source }).length - visible.length : 0), [scoped, query, source, searching, visible]);
+
+  // Spec 0022: tell the app where the operator is, for when they come back.
+  const listShown = load.status === "ready" && !showArchived;
+  const stages = useMemo(() => new Map(all.map((a) => [a.id, tabOf(a)])), [all]);
+  const report = useRef(() => {});
+  report.current = () => onViewChange?.({ stage, batch: scope, source, query, allStages, scrollY: scrollY.current, issues, stages });
+  useEffect(() => {
+    if (listShown) report.current();
+  }, [listShown, stage, scope, source, query, allStages, issues, stages]);
+  useLayoutEffect(() => {
+    if (!listShown) return;
+    if (scrollY.current > 0) window.scrollTo(0, scrollY.current);
+    const onScroll = () => {
+      scrollY.current = window.scrollY;
+      report.current();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [listShown]);
+  const issueSizes = useMemo(() => {
+    const sizes = new Map<string, { published: number; history: number }>();
+    for (const a of scoped) {
+      const tab = tabOf(a);
+      if (tab !== "published" && tab !== "history") continue;
+      const size = sizes.get(a.gazette?.batch ?? "") ?? { published: 0, history: 0 };
+      size[tab] += 1;
+      sizes.set(a.gazette?.batch ?? "", size);
+    }
+    return sizes;
+  }, [scoped]);
   const batchSizes = useMemo(() => {
     const sizes: Record<string, number> = {};
     for (const a of all) if (a.batchId) sizes[a.batchId] = (sizes[a.batchId] ?? 0) + 1;
@@ -187,6 +243,50 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   // Selections that are no longer shown, or no longer ready, don't count.
   const effectiveSelection = pruneSelection(selected, visible);
   const selectedApplicants = visible.filter((a) => effectiveSelection.has(a.id));
+
+  // Choosing a tab also means searching that tab (spec 0022).
+  const selectTab = (next: ListTab) => {
+    if (next !== stage) setSelected(new Set());
+    setStage(next);
+    setAllStages(false);
+  };
+
+  /** Spec 0013, 0023: makes the pages, then moves those made to History. */
+  const makePages = async (applicants: ApplicantSummary[]) => {
+    if (!portal) return;
+    const requests = applicants
+      .filter((a) => a.stage === "published" && a.gazette && a.dgps?.registrationNumber && a.applicationId)
+      .map((a) => ({ id: a.id, applicationId: a.applicationId!, registrationNumber: a.dgps!.registrationNumber!, name: fullName(a.newName), batch: a.gazette!.batch, ...(a.serial !== undefined ? { serial: formatSerial(a.serial) } : {}) }));
+    setGazette({ progress: "Choose where to save…" });
+    let result: GazettePagesResult | undefined;
+    try {
+      result = await portal.gazettePages(requests, (progress) => setGazette({ progress }));
+    } catch (e) {
+      setGazette({ error: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't make the gazette pages." });
+      return;
+    }
+    if (!result?.madeIds.length) return setGazette(result ? { result } : undefined);
+    const made = new Set(result.madeIds);
+    const moving = applicants.filter((a) => made.has(a.id) && tabOf(a) === "published");
+    try {
+      await api.markGazettePages(result.madeIds, true);
+      setSelected(new Set());
+      setGazette({ result, ...(moving.length ? { after: `${moving.length === 1 ? "It's" : "They're"} in History now.` } : {}) });
+      void reloadQuietly();
+    } catch {
+      // The files are safe; leave those not in History ticked, ready for Mark as made.
+      setSelected(new Set(moving.map((a) => a.id)));
+      setGazette({ result, after: `The pages are saved, but the list couldn't be updated.${moving.length ? " Press Mark as made below." : ""}` });
+    }
+  };
+
+  const markPages = async (applicants: ApplicantSummary[], made: boolean) => {
+    await api.markGazettePages(applicants.map((a) => a.id), made);
+    setSelected(new Set());
+    const n = applicants.length;
+    setChangeNote(`${n} ${n === 1 ? "applicant is" : "applicants are"} ${made ? "in History now" : "back in Published"}.`);
+    void reloadQuietly();
+  };
 
   const isEmpty = load.status === "ready" && load.applicants.length === 0;
   const header = (
@@ -261,6 +361,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
       {returnedFrom && (
         <p role="status" className={styles.saved}>
           {returnedFrom.message}
+          {movedTo && ` Now in ${TAB_LABELS[movedTo]}.`}
         </p>
       )}
       {changeNote && (
@@ -268,6 +369,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           {changeNote}
         </p>
       )}
+      <MovedBackNotice applicants={all} desktop={capabilities.desktop} onAction={onAction} />
       <div className={styles.filters}>
         {load.batches.length > 0 && (
           <BatchSelector
@@ -280,7 +382,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
             }}
           />
         )}
-        <StageTabs counts={counts} selected={stage} onSelect={setStage} controls={LIST_ID} inactive={query.trim() !== ""} />
+        <StageTabs counts={counts} selected={stage} onSelect={selectTab} controls={LIST_ID} inactive={allStages && searching} />
       </div>
       {capabilities.desktop && portal && (stage === "submitted" || stage === "needs_fix") && (
         <div className={styles.paymentsBar}>
@@ -341,6 +443,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           {gazette.result && (
             <>
               <p className={styles.gazetteText}>{gazetteSummary(gazette.result)}</p>
+              {gazette.after && <p className={styles.gazetteAfter}>{gazette.after}</p>}
               {gazette.result.problems.length > 0 && (
                 <ul className={styles.gazetteProblems}>
                   {gazette.result.problems.map((p) => (
@@ -370,7 +473,10 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         total={scoped.length}
         query={query}
         onQuery={setQuery}
-        searchingAllStages={query.trim() !== ""}
+        stage={stage}
+        allStages={allStages}
+        onAllStages={setAllStages}
+        elsewhere={elsewhere}
         source={source}
         onSource={setSource}
         onClearAll={() => {
@@ -398,6 +504,15 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         onToggleSelected={(a) => setSelected(toggleSelected(effectiveSelection, a, visible))}
         onSelectAll={(on) => setSelected(on ? selectAllShown(visible) : new Set())}
         onSubmit={() => setConfirming(true)}
+        onSelectMany={(ids, on) => {
+          const next = new Set(effectiveSelection);
+          for (const id of ids) if (on) next.add(id); else next.delete(id);
+          setSelected(next);
+        }}
+        makingPages={Boolean(gazette?.progress)}
+        issues={issues}
+        onIssues={setIssues}
+        issueSizes={issueSizes}
         {...(capabilities.desktop && portal
           ? {
               onPay: () => {
@@ -416,18 +531,14 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
                   (e: unknown) => setPaymentsNote(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't start the payments."),
                 );
               },
-              onGazettePages: () => {
-                const requests = selectedApplicants
-                  .filter((a) => a.stage === "published" && a.gazette && a.dgps?.registrationNumber && a.applicationId)
-                  .map((a) => ({ id: a.id, applicationId: a.applicationId!, registrationNumber: a.dgps!.registrationNumber!, name: fullName(a.newName), batch: a.gazette!.batch, ...(a.serial !== undefined ? { serial: formatSerial(a.serial) } : {}) }));
-                setGazette({ progress: "Choose where to save…" });
-                portal.gazettePages(requests, (progress) => setGazette({ progress })).then(
-                  (result) => {
-                    setGazette(result ? { result } : undefined);
-                    if (result?.made) setSelected(new Set());
-                  },
-                  (e: unknown) => setGazette({ error: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't make the gazette pages." }),
-                );
+              onGazettePages: (applicants: ApplicantSummary[]) => void makePages(applicants),
+              onMarkMade: (made: boolean) => {
+                if (made) {
+                  setMarkProblem(undefined);
+                  setMarking(selectedApplicants);
+                } else {
+                  markPages(selectedApplicants, false).catch((e: unknown) => setChangeNote(e instanceof Error ? e.message : "Couldn't move them. Try again."));
+                }
               },
             }
           : {})}
@@ -467,6 +578,32 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           </div>
         </Dialog>
       )}
+      {marking && (
+        <Dialog title={`Mark ${marking.length} ${marking.length === 1 ? "applicant" : "applicants"} as made?`} onClose={() => setMarking(undefined)}>
+          <p className={styles.changeText}>For gazette pages you already have. {marking.length === 1 ? "It moves" : "They move"} to History; no pages are made now.</p>
+          {markProblem && (
+            <p role="alert" className={styles.changeProblem}>
+              {markProblem}
+            </p>
+          )}
+          <div className={styles.changeButtons}>
+            <Button variant="quiet" onClick={() => setMarking(undefined)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() =>
+                void markPages(marking, true).then(
+                  () => setMarking(undefined),
+                  (e: unknown) => setMarkProblem(e instanceof Error ? e.message : "Couldn't mark them. Try again."),
+                )
+              }
+            >
+              Mark as made
+            </Button>
+          </div>
+        </Dialog>
+      )}
       {archiving && (
         <ArchiveDialog
           api={api}
@@ -489,6 +626,8 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           locations={locations}
           onLogin={() => void portal.login()}
           onCancel={() => setConfirming(false)}
+          {...(onLinkFolder ? { onLinkFolder: (id: string) => onLinkFolder(id).then(() => reloadQuietly()) } : {})}
+          onLeaveOut={(id) => setSelected((s) => new Set([...s].filter((x) => x !== id)))}
           onSubmit={async (applicants, chosen) => {
             await onSubmitToPortal(applicants, chosen);
             setConfirming(false);

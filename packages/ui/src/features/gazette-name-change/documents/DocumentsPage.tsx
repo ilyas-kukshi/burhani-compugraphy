@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Applicant, FolderView, SignatureBox } from "@bc/contracts";
 import type { ApiClient } from "@bc/api-client";
-import { evaluateDocuments, reportFromView, slotLabel, STAGE_LABELS, weddingCardIn, type DocumentCheck } from "@bc/core";
+import { evaluateDocuments, reportFromView, slotLabel, tabLabel, weddingCardIn, type DocumentCheck } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { useCan } from "../../../access/SessionContext";
 import type { DesktopDocuments } from "./adapter";
@@ -74,7 +74,7 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
         Back to dashboard
       </Button>
       <h1 className={styles.title}>Documents for {fullName(applicant)}</h1>
-      <p className={styles.muted}>Stage: {STAGE_LABELS[applicant.stage]}</p>
+      <p className={styles.muted}>Stage: {tabLabel(applicant)}</p>
     </header>
   );
 

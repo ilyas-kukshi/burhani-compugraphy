@@ -76,6 +76,8 @@ export interface GazettePagesResult {
   folder: string;
   /** Applicants whose pages were made. */
   made: number;
+  /** Their ids, to move them to History (spec 0023). */
+  madeIds: string[];
   /** Files saved, the combined one included. */
   files: number;
   /** Applicants not made, with why. */

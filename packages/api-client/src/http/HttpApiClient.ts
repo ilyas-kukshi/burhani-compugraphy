@@ -172,6 +172,10 @@ export class HttpApiClient implements ApiClient {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/dgps`, answer);
   }
 
+  async markGazettePages(ids: string[], made: boolean) {
+    await this.request<void>("POST", "/api/gazette-name-change/gazette-pages", { ids, made });
+  }
+
   saveDgpsCheck(run: DgpsCheckRun) {
     return this.request<DgpsCheckRun>("PUT", "/api/gazette-name-change/dgps-check", run);
   }

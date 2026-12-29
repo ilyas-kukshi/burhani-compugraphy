@@ -3,13 +3,15 @@ import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStr
 import sharp from "sharp";
 import type { SignatureBox } from "@bc/contracts";
 import { boxOnScan, checkSignatures, type Gray, type SignatureCheck, type TemplateReference } from "@bc/core";
-import reference from "@bc/core/assets/forms/gazette-name-change/template-reference.json" with { type: "json" };
+import official from "@bc/core/assets/forms/gazette-name-change/template-reference.json" with { type: "json" };
+import redrawn from "@bc/core/assets/forms/gazette-name-change/template-reference-redrawn.json" with { type: "json" };
 
 /**
  * The signature check on a real scan file (spec 0004): turn a JPG or a scanned PDF page into greyscale
- * pixels, then run the check from @bc/core against the official form's reference.
+ * pixels, then run the check from @bc/core against the official form's and the redrawn form's references
+ * (spec 0018); the check picks whichever matches the scan.
  */
-const REFERENCE = reference as unknown as TemplateReference;
+const REFERENCES = [official, redrawn] as unknown as TemplateReference[];
 /** Scans are checked at about this width; plenty for ink in a signature box, and fast. */
 const WORK_WIDTH = 1700;
 
@@ -70,14 +72,14 @@ export async function checkScan(name: string, bytes: Uint8Array, boxes: Signatur
   const gray = await scanToGray(name, bytes);
   const scan = scanId(bytes);
   if (!gray) return { scan, problem: "no_form", boxes: Object.fromEntries(boxes.map((b) => [b, { result: "unclear", ink: 0 }])) };
-  return { scan, ...checkSignatures(gray, REFERENCE, boxes) };
+  return { scan, ...checkSignatures(gray, REFERENCES, boxes) };
 }
 
 /** A box cropped from the scan as a PNG, for the operator to look at. */
 export async function cropBox(name: string, bytes: Uint8Array, box: SignatureBox): Promise<Uint8Array | undefined> {
   const gray = await scanToGray(name, bytes);
   if (!gray) return undefined;
-  const area = boxOnScan(gray, REFERENCE, box);
+  const area = boxOnScan(gray, REFERENCES, box);
   if (!area || area.width < 4 || area.height < 4) return undefined;
   const pad = Math.round(area.height * 0.2);
   const left = Math.max(0, area.x - pad);

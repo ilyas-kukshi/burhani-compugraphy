@@ -6,6 +6,7 @@ import {
   documentsReportedRecord,
   changeCancelledRecord,
   changeRequestedRecord,
+  filedAgainRecord,
   archiveProblem,
   archivedRefuses,
   DGPS_SYSTEM,
@@ -167,6 +168,8 @@ export function gazetteNameChangeRoutes(deps: AccessDeps & { now: () => string }
   for (const [path, record] of [
     ["change", changeRequestedRecord],
     ["cancel-change", changeCancelledRecord],
+    // Spec 0025: a new application after a DGPS rejection.
+    ["file-again", filedAgainRecord],
   ] as const) {
     router.post(`/applicants/:id/${path}`, requirePermission("applicants.submit", roles), async (req, res) => {
       const current = await applicantFor(req, "applicants.submit");

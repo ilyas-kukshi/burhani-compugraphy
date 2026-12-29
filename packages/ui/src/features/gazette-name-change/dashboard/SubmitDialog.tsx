@@ -8,6 +8,7 @@ import { LocationPicker, type LocationSource } from "../applicant/LocationPicker
 import { useCan } from "../../../access/SessionContext";
 import { useLinkedFolders } from "../documents/adapter";
 import { DocumentsLine } from "./DocumentsLine";
+import { FiledAgainLine, FiledAgainTag } from "./FiledAgain";
 import { NamePair } from "./NamePair";
 import styles from "./SubmitDialog.module.css";
 
@@ -44,6 +45,7 @@ export function SubmitDialog({ api, applicants, status, locations, onLogin, onCa
   const dropped = opened.current.filter((a) => !leftOut.includes(a.id) && !applicants.some((b) => b.id === a.id));
   const notHere = folders ? applicants.filter((a) => !folders.has(a.id)) : [];
   const n = applicants.length;
+  const again = applicants.filter((a) => a.filedAgain).length;
 
   useEffect(() => {
     let live = true;
@@ -78,6 +80,13 @@ export function SubmitDialog({ api, applicants, status, locations, onLogin, onCa
           again.
         </p>
       )}
+      {again > 0 && (
+        <p className={styles.text}>
+          {again === 1
+            ? `${n === 1 ? "This one is" : `1 of these ${n} is`} filed again after a DGPS rejection: a new application, with a new ID and a new ₹500 fee.`
+            : `${again} of these ${n} are filed again after a DGPS rejection: new applications, each with a new ID and a new ₹500 fee.`}
+        </p>
+      )}
       {dropped.length > 0 && !working && (
         <div className={styles.warning} role="status">
           No longer ready to submit, so taken off the list: {dropped.map((a) => `${a.serial !== undefined ? `${formatSerial(a.serial)} ` : ""}${fullName(a.newName)}`).join(", ")}.
@@ -90,6 +99,8 @@ export function SubmitDialog({ api, applicants, status, locations, onLogin, onCa
             <li key={a.id} className={styles.item}>
               {a.serial !== undefined && <p className={styles.serial}>{formatSerial(a.serial)}</p>}
               <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
+              <FiledAgainTag applicant={a} link={false} />
+              <FiledAgainLine applicant={a} />
               {a.updateOnPortal && a.applicationId && <p className={styles.update}>Update on portal: {formatApplicationId(a.applicationId)}</p>}
               <DocumentsLine applicant={a} desktop />
               {notHere.includes(a) && (

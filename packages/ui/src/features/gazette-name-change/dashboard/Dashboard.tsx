@@ -35,9 +35,11 @@ export function gazetteSummary(r: GazettePagesResult): string {
 import { ArchiveDialog } from "./ArchiveDialog";
 import { ArchivedList } from "./ArchivedList";
 import { BatchSelector } from "./BatchSelector";
+import { FileAgainDialog } from "./FileAgainDialog";
 import { MovedBackNotice } from "./MovedBackNotice";
 import { SubmitDialog } from "./SubmitDialog";
 import type { LocationSource } from "../applicant/LocationPicker";
+import { useLinkedFolders } from "../documents/adapter";
 import type { DesktopPortal } from "../portal/adapter";
 import { PortalStrip } from "../portal/PortalStrip";
 import { usePortal } from "../portal/usePortal";
@@ -105,6 +107,9 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   const [confirming, setConfirming] = useState(false);
   // Spec 0011: archive, and the Owners' archived list.
   const [archiving, setArchiving] = useState<ApplicantSummary | undefined>();
+  // Spec 0025: a new application after a DGPS rejection.
+  const [filingAgain, setFilingAgain] = useState<ApplicantSummary | undefined>();
+  const folders = useLinkedFolders();
   // Spec 0013: gazette pages in progress, or their result.
   const [gazette, setGazette] = useState<{ progress?: string; result?: GazettePagesResult; after?: string; error?: string } | undefined>();
   // Spec 0023: ticked applicants to mark as made, once confirmed.
@@ -484,7 +489,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           setSource(undefined);
         }}
         desktop={capabilities.desktop}
-        onAction={onAction}
+        onAction={(kind, a) => (kind === "file_again" ? setFilingAgain(a) : onAction(kind, a))}
         {...(onSecondary ? { onSecondary } : {})}
         onChangeApplication={(a) => {
           setChangeProblem(undefined);
@@ -603,6 +608,19 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
             </Button>
           </div>
         </Dialog>
+      )}
+      {filingAgain && (
+        <FileAgainDialog
+          api={api}
+          applicant={filingAgain}
+          onCancel={() => setFilingAgain(undefined)}
+          onFiled={(a) => {
+            setFilingAgain(undefined);
+            setChangeNote(`${fullName(a.newName)} is in ${STAGE_LABELS[a.stage]} as a new application.`);
+            void reloadQuietly();
+          }}
+          {...(capabilities.desktop && folders?.has(filingAgain.id) ? { onViewDocuments: () => onAction("view_documents", filingAgain) } : {})}
+        />
       )}
       {archiving && (
         <ArchiveDialog

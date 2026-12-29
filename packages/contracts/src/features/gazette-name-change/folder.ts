@@ -41,6 +41,8 @@ export interface FolderView {
     problem?: "no_form" | "wrong_shape" | "faint";
     boxes: Partial<Record<SignatureBox, { result: SignatureResult; ink: number }>>;
   };
+  /** One fingerprint of all the documents' contents (spec 0025). */
+  contents?: string;
   /** ISO 8601. */
   readAt: string;
 }

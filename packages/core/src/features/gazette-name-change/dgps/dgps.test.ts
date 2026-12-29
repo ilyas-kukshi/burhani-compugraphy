@@ -77,10 +77,10 @@ describe("recording DGPS's answer", () => {
     expect(nextAction(next)).toEqual({ kind: "view_on_dgps", label: "View on DGPS" });
     expect(dueForDgpsCheck(next)).toBe(true); // watched until published (spec 0013)
   });
-  it("rejected: Needs fix with DGPS's message, and View on DGPS", () => {
+  it("rejected: Needs fix with DGPS's message, and File again (spec 0025)", () => {
     const next = dgpsCheckedRecord(paid(), { outcome: "rejected", message: "Rejected: photo unclear" }, ctx);
     expect(next).toMatchObject({ stage: "needs_fix", needsFix: { reason: "Rejected by DGPS: Rejected: photo unclear", action: "review", fromStage: "paid" }, dgps: { outcome: "rejected" } });
-    expect(nextAction(next)).toEqual({ kind: "view_on_dgps", label: "View on DGPS" });
+    expect(nextAction(next)).toEqual({ kind: "file_again", label: "File again" });
     expect(dueForDgpsCheck(next)).toBe(false);
   });
   it("not decided or unreadable: stays Paid, only the check is noted", () => {

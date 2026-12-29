@@ -80,6 +80,11 @@ export interface ApiClient {
   /** Undo Change while nothing was edited: back to Submitted. Needs applicants.submit. */
   cancelChange(id: string): Promise<Applicant>;
   /**
+   * Rejected by DGPS: file a new application from the same row (spec 0025). Throws ApiValidationError saying
+   * what isn't in order. Needs applicants.submit.
+   */
+  fileAgain(id: string): Promise<Applicant>;
+  /**
    * Spec 0012: what DGPS said about a Paid applicant, as read by the desktop app (DGPS doesn't answer
    * cloud servers). Approved → Approved; rejected → Needs fix. Needs applicants.pay.
    */

@@ -395,3 +395,66 @@ export function serialContract(name: string, makeWorld: MakeWorld) {
     });
   });
 }
+
+// Spec 0025, for any backend.
+export function fileAgainContract(name: string, makeWorld: MakeWorld) {
+  describe(`${name}: filing again after a DGPS rejection`, () => {
+    const OLD = "2651990000000000900001";
+    async function rejectedApplicant() {
+      const world = await makeWorld();
+      const api = await world.as(world.ownerEmail, "owner", "Ilyas");
+      const created = await api.createApplicant(details({ location }));
+      await api.markFormGenerated(created.id, formFingerprint(created.details));
+      await api.reportDocuments(created.id, { ...complete, contents: "a".repeat(64) });
+      const batch = await api.createBatch([created.id]);
+      await api.reportSubmission(created.id, { type: "started", batchId: batch.id });
+      await api.reportSubmission(created.id, { type: "creating" });
+      await api.reportSubmission(created.id, { type: "created", applicationId: OLD, districtId: "517" });
+      await api.reportSubmission(created.id, { type: "submitted" });
+      await api.recordPayment(created.id, { paidOn: "12/12/2026", reference: "MH-1" });
+      const rejected = await api.reportDgpsAnswer(created.id, { outcome: "rejected", message: "Photo unclear" });
+      return { world, api, rejected };
+    }
+
+    it("files a new application from the same row, keeping the old one", async () => {
+      const { api, rejected } = await rejectedApplicant();
+      await api.reportDocuments(rejected.id, { ...complete, contents: "b".repeat(64) });
+      const next = await api.fileAgain(rejected.id);
+      expect(next).toMatchObject({ id: rejected.id, serial: rejected.serial, stage: "ready_to_submit", version: rejected.version + 1 });
+      expect(next).not.toHaveProperty("portal");
+      expect(next.earlier).toMatchObject([{ applicationId: OLD, payment: { reference: "MH-1" }, rejection: { message: "Photo unclear" }, filedAgainBy: { name: "Ilyas" } }]);
+      const listed = (await api.listApplicants()).find((a) => a.id === next.id)!;
+      expect(listed).toMatchObject({ stage: "ready_to_submit", filedAgain: { count: 1, reason: "Photo unclear", applicationIds: [OLD] } });
+      expect(listed).not.toHaveProperty("earlier");
+      expect(listed).not.toHaveProperty("applicationId");
+
+      const batch = await api.createBatch([next.id]);
+      await api.reportSubmission(next.id, { type: "started", batchId: batch.id });
+      await api.reportSubmission(next.id, { type: "creating" });
+      await api.reportSubmission(next.id, { type: "created", applicationId: "2651990000000000900002", districtId: "517" });
+      expect(await api.reportSubmission(next.id, { type: "submitted" })).toMatchObject({ stage: "submitted", batchId: batch.id, applicationId: "2651990000000000900002" });
+    });
+
+    it("lets a rejected application be edited, and refuses to file it while something is missing", async () => {
+      const { api, rejected } = await rejectedApplicant();
+      const edited = await api.updateApplicant(rejected.id, { ...rejected.details, address: "14 SHANTI NAGAR, THANE" }, rejected.version);
+      expect(edited).toMatchObject({ stage: "needs_fix", applicationId: OLD });
+      const refused = await api.fileAgain(rejected.id).catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(ApiValidationError);
+      expect((refused as Error).message).toMatch(/Generate it again/);
+      await api.markFormGenerated(rejected.id, formFingerprint(edited.details));
+      expect(await api.fileAgain(rejected.id)).toMatchObject({ stage: "ready_to_submit" });
+    });
+
+    it("refuses anything DGPS didn't reject, and people who can't submit", async () => {
+      const { api, rejected } = await rejectedApplicant();
+      const other = await api.createApplicant(details());
+      await expect(api.fileAgain(other.id)).rejects.toBeInstanceOf(ApiValidationError);
+      await api.fileAgain(rejected.id);
+      await expect(api.fileAgain(rejected.id)).rejects.toBeInstanceOf(ApiValidationError);
+      const limited = await makeWorld({ roles: { owner: { label: "Owner", permissions: { "applicants.view": "all", "applicants.create": "all", "users.manage": "all", "settings.manage": "all" } }, staff: { label: "Viewer", permissions: { "applicants.view": "all" } } } });
+      const owner = await limited.as(limited.ownerEmail);
+      await expect(owner.fileAgain((await owner.createApplicant(details())).id)).rejects.toBeInstanceOf(ApiForbiddenError);
+    });
+  });
+}

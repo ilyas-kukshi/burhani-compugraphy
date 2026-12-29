@@ -72,6 +72,8 @@ export function editedApplicantRecord(current: Applicant, input: ApplicantDetail
       ...(stage === "needs_fix" && current.needsFix ? { needsFix: current.needsFix } : {}),
       ...(stage === "preparing" ? { checklist: checklistFor(details, current.checklist?.documents ?? NO_DOCUMENTS, formStillMatches) } : {}),
       details,
+      // Spec 0025: editing a rejected application keeps the details it was filed with.
+      ...(current.portal && current.dgps?.outcome === "rejected" && !current.filedDetails ? { filedDetails: current.details } : {}),
       ...(current.portalUpdate ? { portalUpdate: { ...current.portalUpdate, edited: true } } : {}),
       version: current.version + 1,
       updatedAt: now,
@@ -123,12 +125,16 @@ export function signatureMarkedRecord(current: Applicant, { box, scan, signed }:
 
 /** The list view of an applicant. */
 export function summaryOf(applicant: Applicant): ApplicantSummary {
-  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, updatedBy: _ub, documents, portal: _p, submission: _s, payment: _pay, portalUpdate, ...summary } = applicant;
+  const { details: _d, formFingerprint: _f, version: _v, createdAt: _ca, updatedBy: _ub, documents, portal: _p, submission: _s, payment: _pay, portalUpdate, earlier, filedDetails: _fd, filedDocuments: _fc, ...summary } = applicant;
   const report = documents?.report;
+  const last = earlier?.at(-1)?.rejection;
   return {
     ...summary,
     ...(summary.stage === "ready_to_submit" && report?.folderFound && documents?.reportedAt
       ? { documentsReady: { count: report.slots.length, checkedAt: documents.reportedAt } }
+      : {}),
+    ...(earlier && last
+      ? { filedAgain: { count: earlier.length, rejectedAt: last.decidedAt ?? last.checkedAt, ...(last.message ? { reason: last.message } : {}), applicationIds: earlier.map((e) => e.applicationId) } }
       : {}),
     ...(portalUpdate ? { updateOnPortal: { edited: portalUpdate.edited } } : {}),
   };

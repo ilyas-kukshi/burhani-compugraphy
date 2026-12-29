@@ -2,12 +2,13 @@ import { useEffect, useRef } from "react";
 import { SOURCES, type ApplicantSummary, type Source } from "@bc/contracts";
 import { dgpsLine, gazetteOverdue, publishedLine } from "./dgpsText";
 import { CopyNumber } from "../../../components/CopyNumber";
-import { formatSerial, selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, TAB_LABELS, tabLabel, type ListTab, type NextActionKind } from "@bc/core";
+import { formatSerial, selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, rejectedByDgps, TAB_LABELS, tabLabel, type ListTab, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { GazetteIssues } from "./GazetteIssues";
 import type { IssuesView } from "./view";
 import { NamePair } from "./NamePair";
 import { DocumentsLine } from "./DocumentsLine";
+import { FiledAgainLine, FiledAgainTag } from "./FiledAgain";
 import { PreparingChecklist } from "./PreparingChecklist";
 import { useLinkedFolders } from "../documents/adapter";
 import { useCan } from "../../../access/SessionContext";
@@ -217,6 +218,8 @@ export function ApplicantList(props: Props) {
                       <a className={styles.nameLink} href={`#/applicants/${encodeURIComponent(a.id)}`}>
                         <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
                       </a>
+                      <FiledAgainTag applicant={a} />
+                      <FiledAgainLine applicant={a} />
                       {a.needsFix && <p className={styles.reason}>{a.needsFix.reason}</p>}
                       {a.stage === "ready_to_submit" && (
                         <DocumentsLine applicant={a} desktop={onDesktop}>
@@ -274,7 +277,18 @@ export function ApplicantList(props: Props) {
                             Edit
                           </Button>
                         )}
-                      {onDesktop && onSecondary && a.stage === "needs_fix" && a.batchId && (
+                      {/* Spec 0025: what's needed to file again after a DGPS rejection. */}
+                      {rejectedByDgps(a) && onDesktop && can("applicants.edit", a) && (
+                        <Button variant="quiet" onClick={() => onAction("relink_folder", a)}>
+                          Link folder again
+                        </Button>
+                      )}
+                      {rejectedByDgps(a) && onDesktop && folders?.has(a.id) && (
+                        <Button variant="quiet" onClick={() => onAction("view_documents", a)}>
+                          View documents
+                        </Button>
+                      )}
+                      {onDesktop && onSecondary && a.stage === "needs_fix" && a.batchId && !rejectedByDgps(a) && (
                         <Button variant="quiet" onClick={() => onSecondary("what_happened", a)}>
                           What happened
                         </Button>
@@ -289,7 +303,7 @@ export function ApplicantList(props: Props) {
                           Cancel change
                         </Button>
                       )}
-                      {a.stage === "paid" && a.applicationId && (
+                      {(a.stage === "paid" || rejectedByDgps(a)) && a.applicationId && (
                         <Button variant="quiet" onClick={() => onAction("view_on_dgps", a)}>
                           View on DGPS
                         </Button>

@@ -18,6 +18,8 @@ const TOO_LONG = "FLAT NO 1204, B WING, SAI KRUPA CO OPERATIVE HOUSING SOCIETY, 
 /** A real place from the bundled Aaple Sarkar lists. */
 const AIROLI = { district: { id: "517", name: "Thane" }, taluka: { id: "4165", name: "Thane" }, village: { id: "901204", name: "Airoli" } };
 
+const SAME_DOCUMENTS = "1".repeat(64);
+
 /** Sample details for a sample applicant, consistent with its summary. */
 export function sampleApplicant(summary: Omit<ApplicantSummary, "createdBy">, index: number): Applicant {
   const details: ApplicantDetails = {
@@ -33,22 +35,30 @@ export function sampleApplicant(summary: Omit<ApplicantSummary, "createdBy">, in
     location: summary.stage === "preparing" || summary.id === "ap-09" ? {} : AIROLI,
   };
   const generated = summary.checklist?.formGenerated === true || (summary.source === "generated_form" && summary.stage !== "preparing");
+  const rejected = summary.dgps?.outcome === "rejected";
   const by = index % 3 === 1 ? HUZAIFA : OWNER;
   return {
     ...summary,
     details,
     ...(generated ? { formFingerprint: formFingerprint(details) } : {}),
     // Ready to submit means the folder was checked and in order (spec 0021 shows it).
-    ...(summary.stage === "ready_to_submit"
+    // So was the folder of a DGPS rejection, whose documents haven't changed since (spec 0025).
+    ...(summary.stage === "ready_to_submit" || rejected
       ? {
           documents: {
-            report: { folderFound: true, slots: ["photo", "photo_proof:aadhaar", "address_proof:aadhaar", "application_form", "legal:affidavit"], fileProblems: 0 },
+            report: {
+              folderFound: true,
+              slots: ["photo", "photo_proof:aadhaar", "address_proof:aadhaar", "application_form", "legal:affidavit"],
+              fileProblems: 0,
+              ...(rejected ? { contents: SAME_DOCUMENTS } : {}),
+            },
             reportedAt: summary.updatedAt,
             confirmations: [],
             signatureMarks: [],
           },
         }
       : {}),
+    ...(rejected ? { filedDocuments: SAME_DOCUMENTS } : {}),
     // On the portal, as a real submission leaves it (spec 0005).
     ...(summary.applicationId
       ? { portal: { applicationId: summary.applicationId, districtId: AIROLI.district.id, serviceId: "2239", createdAt: summary.updatedAt, createdBy: by } }

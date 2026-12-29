@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Applicant, FolderView, SignatureBox } from "@bc/contracts";
 import type { ApiClient } from "@bc/api-client";
-import { evaluateDocuments, reportFromView, slotLabel, tabLabel, weddingCardIn, type DocumentCheck } from "@bc/core";
+import { evaluateDocuments, rejectedByDgps, reportFromView, slotLabel, tabLabel, weddingCardIn, type DocumentCheck } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { useCan } from "../../../access/SessionContext";
 import type { DesktopDocuments } from "./adapter";
@@ -234,7 +234,9 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
         {outstanding === 0
           ? applicant.stage === "ready_to_submit"
             ? "Everything's in order. This applicant is ready to submit."
-            : "The documents are in order."
+            : rejectedByDgps(applicant)
+              ? "The documents are in order. Go back and press File again to file a new application."
+              : "The documents are in order."
           : outstanding === 1
             ? "1 thing to sort out before this applicant is ready to submit."
             : `${outstanding} things to sort out before this applicant is ready to submit.`}

@@ -7,6 +7,7 @@ import { backOnPortal, goToQr, paySlipUrl, PortalLoggedOut, readPaySlip, savePay
 import type { Applicant, ApplicantSummary, PayStartResult, PayView, PayWindowView } from "@bc/contracts";
 import type { FolderKeeper } from "./documents.js";
 import { electronPage } from "./electronPage.js";
+import { savedReceipt } from "./receipts.js";
 import type { PaymentWindow } from "./paymentWindow.js";
 import type { PortalWindow } from "./portalWindow.js";
 import type { SummaryLinks } from "./summaryLinks.js";
@@ -448,18 +449,18 @@ export class Payments {
     return { paid, receiptsMissing };
   }
 
-  /** Receipt on a Paid row: opens the saved one, or gets the pay slip again. Returns a problem, if any. */
-  async openReceipt(applicantId: string): Promise<string | undefined> {
-    const index = await this.index();
-    const known = index[applicantId];
-    if (known && existsSync(known)) {
-      const problem = await shell.openPath(known);
-      return problem || undefined;
-    }
+  /**
+   * Opens a receipt: of the applicant's current application, or of an earlier one, by its ID (spec 0025).
+   * The saved file if there is one, otherwise the pay slip again. Returns a problem, if any.
+   */
+  async openReceipt(applicantId: string, applicationId?: string): Promise<string | undefined> {
     try {
       const applicant = await this.api().getApplicant(applicantId);
-      if (!applicant.portal) return "This application has no ID on the portal.";
-      const path = await this.saveReceipt(applicant);
+      const portal = applicationId ? [applicant.portal, ...(applicant.earlier ?? []).map((e) => e.portal)].find((p) => p?.applicationId === applicationId) : applicant.portal;
+      if (!portal) return "This application has no ID on the portal.";
+      const linked = await this.deps.keeper.folderOf(applicantId);
+      const known = savedReceipt(portal.applicationId, (await this.index())[applicantId], [linked, this.deps.receiptsDir]);
+      const path = known ?? (await this.saveReceipt(applicant, portal));
       if (!path) return "The portal shows no payment for this application yet.";
       return (await shell.openPath(path)) || undefined;
     } catch (e) {
@@ -472,18 +473,19 @@ export class Payments {
   }
 
   /** Saves receipt-<application ID>.pdf into the applicant's linked folder, or the app's Receipts folder. */
-  private async saveReceipt(applicant: Applicant): Promise<string | undefined> {
-    if (!applicant.portal) return undefined;
-    const portal = applicant.portal;
+  private async saveReceipt(applicant: Applicant, portal = applicant.portal): Promise<string | undefined> {
+    if (!portal) return undefined;
     const receipt = await this.withReader((page) => savePaySlip(page, this.deps.portal.urls, { applicationId: portal.applicationId, districtId: portal.districtId }));
     const linked = await this.deps.keeper.folderOf(applicant.id);
     const folder = linked && existsSync(linked) ? linked : this.deps.receiptsDir;
     await mkdir(folder, { recursive: true });
-    const path = join(folder, `receipt-${applicant.portal.applicationId}.${receipt.ext}`);
+    const path = join(folder, `receipt-${portal.applicationId}.${receipt.ext}`);
     await writeFile(path, receipt.bytes);
-    const index = await this.index();
-    index[applicant.id] = path;
-    await writeFile(this.deps.indexFile, JSON.stringify(index));
+    if (portal.applicationId === applicant.portal?.applicationId) {
+      const index = await this.index();
+      index[applicant.id] = path;
+      await writeFile(this.deps.indexFile, JSON.stringify(index));
+    }
     return path;
   }
 

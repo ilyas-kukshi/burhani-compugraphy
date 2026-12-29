@@ -29,7 +29,9 @@ function matchesQuery(applicant: ApplicantSummary, rawQuery: string): boolean {
   const reg = applicant.dgps?.registrationNumber?.toLowerCase();
   if (reg && query.replace(/\s+/g, "").length >= 4 && reg.includes(query.replace(/\s+/g, ""))) return true;
   const idQuery = normalizeApplicationId(query);
-  return Boolean(applicant.applicationId && idQuery && /^\d+$/.test(idQuery) && applicant.applicationId.includes(idQuery));
+  if (!idQuery || !/^\d+$/.test(idQuery)) return false;
+  // Spec 0025: earlier, rejected applications find the applicant too.
+  return [applicant.applicationId, ...(applicant.filedAgain?.applicationIds ?? [])].some((id) => id?.includes(idQuery));
 }
 
 /**

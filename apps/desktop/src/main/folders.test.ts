@@ -75,6 +75,7 @@ describe("reading a folder", () => {
       fileProblems: 0,
       pdfSlots: ["legal:affidavit"], // two pages, joined into one PDF (spec 0010 needs to know)
       signatures: { scan: expect.stringMatching(/^[0-9a-f]{32}$/), boxes: { old_name: "signed", new_name: "signed" } },
+      contents: expect.stringMatching(/^[0-9a-f]{64}$/), // spec 0025: one fingerprint, no names
     });
     expect(JSON.stringify(report)).not.toContain(folder);
     expect(JSON.stringify(report)).not.toMatch(/\.jpg|\.pdf/i);
@@ -156,4 +157,24 @@ describe("watching a folder", () => {
     expect(calls).toBe(3);
     stop();
   });
+});
+
+// Spec 0025: tells whether the documents changed since the last application, without names or contents.
+describe("the documents' fingerprint", () => {
+  it("stays the same until a file's contents change, wherever the folder is", async () => {
+    const preparedRoot = temp("bc-prepared-");
+    const read = async (folder: string) => (await readApplicantFolder({ applicantId: "a1", folder, details, preparedRoot })).report.contents;
+    const [one, two] = [temp("bc-one-"), temp("bc-two-")];
+    const aadhaar = await jpg(1000, 700);
+    for (const f of [one, two]) writeFileSync(join(f, "aadhaar.jpg"), aadhaar);
+    const first = await read(one);
+    expect(first).toMatch(/^[0-9a-f]{64}$/);
+    expect(await read(one)).toBe(first);
+    expect(await read(two)).toBe(first);
+    // The app's receipt isn't a document.
+    writeFileSync(join(one, "receipt-2651990000000000900001.pdf"), "x");
+    expect(await read(one)).toBe(first);
+    writeFileSync(join(one, "aadhaar.jpg"), await jpg(1000, 700, "#ffffff"));
+    expect(await read(one)).not.toBe(first);
+  }, 30_000);
 });

@@ -11,6 +11,8 @@ export type NextActionKind =
   | "view_receipt"
   /** Spec 0012: DGPS's public status page for this application. */
   | "view_on_dgps"
+  /** Spec 0025: a new application after a DGPS rejection. */
+  | "file_again"
   | FixAction;
 
 export interface NextAction {
@@ -111,8 +113,8 @@ export function checklistItems(applicant: ApplicantSummary): ChecklistItem[] {
 
 /** The one thing the operator should do next for this applicant. */
 export function nextAction(applicant: ApplicantSummary): NextAction {
-  // Spec 0012: what to do about a rejection is decided on DGPS's page (resubmitting comes later).
-  if (applicant.stage === "needs_fix" && applicant.dgps?.outcome === "rejected") return { kind: "view_on_dgps", label: "View on DGPS" };
+  // Spec 0025: a rejected application can't be revived; a new one is filed.
+  if (applicant.stage === "needs_fix" && applicant.dgps?.outcome === "rejected") return { kind: "file_again", label: "File again" };
   if (applicant.stage === "needs_fix") {
     // A needs_fix applicant without details falls back to a review.
     const action = applicant.needsFix?.action ?? "review";

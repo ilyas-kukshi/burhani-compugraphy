@@ -28,7 +28,7 @@ const onlyKeys = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).
 
 /** Why a document report isn't acceptable, or undefined if it is. */
 export function reportProblem(value: unknown): string | undefined {
-  if (!isObject(value) || !onlyKeys(value, ["folderFound", "slots", "fileProblems", "pdfSlots", "signatures"])) return "Unexpected fields in the report.";
+  if (!isObject(value) || !onlyKeys(value, ["folderFound", "slots", "fileProblems", "pdfSlots", "signatures", "contents"])) return "Unexpected fields in the report.";
   if (typeof value.folderFound !== "boolean") return "folderFound must be true or false.";
   if (!Array.isArray(value.slots) || value.slots.some((s) => typeof s !== "string" || !KNOWN_SLOTS.has(s)) || new Set(value.slots).size !== value.slots.length)
     return "slots must be known slot ids, each once.";
@@ -38,6 +38,7 @@ export function reportProblem(value: unknown): string | undefined {
       return "pdfSlots must be reported slots, each once.";
   }
   if (!Number.isInteger(value.fileProblems) || (value.fileProblems as number) < 0 || (value.fileProblems as number) > 1000) return "fileProblems must be a count.";
+  if (value.contents !== undefined && (typeof value.contents !== "string" || !HASH.test(value.contents))) return "contents must be a hash.";
   if (value.signatures !== undefined) {
     const s = value.signatures;
     if (!isObject(s) || !onlyKeys(s, ["scan", "boxes"]) || typeof s.scan !== "string" || !HASH.test(s.scan)) return "signatures.scan must be a hash.";
@@ -82,6 +83,7 @@ export function reportFromView(view: FolderView): DocumentReport {
       const pdfSlots = view.slots.filter((s) => s.prepared?.type === "pdf").map((s) => s.slot).sort();
       return pdfSlots.length ? { pdfSlots } : {};
     })(),
+    ...(view.contents ? { contents: view.contents } : {}),
     ...(view.signatures
       ? { signatures: { scan: view.signatures.scan, boxes: Object.fromEntries(Object.entries(view.signatures.boxes).map(([b, r]) => [b, r!.result])) } }
       : {}),

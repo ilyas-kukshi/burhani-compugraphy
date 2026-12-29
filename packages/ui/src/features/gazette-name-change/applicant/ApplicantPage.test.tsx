@@ -364,4 +364,38 @@ describe("DGPS's decision on the applicant page", () => {
     setup({ applicantId: "ap-r1" });
     expect(await screen.findByText(/^Rejected by DGPS, checked .*: Your application rejected by DGPS\. Reason: affidavit name doesn't match the ID proof\.$/)).toBeInTheDocument();
   });
+
+  // Spec 0025.
+  it("lets a rejected application be edited, for the new one", async () => {
+    const { user, api } = setup({ applicantId: "ap-r1" });
+    expect(await screen.findByRole("heading", { name: "Edit applicant" })).toBeInTheDocument();
+    expect(screen.getByText(/^Changes here are for the new application\./)).toBeInTheDocument();
+    await user.clear(field("New name: Surname"));
+    await user.type(field("New name: Surname"), "khureshi");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(async () => expect((await api.getApplicant("ap-r1")).details.newName.last).toBe("KHURESHI"));
+    expect(await api.getApplicant("ap-r1")).toMatchObject({ stage: "needs_fix", filedDetails: { newName: { last: "KURESHI" } } });
+  });
+
+  it("keeps the rejected application under Earlier applications", async () => {
+    const api = new MockApiClient();
+    const before = await api.getApplicant("ap-r1");
+    await api.updateApplicant("ap-r1", { ...before.details, newName: { ...before.details.newName, last: "KHURESHI" } }, before.version);
+    await api.fileAgain("ap-r1");
+    const onViewOnDgps = vi.fn();
+    const onReceipt = vi.fn(async () => "Log in first.");
+    const { user } = setup({ applicantId: "ap-r1", api, onViewOnDgps, onReceipt });
+    const earlier = within(await screen.findByRole("region", { name: "Earlier applications" }));
+    expect(earlier.getByRole("button", { name: "Copy earlier application number 2651741652239600442097" })).toBeInTheDocument();
+    expect(earlier.getByText(/^Rejected by DGPS 10 Dec.*affidavit name doesn't match the ID proof\.$/)).toBeInTheDocument();
+    expect(earlier.getByText(/^Paid 05\/12\/2026\. Filed again by /)).toBeInTheDocument();
+    expect(earlier.getByText("Filed as FARHAN ABDUL QURESHI → FARHAN ABDUL KURESHI")).toBeInTheDocument();
+    await user.click(earlier.getByRole("button", { name: "View on DGPS" }));
+    expect(onViewOnDgps).toHaveBeenCalledWith(expect.objectContaining({ applicationId: "2651741652239600442097" }));
+    await user.click(earlier.getByRole("button", { name: "Receipt" }));
+    expect(onReceipt).toHaveBeenCalledWith("ap-r1", "2651741652239600442097");
+    expect(await earlier.findByText("Log in first.")).toBeInTheDocument();
+    // The new application's details can be edited; it isn't on the portal yet.
+    expect(screen.getByRole("heading", { name: "Edit applicant" })).toBeInTheDocument();
+  });
 });

@@ -29,8 +29,11 @@ export function dgpsCheckedRecord(current: Applicant, answer: DgpsAnswer, { by, 
   // An approval is never undone by a later odd answer: only publication moves an Approved applicant (spec 0013).
   if (current.stage === "approved") return current;
   if (answer.outcome === "rejected") {
+    // Spec 0025: submitted before the app remembered the documents, so take them as they are now.
+    const filedDocuments = current.filedDocuments ?? current.documents?.report?.contents;
     return {
       ...current,
+      ...(filedDocuments ? { filedDocuments } : {}),
       stage: "needs_fix",
       needsFix: { reason: `Rejected by DGPS: ${answer.message ?? "no reason given"}`, action: "review", fromStage: "paid" },
       dgps,

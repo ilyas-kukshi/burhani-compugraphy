@@ -168,6 +168,10 @@ export class HttpApiClient implements ApiClient {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/cancel-change`);
   }
 
+  fileAgain(id: string) {
+    return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/file-again`);
+  }
+
   reportDgpsAnswer(id: string, answer: DgpsAnswer) {
     return this.request<Applicant>("POST", `/api/gazette-name-change/applicants/${encodeURIComponent(id)}/dgps`, answer);
   }

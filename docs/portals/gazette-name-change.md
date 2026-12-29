@@ -239,7 +239,7 @@ Gazzets" link had an empty href (not yet published); expected to lead to the wee
 | Approved | `M-265xxxxx` | "Your application approved by DGPS." |
 | In process | empty (grid present) | "Your application is in process" |
 | No record (not paid) | absent | absent |
-| Rejected | not seen yet | not seen yet |
+| Rejected | empty | "Your application is in rejected due to ‹reason›" |
 
 Searches take about 1 s from an Indian connection. From Vercel (bom1) the page timed out twice: DGPS
 appears to drop cloud servers, so the desktop app does these searches.
@@ -258,4 +258,21 @@ appears to drop cloud servers, so the desktop app does these searches.
   is only known after reading the PDF.
 - Rejection seen 17 Dec: `lblStatusMessage` "Your application is in rejected due to Document not seen
   properly and readable." A rejected, paid application reopens on the gazette site in update mode
-  (`IsUpdate=True`, same ApplicationId), names/address/location/reason editable; resubmitting not tried.
+  (`IsUpdate=True`, same ApplicationId), names/address/location/reason editable. Resubmitting it does not
+  work: see "After a DGPS rejection".
+
+## After a DGPS rejection: file a new application (tested 21 to 29 Dec 2026)
+
+**DGPS doesn't look at a rejected application again, even though the portal lets you update it.** Tested on one
+application (ending 379050; paid 12 Dec, rejected for "Document not seen properly and readable"):
+
+1. The gazette site opens it for editing (`IsUpdate=True`, same ID). Saved unchanged.
+2. The next page is the first upload page (`/Document`), empty: the whole set has to be uploaded again. The first
+   Upload was refused with "The width of the photograph should be 160 pixels" for a 160 x 210 photo; pressing Upload
+   again with the same files worked.
+3. The payment summary shows 500.00 and Proceed To Payment, as for a new application.
+4. The gateway answers "Payment has already made" with the first transaction (`PGREQ/ResendPayment.aspx`); Continue
+   returns to the same pay slip. No second fee.
+5. A week later DGPS had still not processed it. A new application for the same customer, filed after it, was.
+
+So nothing on the portal says the update was pointless. After a rejection: a new application, a new ID, a new fee.

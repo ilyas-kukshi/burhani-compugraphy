@@ -42,8 +42,11 @@ export function detailsEditable(a: {
   portalUpdate?: unknown;
   updateOnPortal?: { edited: boolean } | undefined;
   archived?: unknown;
+  dgps?: { outcome: string } | undefined;
 }): boolean {
   if (a.archived) return false; // spec 0011
+  // Spec 0025: rejected by DGPS, so edits are for the new application that will be filed.
+  if (a.stage === "needs_fix" && a.dgps?.outcome === "rejected") return true;
   // Spec 0010: a change waiting to be sent to the portal is edited like an unsubmitted applicant.
   const updating = Boolean(a.portalUpdate || a.updateOnPortal);
   if ((a.applicationId || a.portal?.applicationId) && !updating) return false;

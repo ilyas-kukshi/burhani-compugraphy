@@ -75,7 +75,7 @@ export interface DesktopBridge {
     payStripHeight(px: number): void;
     checkPayments(): Promise<{ paid: number; receiptsMissing: number }>;
     /** Opens the receipt; returns a problem to show, if any. */
-    openReceipt(applicantId: string): Promise<string | undefined>;
+    openReceipt(applicantId: string, applicationId?: string): Promise<string | undefined>;
     /** Spec 0012: ask DGPS about every Paid applicant now. */
     checkDgps(): Promise<DgpsCheckRun>;
     /** Spec 0012: DGPS's status page for this application, searched. */

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ApplicantDetails, DocumentReport, FolderSlot, FolderView, SignatureBox, SlotId } from "@bc/contracts";
@@ -26,6 +27,8 @@ export interface ReadOptions {
 
 /** Prepared results by file name + size + modified time, so unchanged files aren't prepared again. */
 const cache = new Map<string, Prepared>();
+/** Fingerprints of the source files' contents, by the same keys (spec 0025). */
+const contentCache = new Map<string, string>();
 const signatureCache = new Map<string, Awaited<ReturnType<typeof checkScan>>>();
 
 async function exists(path: string) {
@@ -52,6 +55,7 @@ export async function readApplicantFolder({ applicantId, folder, details, prepar
 
   const slots: FolderSlot[] = [];
   let signatures: FolderView["signatures"];
+  const contents: string[] = [];
 
   for (const [slot, files] of Object.entries(byName) as Array<[SlotId, string[]]>) {
     const inputs = await Promise.all(
@@ -69,7 +73,11 @@ export async function readApplicantFolder({ applicantId, folder, details, prepar
       const list = inputs.map((i) => ({ name: i.name, bytes: bytesByName!.get(i.name)! }));
       prepared = slot === "photo" ? await preparePhoto(list[0]!) : await prepareDocument(list, slotLabel(slot));
       cache.set(key, prepared);
+      const hash = createHash("sha256").update(slot);
+      for (const { bytes } of list) hash.update(createHash("sha256").update(bytes).digest());
+      contentCache.set(key, hash.digest("hex"));
     }
+    contents.push(contentCache.get(key)!);
 
     if (!prepared.ok) {
       slots.push({ slot, files, problem: prepared.message });
@@ -92,6 +100,6 @@ export async function readApplicantFolder({ applicantId, folder, details, prepar
     }
   }
 
-  const view: FolderView = { applicantId, folder, found: true, slots: slots.sort((a, b) => a.slot.localeCompare(b.slot)), problems, ...(signatures ? { signatures } : {}), readAt };
+  const view: FolderView = { applicantId, folder, found: true, slots: slots.sort((a, b) => a.slot.localeCompare(b.slot)), problems, ...(signatures ? { signatures } : {}), ...(contents.length ? { contents: createHash("sha256").update(contents.sort().join()).digest("hex") } : {}), readAt };
   return { view, report: reportFromView(view) };
 }

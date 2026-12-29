@@ -111,6 +111,8 @@ export interface ApplicantSummary {
   gazette?: GazetteRef;
   /** Their gazette pages were made (spec 0023): they are in the History tab. */
   gazettePages?: GazettePagesMade;
+  /** Filed again after DGPS rejected an earlier application (spec 0025). */
+  filedAgain?: FiledAgain;
   /** ISO 8601 timestamp. */
   updatedAt: string;
   /** Who added it; decides "own" for roles scoped to their own applicants (spec 0003). */
@@ -159,6 +161,39 @@ export interface Applicant extends ApplicantSummary {
   payment?: PaymentRecord;
   /** A submitted application being changed; Submit updates it on the portal (spec 0010). */
   portalUpdate?: PortalUpdate;
+  /** Applications DGPS rejected before this one, oldest first (spec 0025). */
+  earlier?: EarlierApplication[];
+  /** The details as they were filed; kept when a rejected application's details are first edited (spec 0025). */
+  filedDetails?: ApplicantDetails;
+  /** Fingerprint of the documents the current application was filed with (spec 0025). */
+  filedDocuments?: string;
+}
+
+/** An application DGPS rejected, after which a new one was filed (spec 0025). Only a record: nothing acts on it. */
+export interface EarlierApplication {
+  applicationId: string;
+  portal: PortalApplication;
+  payment?: PaymentRecord;
+  /** What DGPS said. */
+  rejection: DgpsDecision;
+  batchId?: string;
+  /** The details as they were filed. */
+  details: ApplicantDetails;
+  /** ISO 8601. */
+  filedAgainAt: string;
+  filedAgainBy: PersonRef;
+}
+
+/** What the list shows of earlier applications (spec 0025). */
+export interface FiledAgain {
+  /** How many times it was filed again. */
+  count: number;
+  /** ISO 8601: DGPS's latest rejection. */
+  rejectedAt: string;
+  /** DGPS's words. */
+  reason?: string;
+  /** Rejected application IDs, oldest first; found by search. */
+  applicationIds: string[];
 }
 
 /**

@@ -54,6 +54,7 @@ import {
   submissionEventProblem,
   changeCancelledRecord,
   changeRequestedRecord,
+  filedAgainRecord,
   editedApplicantRecord,
   formGeneratedRecord,
   newApplicantRecord,
@@ -365,6 +366,10 @@ export class MockApiClient implements ApiClient {
 
   async cancelChange(id: string): Promise<Applicant> {
     return this.changeWith(id, changeCancelledRecord);
+  }
+
+  async fileAgain(id: string): Promise<Applicant> {
+    return this.changeWith(id, filedAgainRecord);
   }
 
   private async changeWith(id: string, record: typeof changeRequestedRecord): Promise<Applicant> {

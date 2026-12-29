@@ -6,6 +6,7 @@ import { CopyNumber } from "../../../components/CopyNumber";
 import { useCan } from "../../../access/SessionContext";
 import { permissionFor } from "./actions";
 import { shortDay } from "./dgpsText";
+import { FiledAgainTag } from "./FiledAgain";
 import { NamePair } from "./NamePair";
 import type { IssuesView } from "./view";
 import list from "./ApplicantList.module.css";
@@ -129,6 +130,7 @@ export function GazetteIssues({ id, tab, applicants, sizes, searching, view, onV
                             <a className={list.nameLink} href={`#/applicants/${encodeURIComponent(a.id)}`}>
                               <NamePair oldName={a.oldName} newName={a.newName} labels="hidden" />
                             </a>
+                            <FiledAgainTag applicant={a} />
                           </td>
                           <td data-label="Registration no." className={list.id}>
                             {a.dgps?.registrationNumber && <CopyNumber value={a.dgps.registrationNumber} label="Registration number" />}

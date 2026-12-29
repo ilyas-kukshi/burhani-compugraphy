@@ -213,6 +213,7 @@ export function AppPages({ api, documents, previewDesktop = false, portal, updat
               go("#/");
             }}
             onViewOnDgps={(a) => viewOnDgps(a)}
+            {...(portal ? { onReceipt: portal.openReceipt } : {})}
           />
         )}
       </AppShell>

@@ -46,7 +46,8 @@ export interface DesktopPortal {
   /** Closes the payment window and all its tabs; unpaid applicants stay Submitted. */
   cancelPayment(): Promise<void>;
   checkPayments(): Promise<{ paid: number; receiptsMissing: number }>;
-  openReceipt(applicantId: string): Promise<string | undefined>;
+  /** Of the current application, or an earlier one by its ID (spec 0025). */
+  openReceipt(applicantId: string, applicationId?: string): Promise<string | undefined>;
   /** Spec 0012: ask DGPS about every Paid applicant now. */
   checkDgps(): Promise<DgpsCheckRun>;
   /** Spec 0012: DGPS's status page for this application, searched. */

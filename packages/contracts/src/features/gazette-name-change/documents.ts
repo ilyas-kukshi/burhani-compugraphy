@@ -39,6 +39,8 @@ export interface DocumentReport {
   pdfSlots?: SlotId[];
   /** The signature check on the application-form scan; `scan` identifies that scan (a content hash). */
   signatures?: { scan: string; boxes: Partial<Record<SignatureBox, SignatureResult>> };
+  /** One fingerprint of all the documents' contents, to tell whether they changed (spec 0025). */
+  contents?: string;
 }
 
 /** A warning confirmed by the operator; `fingerprint` is what it was about, so changes clear it. */

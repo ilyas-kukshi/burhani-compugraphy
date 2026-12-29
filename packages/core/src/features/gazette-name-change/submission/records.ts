@@ -65,7 +65,8 @@ export function applySubmissionEvent(current: Applicant, event: SubmissionEvent,
       if (!current.portal) return fail("No application ID is saved for this applicant.");
       if (event.districtId !== undefined && !/^\d{1,10}$/.test(event.districtId)) return fail("The district id should be digits.");
       const { submission: _s, portalUpdate: _u, checklist: _c, ...rest } = withoutFix(current);
-      return touched({ ...rest, stage: "submitted", portal: { ...current.portal, ...(event.districtId ? { districtId: event.districtId } : {}), submittedAt: now, submittedBy: by } });
+      const contents = current.documents?.report?.contents;
+      return touched({ ...rest, ...(contents ? { filedDocuments: contents } : {}), stage: "submitted", portal: { ...current.portal, ...(event.districtId ? { districtId: event.districtId } : {}), submittedAt: now, submittedBy: by } });
     }
     case "failed": {
       if (!event.reason?.trim()) return fail("Give the reason.");

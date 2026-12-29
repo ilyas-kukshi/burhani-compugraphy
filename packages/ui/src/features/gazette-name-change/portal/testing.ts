@@ -90,8 +90,8 @@ export function samplePortal(initial: PortalState = "ready"): SamplePortal {
       sample.calls.push(["checkPayments"]);
       return sample.checkPaymentsResult;
     },
-    async openReceipt(id) {
-      sample.calls.push(["openReceipt", id]);
+    async openReceipt(id, applicationId) {
+      sample.calls.push(applicationId ? ["openReceipt", id, applicationId] : ["openReceipt", id]);
       return sample.receiptProblem;
     },
     setRun(r) {

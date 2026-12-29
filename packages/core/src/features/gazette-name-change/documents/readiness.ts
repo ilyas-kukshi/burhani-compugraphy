@@ -14,9 +14,19 @@ const evaluate = (applicant: Applicant, report: DocumentReport): DocumentsResult
     updatingOnPortal: Boolean(applicant.portalUpdate),
   });
 
+const wrongWith = (docs: DocumentsResult): string[] =>
+  docs.checks.filter((c) => !c.optional && c.status !== "ok" && c.status !== "confirmed").map((c) => c.message!.replace(" (listed below)", ""));
+
+/** Everything wrong with an applicant's documents as last reported, one sentence each (spec 0025). */
+export function documentProblems(applicant: Applicant): string[] {
+  const report = applicant.documents?.report;
+  if (!report) return [];
+  return report.folderFound ? wrongWith(evaluate(applicant, report)) : [FOLDER_MISSING];
+}
+
 /** What's wrong with the documents, in a sentence or two; undefined when nothing is (spec 0021). */
 function documentsProblem(docs: DocumentsResult): string | undefined {
-  const wrong = docs.checks.filter((c) => !c.optional && c.status !== "ok" && c.status !== "confirmed").map((c) => c.message!.replace(" (listed below)", ""));
+  const wrong = wrongWith(docs);
   if (wrong.length <= 2) return wrong.join(" ") || undefined;
   return `${wrong[0]} ${wrong.length - 1} more things to sort out.`;
 }

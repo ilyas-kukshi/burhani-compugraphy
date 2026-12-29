@@ -39,6 +39,7 @@ const NEEDS: Record<NextActionKind, PermissionName> = {
   pay: "applicants.pay",
   view_receipt: "applicants.view",
   view_on_dgps: "applicants.view",
+  file_again: "applicants.submit",
 };
 
 export const permissionFor = (kind: NextActionKind): PermissionName => NEEDS[kind];

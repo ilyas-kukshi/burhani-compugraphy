@@ -90,7 +90,8 @@ function target(base: string): Target | undefined {
   return undefined;
 }
 
-const IGNORED = /^(\.|~\$)|^(thumbs\.db|desktop\.ini)$/i;
+/** System files, and receipts the app itself saves in the folder (spec 0025). */
+const IGNORED = /^(\.|~\$)|^(thumbs\.db|desktop\.ini)$|^receipt-\d+\.(pdf|html)$/i;
 const EXTENSION = /\.(jpe?g|pdf)$/i;
 
 const normalise = (base: string) =>

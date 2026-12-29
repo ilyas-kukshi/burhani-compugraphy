@@ -210,7 +210,7 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.payCancel, () => payments.cancel());
   ipcMain.on(CHANNELS.payStripHeight, (_e, px: number) => paymentWindow.setStripHeight(px));
   ipcMain.handle(CHANNELS.payCheckAll, () => payments.checkAll());
-  ipcMain.handle(CHANNELS.payReceipt, (_e, id: string) => payments.openReceipt(id));
+  ipcMain.handle(CHANNELS.payReceipt, (_e, id: string, applicationId?: string) => payments.openReceipt(id, applicationId));
 
   // DGPS's decision after payment (spec 0012): asked from this computer, since DGPS doesn't answer cloud
   // servers. Automatically soon after opening, then once a day while the app stays open.

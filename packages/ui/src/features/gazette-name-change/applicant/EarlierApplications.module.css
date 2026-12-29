@@ -1,0 +1,46 @@
+/* Spec 0025: rejected applications kept as a record. */
+.section {
+  max-width: 44rem;
+  margin: 0 0 var(--s4);
+}
+
+.title {
+  margin: 0 0 var(--s2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.list {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.id,
+.reason,
+.meta {
+  margin: 0 0 var(--s1);
+}
+
+.reason {
+  color: var(--amber-text);
+}
+
+.meta {
+  color: var(--ink-2);
+}
+
+.actions {
+  display: flex;
+  gap: var(--s3);
+}

@@ -13,6 +13,7 @@ import {
   fullName,
   isFinishedReason,
   isValid,
+  rejectedByDgps,
   tabLabel,
   suggestReasons,
   validateDetails,
@@ -25,6 +26,7 @@ import { LocationPicker, type LocationSource } from "./LocationPicker";
 import { FormReady } from "./FormReady";
 import { ArchiveDialog } from "../dashboard/ArchiveDialog";
 import { CopyNumber } from "../../../components/CopyNumber";
+import { EarlierApplications } from "./EarlierApplications";
 import { dgpsLine, shortDay, whenChecked } from "../dashboard/dgpsText";
 import styles from "./ApplicantPage.module.css";
 
@@ -42,6 +44,8 @@ export interface ApplicantPageProps {
   onCancel: () => void;
   /** Spec 0012: DGPS's status page for this application. */
   onViewOnDgps?: (applicant: Applicant) => void;
+  /** Desktop, spec 0025: opens the receipt of an earlier application; resolves to a problem to show, if any. */
+  onReceipt?: (applicantId: string, applicationId: string) => Promise<string | undefined>;
 }
 
 const SOURCE_LABELS: Record<Source, string> = {
@@ -78,7 +82,7 @@ const changedAt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "sho
 
 const nameOf = (a: Applicant) => fullName(a.newName) || fullName(a.oldName) || "the applicant";
 
-export function ApplicantPage({ api, applicantId, locations, loadTemplate, confirmDiscard = () => window.confirm("Discard your changes?"), onDone, onCancel, onViewOnDgps }: ApplicantPageProps) {
+export function ApplicantPage({ api, applicantId, locations, loadTemplate, confirmDiscard = () => window.confirm("Discard your changes?"), onDone, onCancel, onViewOnDgps, onReceipt }: ApplicantPageProps) {
   const [loaded, setLoaded] = useState<Loaded | "loading" | "error">("loading");
   const [details, setDetails] = useState<ApplicantDetails>(blank());
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
@@ -313,6 +317,18 @@ export function ApplicantPage({ api, applicantId, locations, loadTemplate, confi
             </Button>
           )}
         </div>
+      )}
+      {loaded.applicant && rejectedByDgps(loaded.applicant) && !loaded.applicant.archived && (
+        <p className={styles.lockedNote} role="note">
+          Changes here are for the new application. When the details and documents are right, press File again on the dashboard.
+        </p>
+      )}
+      {loaded.applicant?.earlier && (
+        <EarlierApplications
+          applicant={loaded.applicant}
+          onViewOnDgps={onViewOnDgps ? (e) => onViewOnDgps({ ...loaded.applicant!, applicationId: e.applicationId }) : undefined}
+          onReceipt={onReceipt ? (e) => onReceipt(loaded.applicant!.id, e.applicationId) : undefined}
+        />
       )}
       {archiving && loaded.applicant && (
         <ArchiveDialog

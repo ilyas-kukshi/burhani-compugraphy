@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Applicant, FolderView, SignatureBox } from "@bc/contracts";
+import { SLOT_KINDS, type Applicant, type FolderView, type SignatureBox, type SlotGroup, type SlotId } from "@bc/contracts";
 import type { ApiClient } from "@bc/api-client";
-import { evaluateDocuments, rejectedByDgps, reportFromView, slotLabel, tabLabel, weddingCardIn, type DocumentCheck } from "@bc/core";
+import { evaluateDocuments, rejectedByDgps, reportFromView, tabLabel, weddingCardIn, type DocumentCheck } from "@bc/core";
 import { Button } from "../../../components/Button";
 import { useCan } from "../../../access/SessionContext";
 import type { DesktopDocuments } from "./adapter";
@@ -19,6 +19,36 @@ type Load = { status: "loading" } | { status: "error" } | { status: "ready"; app
 
 const fullName = (a: Applicant) => [a.newName.first, a.newName.middle, a.newName.last].filter(Boolean).join(" ");
 const MARK: Record<DocumentCheck["status"], string> = { ok: "✓", confirmed: "✓", warning: "!", decide: "?", problem: "✕" };
+
+/** The portal's sections, in its order (spec 0026). */
+const SECTIONS: Array<{ group: SlotGroup; title: string }> = [
+  { group: "photo", title: "Photo" },
+  { group: "photo_proof", title: "Photo proof" },
+  { group: "address_proof", title: "Address proof" },
+  { group: "age_proof", title: "Age proof" },
+  { group: "legal", title: "Legal documents" },
+  { group: "application_form", title: "Application form" },
+];
+const groupOf = (slot: SlotId) => slot.split(":")[0] as SlotGroup;
+const titleOf = (slot: SlotId) => SECTIONS.find((s) => s.group === groupOf(slot))!.title;
+/** "Driving licence"; nothing for the photo and the application form, whose section says it. */
+const kindName = (slot: SlotId) => {
+  const kind = slot.split(":")[1];
+  if (!kind) return undefined;
+  return kind === "lc-bonafide" ? "LC / bonafide" : kind.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+};
+const placeInSection = (slot: SlotId) => (SLOT_KINDS[groupOf(slot)] as readonly string[]).indexOf(slot.split(":")[1] ?? "");
+
+/** One line of a section: a place a file goes, something missing or wrong, or something to confirm. */
+interface Line {
+  key: string;
+  status: DocumentCheck["status"];
+  name?: string | undefined;
+  slot?: SlotId;
+  files?: string[];
+  message?: string | undefined;
+  check?: DocumentCheck;
+}
 
 /** "See what's missing" (spec 0004): every document check for one applicant, with what to do. Desktop only. */
 export function DocumentsPage({ api, applicantId, documents, onBack }: DocumentsPageProps) {
@@ -108,55 +138,88 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
     marks: applicant.documents?.signatureMarks ?? [],
     updatingOnPortal: Boolean(applicant.portalUpdate),
   });
-  const outstanding = result.total - result.checked;
-  const required = result.checks.filter((c) => !c.optional);
   const signatureChecks = result.checks.filter((c) => c.optional);
-  /** Spec 0015: a wedding card is uploaded in another document's place; say which. */
-  const labelOf = (check: DocumentCheck) => {
-    if (check.status === "warning" || check.status === "confirmed") return "To confirm";
-    const files = view.slots.find((s) => s.slot === check.id)?.files ?? [];
-    return check.id.startsWith("legal:") && weddingCardIn(files) ? `Wedding card (uploaded as ${check.label})` : check.label;
-  };
-  const slotOf = (group: string) => view.slots.filter((s) => s.slot === group || s.slot.startsWith(`${group}:`));
 
-  const detail = (check: DocumentCheck) => {
-    const files = slotOf(check.id);
-    if (files.length === 0) return undefined;
-    return files.map((s) => (
-      <span key={s.slot} className={styles.file}>
-        {s.files.join(", ")}
-        {s.prepared?.note && <span className={styles.note}> → {s.prepared.note}</span>}
-        {s.prepared && (
-          <Button variant="quiet" className={styles.inline} onClick={() => void documents.viewPrepared(applicantId, s.slot)}>
+  /** Spec 0015: a wedding card is uploaded in another document's place; say which. */
+  const nameOf = (slot: SlotId, files: string[]) => (groupOf(slot) === "legal" && weddingCardIn(files) ? `Wedding card (uploaded as ${kindName(slot)})` : kindName(slot));
+  /** The other sections a line's file is uploaded in too (spec 0026). */
+  const alsoIn = (slot: SlotId, files: string[]) => view.slots.filter((s) => s.slot !== slot && s.prepared && s.files.some((f) => files.includes(f))).map((s) => titleOf(s.slot));
+
+  const sections: Array<{ title: string; lines: Line[] }> = SECTIONS.map(({ group, title }) => {
+    const lines: Line[] = [
+      ...view.slots.filter((s) => groupOf(s.slot) === group).map((s) => ({ key: s.slot, slot: s.slot, status: s.problem ? ("problem" as const) : ("ok" as const), name: nameOf(s.slot, s.files), files: s.files, message: s.problem })),
+      ...view.problems.flatMap((p) => (p.slot && groupOf(p.slot) === group ? [{ key: p.message, slot: p.slot, status: "problem" as const, name: kindName(p.slot), message: p.message }] : [])),
+    ].sort((x, y) => placeInSection(x.slot) - placeInSection(y.slot));
+    const needed = result.checks.find((c) => c.id === group);
+    // "No photo" beside "Two files for the photo" would contradict it: the file problem says what to do.
+    if (lines.length === 0 && needed?.message) lines.push({ key: group, status: needed.status, message: needed.message });
+    return { title, lines };
+  });
+  const lineFor = (c: DocumentCheck): Line => ({ key: c.id, status: c.status, message: c.message, check: c });
+  sections.push(
+    { title: "Not uploaded", lines: view.problems.flatMap((p) => (p.slot ? [] : [{ key: p.message, status: "problem" as const, message: p.message }])) },
+    { title: "For the update", lines: result.checks.filter((c) => c.id === "pdf_on_update").map(lineFor) },
+    { title: "To confirm", lines: result.checks.filter((c) => c.rule).map(lineFor) },
+  );
+  const outstanding = sections.flatMap((s) => s.lines).filter((l) => l.status !== "ok" && l.status !== "confirmed").length;
+
+  const uploaded = view.slots.filter((s) => s.prepared);
+  const fileCount = new Set(uploaded.flatMap((s) => s.files)).size;
+  const counts = `${fileCount} ${fileCount === 1 ? "file goes" : "files go"} to ${uploaded.length} ${uploaded.length === 1 ? "place" : "places"} on the portal.`;
+
+  const fileDetail = (slot: SlotId, files: string[]) => {
+    const prepared = view.slots.find((s) => s.slot === slot)?.prepared;
+    const also = prepared ? alsoIn(slot, files) : [];
+    return (
+      <span className={styles.file}>
+        {files.join(", ")}
+        {prepared?.note && <span className={styles.note}> → {prepared.note}</span>}
+        {also.length > 0 && <span className={styles.also}>also in {also.join(" and ")}</span>}
+      </span>
+    );
+  };
+
+  const lineRow = (line: Line) => (
+    <li key={line.key} className={styles.line} data-status={line.status}>
+      <span className={styles.mark} aria-hidden="true">
+        {MARK[line.status]}
+      </span>
+      {line.name && <span className={styles.name}>{line.name}</span>}
+      <span className={styles.body} data-wide={!line.name || undefined}>
+        {line.slot && line.files && fileDetail(line.slot, line.files)}
+        {line.message && <span className={styles.message}>{line.message}</span>}
+        {line.check?.status === "confirmed" && <span className={styles.note}>Confirmed by {line.check.by}.</span>}
+      </span>
+      <span className={styles.actions}>
+        {line.slot && line.files && line.status === "ok" && (
+          <Button variant="quiet" className={styles.inline} onClick={() => void documents.viewPrepared(applicantId, line.slot!)}>
             View
           </Button>
         )}
+        {line.check?.status === "warning" && mayEdit && (
+          <Button
+            variant="secondary"
+            disabled={busy === line.key}
+            onClick={() => void act(line.key, () => api.confirmWarning(applicantId, { rule: line.check!.rule!, fingerprint: line.check!.fingerprint! }))}
+          >
+            Confirm anyway
+          </Button>
+        )}
       </span>
-    ));
-  };
+    </li>
+  );
 
-  const checkRow = (check: DocumentCheck) => (
+  const signatureRow = (check: DocumentCheck) => (
           <li key={check.id} className={styles.check} data-status={check.status}>
             <span className={styles.mark} aria-hidden="true">
               {MARK[check.status]}
             </span>
-            <span className={styles.label}>{labelOf(check)}</span>
+            <span className={styles.label}>{check.label}</span>
             <span className={styles.body}>
-              {detail(check)}
               {check.message && <span className={styles.message}>{check.message}</span>}
-              {check.status === "confirmed" && <span className={styles.note}>Confirmed by {check.by}.</span>}
               {check.box && check.status === "ok" && check.by && <span className={styles.note}>Marked signed by {check.by}.</span>}
             </span>
             <span className={styles.actions}>
-              {check.status === "warning" && mayEdit && (
-                <Button
-                  variant="secondary"
-                  disabled={busy === check.id}
-                  onClick={() => void act(check.id, () => api.confirmWarning(applicantId, { rule: check.rule!, fingerprint: check.fingerprint! }))}
-                >
-                  Confirm anyway
-                </Button>
-              )}
               {check.box && check.id === result.checks.find((c) => c.box)?.id && view.signatures && (
                 <Button variant={result.checks.some((c) => c.status === "decide") ? "secondary" : "quiet"} onClick={() => setSignatures(true)}>
                   Check signatures
@@ -189,32 +252,17 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
         </p>
       )}
 
+      {uploaded.length > 0 && <p className={styles.muted}>{counts}</p>}
+
       <ul className={styles.checks} aria-label="Document checks">
-        {required.map(checkRow)}
-        {view.problems.map((p) => (
-          <li key={p.message} className={styles.check} data-status="problem">
-            <span className={styles.mark} aria-hidden="true">
-              ✕
-            </span>
-            <span className={styles.label}>{p.file ? "Unknown file" : slotLabel(p.slot!).replace(/^./, (c) => c.toUpperCase())}</span>
-            <span className={styles.body}>
-              <span className={styles.message}>{p.message}</span>
-            </span>
-            <span className={styles.actions} />
-          </li>
-        ))}
-        {view.slots
-          .filter((s) => s.problem)
+        {sections
+          .filter((s) => s.lines.length > 0)
           .map((s) => (
-            <li key={s.slot} className={styles.check} data-status="problem">
-              <span className={styles.mark} aria-hidden="true">
-                ✕
-              </span>
-              <span className={styles.label}>{slotLabel(s.slot).replace(/^./, (c) => c.toUpperCase())}</span>
-              <span className={styles.body}>
-                <span className={styles.message}>{s.problem}</span>
-              </span>
-              <span className={styles.actions} />
+            <li key={s.title} className={styles.section}>
+              <span className={styles.label}>{s.title}</span>
+              <ul className={styles.lines} aria-label={s.title}>
+                {s.lines.map(lineRow)}
+              </ul>
             </li>
           ))}
       </ul>
@@ -225,7 +273,7 @@ export function DocumentsPage({ api, applicantId, documents, onBack }: Documents
             Signatures (optional)
           </h2>
           <ul className={styles.checks} aria-labelledby="signatures-optional">
-            {signatureChecks.map(checkRow)}
+            {signatureChecks.map(signatureRow)}
           </ul>
         </section>
       )}

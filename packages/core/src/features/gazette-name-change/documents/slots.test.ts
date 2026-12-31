@@ -126,15 +126,30 @@ describe("short file names (spec 0008)", () => {
     expect(r.slots).toEqual({ photo: ["photo.jpg"], "photo_proof:aadhaar": ["aadhaar.jpg"], "address_proof:aadhaar": ["aadhaar.jpg"] });
   });
 
-  it("Aadhaar fills only the proof no other file covers", () => {
-    expect(Object.keys(readFileNames(["aadhaar.jpg", "pp-pan.jpg"]).slots).sort()).toEqual(["address_proof:aadhaar", "photo_proof:pan"]);
-    expect(Object.keys(readFileNames(["adhr.jpg", "ap-eb.jpg"]).slots).sort()).toEqual(["address_proof:electricity-bill", "photo_proof:aadhaar"]);
+  // Spec 0026: it goes in both, whatever else is there.
+  it("a plain Aadhaar goes in both proofs, beside other documents", () => {
+    expect(readFileNames(["adhr.jpg", "ap-electric.jpg"])).toEqual({
+      slots: { "photo_proof:aadhaar": ["adhr.jpg"], "address_proof:aadhaar": ["adhr.jpg"], "address_proof:electricity-bill": ["ap-electric.jpg"] },
+      problems: [],
+    });
+    const r = readFileNames(["aadhaar.jpg", "pp-pan.jpg", "ap-eb.jpg"]);
+    expect(r.problems).toEqual([]);
+    expect(Object.keys(r.slots).sort()).toEqual(["address_proof:aadhaar", "address_proof:electricity-bill", "photo_proof:aadhaar", "photo_proof:pan"]);
   });
 
-  it("an Aadhaar no proof needs is reported", () => {
-    const r = readFileNames(["aadhaar.jpg", "pp-pan.jpg", "ap-eb.jpg"]);
-    expect(r.problems).toEqual([{ file: "aadhaar.jpg", message: "aadhaar.jpg isn't needed: photo proof and address proof are already there. Remove it." }]);
-    expect(Object.keys(r.slots).sort()).toEqual(["address_proof:electricity-bill", "photo_proof:pan"]);
+  it("a plain Aadhaar fills only the Aadhaar place no other file takes, and is reported when both are taken", () => {
+    expect(readFileNames(["adhr.jpg", "pp-adhr.jpg"])).toEqual({ slots: { "photo_proof:aadhaar": ["pp-adhr.jpg"], "address_proof:aadhaar": ["adhr.jpg"] }, problems: [] });
+    expect(readFileNames(["adhr.jpg", "ap-adhr.jpg"]).slots).toEqual({ "photo_proof:aadhaar": ["adhr.jpg"], "address_proof:aadhaar": ["ap-adhr.jpg"] });
+    expect(readFileNames(["adhr.jpg", "pp-adhr.jpg", "ap-adhr.jpg"]).problems).toEqual([
+      { file: "adhr.jpg", message: "adhr.jpg isn't needed: the Aadhaar is already there as photo proof and address proof. Remove it." },
+    ]);
+  });
+
+  it("several proofs go together; only two files for one place are blocked, naming the document", () => {
+    expect(readFileNames(["pp-passport.jpg", "pp-dl.jpg"])).toEqual({ slots: { "photo_proof:passport": ["pp-passport.jpg"], "photo_proof:driving-licence": ["pp-dl.jpg"] }, problems: [] });
+    const r = readFileNames(["pp-dl.jpg", "driving.jpg", "pan.jpg"]);
+    expect(r.problems).toEqual([{ slot: "photo_proof:driving-licence", message: "Two files for the photo proof (driving licence): driving.jpg, pp-dl.jpg. Keep one." }]);
+    expect(Object.keys(r.slots)).toEqual(["photo_proof:pan"]);
   });
 
   it("a two-page Aadhaar fills both proofs with both pages", () => {

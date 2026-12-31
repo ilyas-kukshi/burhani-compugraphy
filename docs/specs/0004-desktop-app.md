@@ -81,7 +81,8 @@ The originals are **never changed**. The app writes prepared copies to its own s
 Each check is one line in "See what's missing", with what to do about it.
 
 **Blocking** (the applicant can't become Ready to submit until fixed):
-1. Exactly one photo, one photo proof, one address proof and one application-form scan.
+1. Exactly one photo, one photo proof, one address proof and one application-form scan. (Changed 31 Dec 2026, spec
+   0026: several photo proofs and address proofs are fine.)
 2. Every file prepared within the portal's limits.
 3. No unknown file names and no duplicate slots.
 4. Signatures present on the application-form scan (below).

@@ -193,6 +193,32 @@ describe("submitting (AC 6, 7)", () => {
     expect(progress).toContain("2/3 upload");
   }, 120_000);
 
+  // Spec 0026
+  it("uploads several photo proofs and address proofs, each to its own place", async () => {
+    const srv = server([applicant("a1", "ANITA")]);
+    const { hooks } = hooksFor(srv);
+    const files = [
+      ...FILES,
+      { slot: "photo_proof:passport" as const, path: file("passport.jpg") },
+      { slot: "photo_proof:driving-licence" as const, path: file("dl.jpg") },
+      { slot: "address_proof:aadhaar" as const, path: file("adhr.jpg") },
+    ];
+    const several: RunHooks = { ...hooks, prepare: async (id) => {
+      const p = await hooks.prepare(id);
+      return p.ok ? { ...p, files } : p;
+    } };
+    expect(await run(srv, ["a1"], several)).toMatchObject({ submitted: ["a1"], failed: [] });
+    const onPortal = portal.applications.get(srv.get("a1").applicationId!)!;
+    expect(Object.fromEntries(Object.entries(onPortal.files).map(([k, f]) => [k, f.name]))).toMatchObject({
+      file_1_2756: "photo-proof.pdf",
+      file_1_2612: "passport.jpg",
+      file_1_2606: "dl.jpg",
+      file_2_1587: "address-proof.jpg",
+      file_2_2614: "adhr.jpg",
+    });
+    expect(Object.keys(onPortal.files)).toHaveLength(8);
+  }, 120_000);
+
   it("sends an applicant whose village left the portal's list to Needs fix; the others are submitted", async () => {
     portal.removedVillages.add("5501");
     const srv = server([applicant("a1", "ANITA"), applicant("a2", "BHAVNA", { id: "5500", name: "GHANSOLI" })]);

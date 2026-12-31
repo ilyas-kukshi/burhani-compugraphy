@@ -121,10 +121,10 @@ export function slotLabel(slot: SlotId): string {
   return kind ? `${name} (${kind.replace(/-/g, " ")})` : name;
 }
 
-/** Short name for messages: "affidavit", "photo", "photo proof". */
+/** Name for messages: "affidavit", "photo", "photo proof (driving licence)": a section can hold several (spec 0026). */
 const shortName = (slot: SlotId) => {
   const [group, kind] = slot.split(":") as [SlotGroup, string | undefined];
-  return group === "legal" && kind ? kind.replace(/-/g, " ") : group.replace(/_/g, " ");
+  return group === "legal" && kind ? kind.replace(/-/g, " ") : slotLabel(slot);
 };
 
 export function readFileNames(names: string[], { minor = false }: { minor?: boolean } = {}): FolderNames {
@@ -150,19 +150,19 @@ export function readFileNames(names: string[], { minor = false }: { minor?: bool
     bySlot.set(parsed.slot, list);
   }
 
-  // Spec 0008: Aadhaar and birth certificate without a group go where no other file does.
-  const groupFilled = (group: SlotGroup) => [...bySlot.keys()].some((slot) => slot.startsWith(`${group}:`));
+  // Spec 0026: a plain Aadhaar goes in both proofs, except an Aadhaar place another file already takes.
   const aadhaar = flexible.get("aadhaar");
   if (aadhaar) {
-    const into = (["photo_proof", "address_proof"] as const).filter((g) => !groupFilled(g));
+    const into = (["photo_proof:aadhaar", "address_proof:aadhaar"] as const).filter((slot) => !bySlot.has(slot));
     if (into.length === 0) {
-      for (const f of aadhaar) problems.push({ file: f.name, message: `${f.name} isn't needed: photo proof and address proof are already there. Remove it.` });
+      for (const f of aadhaar) problems.push({ file: f.name, message: `${f.name} isn't needed: the Aadhaar is already there as photo proof and address proof. Remove it.` });
     }
-    for (const group of into) bySlot.set(`${group}:aadhaar` as SlotId, [...(bySlot.get(`${group}:aadhaar` as SlotId) ?? []), ...aadhaar]);
+    for (const slot of into) bySlot.set(slot, [...aadhaar]);
   }
+  // Spec 0008: a birth certificate is the legal document, and a minor's age proof when no other file is.
   const birth = flexible.get("birth");
   if (birth) {
-    const ageProof = minor && !groupFilled("age_proof");
+    const ageProof = minor && ![...bySlot.keys()].some((slot) => slot.startsWith("age_proof:"));
     bySlot.set("legal:birth-certificate", [...(bySlot.get("legal:birth-certificate") ?? []), ...birth]);
     if (ageProof) bySlot.set("age_proof:birth-certificate", [...birth]);
   }

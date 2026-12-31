@@ -69,7 +69,7 @@ describe("See what's missing", () => {
         slots: [...completeView(id).slots, { slot: "legal:affidavit", files: ["legal-affidavit.pdf"], problem: "legal-affidavit.pdf is 2.3 MB, over the portal's 1 MB." }],
       }),
     );
-    expect(row("Unknown file")).toHaveTextContent("Rename it to the slot it's for.");
+    expect(row("Not uploaded")).toHaveTextContent("Rename it to the slot it's for.");
     expect(row(/over the portal's 1 MB/)).toHaveAttribute("data-status", "problem");
   });
 
@@ -145,5 +145,37 @@ describe("every uploaded document, the wedding card and optional signatures", ()
     expect(screen.getByRole("heading", { name: "Signatures (optional)" })).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Signatures (optional)" })).getByText(/old-name signature is missing/)).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Everything's in order. This applicant is ready to submit.");
+  });
+});
+
+// Spec 0026
+describe("where each file goes", () => {
+  const prepared = { type: "jpg" as const, bytes: 200_000, pages: 1 };
+  const slots: ReturnType<typeof completeView>["slots"] = [
+    { slot: "address_proof:aadhaar", files: ["adhr.jpg"], prepared },
+    { slot: "address_proof:electricity-bill", files: ["ap-electric.jpg"], prepared },
+    { slot: "application_form", files: ["form.jpg"], prepared },
+    { slot: "photo", files: ["photo.jpg"], prepared },
+    { slot: "photo_proof:aadhaar", files: ["adhr.jpg"], prepared },
+    { slot: "photo_proof:passport", files: ["pp-passport.jpg"], prepared },
+  ];
+  const lines = (section: string) => within(row(section)).getAllByRole("listitem").map((l) => l.textContent);
+
+  it("lists every document under its section, saying when a file is used twice", async () => {
+    const { user, documents, id } = await setup((i) => completeView(i, { slots }));
+    expect(lines("Photo proof")).toEqual([expect.stringMatching(/Aadhaaradhr\.jpg.*also in Address proof/), expect.stringMatching(/Passportpp-passport\.jpg/)]);
+    expect(lines("Address proof")).toEqual([expect.stringMatching(/Aadhaaradhr\.jpg.*also in Photo proof/), expect.stringMatching(/Electricity billap-electric\.jpg/)]);
+    expect(screen.getByText("5 files go to 6 places on the portal.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Everything's in order.");
+    await user.click(within(row("Passport")).getByRole("button", { name: "View" }));
+    expect(documents.calls).toEqual([`view:${id}:photo_proof:passport`]);
+  });
+
+  it("shows two files for one place in that document's section", async () => {
+    const message = "Two files for the affidavit: aff.jpg, affidavit.jpg. Keep one.";
+    await setup((i) => completeView(i, { slots, problems: [{ slot: "legal:affidavit", message }] }));
+    expect(lines("Legal documents")).toEqual([expect.stringContaining(message)]);
+    expect(row("Affidavit")).toHaveAttribute("data-status", "problem");
+    expect(screen.queryByText("Not uploaded")).not.toBeInTheDocument();
   });
 });

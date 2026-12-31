@@ -90,6 +90,50 @@
   border-bottom: 0;
 }
 
+/* Spec 0026: one block per portal section, one line per place a file goes. */
+.section {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+  padding: var(--s3) var(--s4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.section:last-child {
+  border-bottom: 0;
+}
+
+.lines {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* mark · document · file · action */
+.line {
+  display: grid;
+  grid-template-columns: 1.75rem 10rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+}
+
+.name {
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.body[data-wide] {
+  grid-column: 2 / 4;
+}
+
+.also {
+  margin-left: var(--s2);
+  color: var(--ink-3);
+}
+
 .mark {
   display: inline-grid;
   place-items: center;
@@ -103,11 +147,12 @@
   align-self: center;
 }
 
-.check[data-status="warning"] .mark,
+.line[data-status="warning"] .mark,
 .check[data-status="decide"] .mark {
   background: var(--amber);
 }
 
+.line[data-status="problem"] .mark,
 .check[data-status="problem"] .mark {
   background: var(--ink);
 }
@@ -137,7 +182,7 @@
   color: var(--ink);
 }
 
-.check[data-status="warning"] .message,
+.line[data-status="warning"] .message,
 .check[data-status="decide"] .message {
   color: var(--amber-text);
 }
@@ -185,7 +230,16 @@
     grid-template-columns: 1.75rem minmax(0, 1fr);
   }
 
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .line {
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+  }
+
   .body,
+  .body[data-wide],
   .actions {
     grid-column: 2;
   }

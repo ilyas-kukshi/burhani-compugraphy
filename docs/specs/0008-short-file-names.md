@@ -61,7 +61,8 @@ Any case; spaces, `-` and `_` are the same; `.jpg`, `.jpeg` or `.pdf`; `-<n>` at
   `bonafide`, `photo`, `form`): that slot. So `legal-` is never needed.
 - **Aadhaar without a group**: photo proof and address proof, except a slot another file already fills.
   If both are already filled, Aadhaar fills nothing and is reported: "aadhaar.jpg isn't needed: photo
-  proof and address proof are already there. Remove it."
+  proof and address proof are already there. Remove it." (Changed 31 Dec 2026, spec 0026: it fills both, beside
+  other proofs.)
 - **Birth certificate without a group**: legal; for a minor, age proof too (unless another file fills age
   proof).
 - Two files for the same slot, under any spelling (`aff.jpg` and `affidavit.jpg`), are reported as today:

@@ -65,7 +65,8 @@ const listOf = (items: string[]) => (items.length < 2 ? items.join("") : `${item
 const inGroup = (slots: SlotId[], group: SlotGroup) => slots.filter((s) => s === group || s.startsWith(`${group}:`));
 const kindOf = (slot: SlotId) => slot.split(":")[1]?.replace(/-/g, " ") ?? "";
 
-const EXACTLY_ONE: Array<{ group: SlotGroup; label: string; missing: string }> = [
+/** Needed groups. The proofs take several documents (spec 0026); two files for one place are a file problem. */
+const NEEDED: Array<{ group: SlotGroup; label: string; missing: string }> = [
   { group: "photo", label: "Photo", missing: "No photo. Add photo.jpg." },
   { group: "photo_proof", label: "Photo proof", missing: "No photo proof. Add one named pp-aadhaar, pan, dl, voter or passport." },
   { group: "address_proof", label: "Address proof", missing: "No address proof. Add one named ap-aadhaar, ap-eb or ap-ration." },
@@ -109,12 +110,9 @@ export function evaluateDocuments({ details, report, confirmations, marks, updat
   const checks: DocumentCheck[] = [];
   const slots = report.slots;
 
-  for (const { group, label, missing } of [...EXACTLY_ONE, APPLICATION_FORM]) {
+  for (const { group, label, missing } of [...NEEDED, APPLICATION_FORM]) {
     if (group === "application_form") checks.push(...extraRows(slots));
-    const found = inGroup(slots, group);
-    if (found.length === 1) checks.push({ id: group, label, status: "ok" });
-    else if (found.length === 0) checks.push({ id: group, label, status: "problem", message: missing });
-    else checks.push({ id: group, label, status: "problem", message: `${found.length} ${label.toLowerCase()}s (${found.map(kindOf).join(", ")}). Keep one.` });
+    checks.push(inGroup(slots, group).length > 0 ? { id: group, label, status: "ok" } : { id: group, label, status: "problem", message: missing });
   }
 
   checks.push(

@@ -21,13 +21,23 @@ describe("blocking checks", () => {
     expect(r.checked).toBe(r.total);
   });
 
-  it("needs exactly one photo, photo proof, address proof and application form", () => {
+  it("needs a photo, a photo proof, an address proof and an application form", () => {
     const missing = run({ report: report({ slots: ["photo_proof:aadhaar", "photo_proof:pan", "legal:affidavit"] }) });
     expect(check(missing, "photo")).toMatchObject({ status: "problem", message: "No photo. Add photo.jpg." });
-    expect(check(missing, "photo_proof")).toMatchObject({ status: "problem", message: "2 photo proofs (aadhaar, pan). Keep one." });
     expect(check(missing, "address_proof")?.status).toBe("problem");
     expect(check(missing, "application_form")?.status).toBe("problem");
     expect(missing.complete).toBe(false);
+  });
+
+  // Spec 0026
+  it("takes several photo proofs and address proofs, and needs at least one of each", () => {
+    const several = run({ report: report({ slots: [...FULL, "photo_proof:pan", "photo_proof:passport", "address_proof:aadhaar"] }) });
+    expect(check(several, "photo_proof")).toEqual({ id: "photo_proof", label: "Photo proof", status: "ok" });
+    expect(check(several, "address_proof")).toEqual({ id: "address_proof", label: "Address proof", status: "ok" });
+    expect(several.complete).toBe(true);
+    const none = run({ report: report({ slots: ["photo", "application_form"] }) });
+    expect(check(none, "photo_proof")?.message).toMatch(/^No photo proof/);
+    expect(check(none, "address_proof")?.message).toMatch(/^No address proof/);
   });
 
   it("blocks while any file needs fixing", () => {

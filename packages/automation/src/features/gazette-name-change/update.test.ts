@@ -128,6 +128,16 @@ describe("updating a submitted application (spec 0010)", () => {
     expect(h.notes.at(-1)).toBe(`Updated ${s.id} on the portal.`);
   }, 180_000);
 
+  // Spec 0026
+  it("adds several photo proofs and address proofs when updating", async () => {
+    const s = await submittedThenChanged();
+    const files = [...FIRST, { slot: "photo_proof:passport", path: file("ppt.jpg") }, { slot: "address_proof:electricity-bill", path: file("eb.jpg") }] as unknown as typeof FIRST;
+    const h = hooksFor(s.get, s.set, () => files, { alreadyPaid: async () => false });
+    const result = await runBatch(page, { batchId: "b2", applicantIds: ["a1"], urls: portal.urls, username: OPERATOR.username }, h);
+    expect(result.submitted).toEqual(["a1"]);
+    expect(Object.keys(portal.applications.get(s.id)!.files).sort()).toEqual(["Photoupload", "file_10_2622", "file_1_2612", "file_1_2756", "file_2_1587", "file_2_2614", "file_9_1611"]);
+  }, 180_000);
+
   it("picks the one Photo / Application Form kind whatever the portal calls it", async () => {
     const s = await submittedThenChanged();
     portal.failures.add("attach_other_wording");

@@ -58,7 +58,7 @@ then the **document**, spelled exactly as below (no typo guessing).
 
 | Document | Accepted | Without a group |
 |---|---|---|
-| Aadhaar | `aadhaar`, `aadhar`, `adhaar`, `adhar`, `adhr`, `aadhr`, `adh`, `uid`, `uidai`, `aadhaar-card` | photo proof **and** address proof, except one another file covers |
+| Aadhaar | `aadhaar`, `aadhar`, `adhaar`, `adhar`, `adhr`, `aadhr`, `adh`, `uid`, `uidai`, `aadhaar-card` | photo proof **and** address proof, beside any other proofs (spec 0026) |
 | PAN | `pan`, `pan-card`, `pancard` | photo proof |
 | Driving licence | `driving-licence`, `driving-license`, `driving`, `licence`, `license`, `dl` | photo proof |
 | Election card | `election-card`, `election`, `voter`, `voter-id`, `voterid`, `epic`, `ec` | photo proof |
@@ -89,7 +89,7 @@ More rules can be added the same way.
 ## Checks before submission (block unless noted)
 
 - Required fields present; address ≤ 100 chars; pincode valid.
-- Exactly one photo, photo proof, address proof, application form; at least one legal document (warning).
+- Exactly one photo and application form; at least one photo proof and one address proof (several are fine, spec 0026).
 - Files fixable to size/format; otherwise flagged.
 - Signature areas on the application-form scan contain ink (old-name and new-name signatures);
   unclear scans flagged for a human.

@@ -180,6 +180,10 @@ export class HttpApiClient implements ApiClient {
     await this.request<void>("POST", "/api/gazette-name-change/gazette-pages", { ids, made });
   }
 
+  async markApprovalPages(ids: string[], printed: boolean) {
+    await this.request<void>("POST", "/api/gazette-name-change/approval-pages", { ids, printed });
+  }
+
   saveDgpsCheck(run: DgpsCheckRun) {
     return this.request<DgpsCheckRun>("PUT", "/api/gazette-name-change/dgps-check", run);
   }

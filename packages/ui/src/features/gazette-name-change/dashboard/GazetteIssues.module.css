@@ -83,6 +83,22 @@
   white-space: nowrap;
 }
 
+/* Three actions fit beside the numbers in a 1280 px wide window. */
+.actions button {
+  padding-inline: var(--s1);
+}
+
+@media (min-width: 721px) {
+  .table th,
+  .table td {
+    padding-inline: var(--s2);
+  }
+
+  .table tr > :first-child {
+    padding-inline-start: var(--s4);
+  }
+}
+
 @media (max-width: 720px) {
   .scroller {
     overflow: visible;

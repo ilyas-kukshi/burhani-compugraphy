@@ -5,7 +5,7 @@
 export { AppShell, type AppShellProps, type ShellAccount, type ShellNavItem } from "./components/AppShell";
 export { Button } from "./components/Button";
 export { Dashboard, type DashboardProps, type Capabilities } from "./features/gazette-name-change/dashboard/Dashboard";
-export type { DesktopPortal, GazettePagesResult, GazetteRequest } from "./features/gazette-name-change/portal/adapter";
+export type { ApprovalPagesResult, ApprovalRequest, DesktopPortal, GazettePagesResult, GazetteRequest } from "./features/gazette-name-change/portal/adapter";
 export { samplePortal, type SamplePortal } from "./features/gazette-name-change/portal/testing";
 export { PayTabs } from "./features/gazette-name-change/portal/PayTabs";
 export { SettingsPage, type SettingsPageProps } from "./settings/SettingsPage";

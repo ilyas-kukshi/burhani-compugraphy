@@ -4,6 +4,7 @@ import { dgpsLine, gazetteOverdue, publishedLine } from "./dgpsText";
 import { CopyNumber } from "../../../components/CopyNumber";
 import { formatSerial, selectionKind, detailsEditable, formatApplicationId, fullName, isSelectable, nextAction, rejectedByDgps, TAB_LABELS, tabLabel, type ListTab, type NextActionKind } from "@bc/core";
 import { Button } from "../../../components/Button";
+import { ApprovalDays } from "./ApprovalDays";
 import { GazetteIssues } from "./GazetteIssues";
 import type { IssuesView } from "./view";
 import { NamePair } from "./NamePair";
@@ -63,6 +64,12 @@ interface Props {
   onIssues: (view: IssuesView) => void;
   /** How many of each gazette issue are in Published and in History. */
   issueSizes: ReadonlyMap<string, { published: number; history: number }>;
+  /** Spec 0027: make DGPS's approval pages for these applicants (desktop). */
+  onApprovalPages?: (applicants: ApplicantSummary[]) => void;
+  /** Spec 0027: mark the selected as printed, or not printed after all. */
+  onMarkPrinted?: (printed: boolean) => void;
+  /** How many approvals were seen each day, and how many of them aren't printed. */
+  daySizes: ReadonlyMap<string, { total: number; left: number }>;
   /** Spec 0016: pay the selected Submitted applicants, one tab each (desktop, for those who may pay). */
   onPay?: () => void;
   onClearSelection: () => void;
@@ -79,7 +86,7 @@ function SelectAll({ checked, partial, onChange }: { checked: boolean; partial: 
 }
 
 export function ApplicantList(props: Props) {
-  const { id, applicants, total, query, onQuery, stage, allStages, onAllStages, elsewhere, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, makingPages, onMarkMade, onSelectMany, issues, onIssues, issueSizes, onPay, onClearSelection } = props;
+  const { id, applicants, total, query, onQuery, stage, allStages, onAllStages, elsewhere, source, onSource, onClearAll, desktop: onDesktop, onAction, onSecondary, onChangeApplication, onCancelChange, onArchive, selected, onToggleSelected, onSelectAll, onSubmit, onGazettePages, makingPages, onMarkMade, onSelectMany, issues, onIssues, issueSizes, onApprovalPages, onMarkPrinted, daySizes, onPay, onClearSelection } = props;
   const can = useCan();
   const folders = useLinkedFolders();
   const allButton = useRef<HTMLButtonElement>(null);
@@ -87,7 +94,7 @@ export function ApplicantList(props: Props) {
   // Selecting is a desktop action: Ready to submit for roles that may submit; Published (gazette pages,
   // spec 0013) for anyone who sees them.
   const mayPick = (a: ApplicantSummary) =>
-    isSelectable(a) && (a.stage === "published" ? Boolean(onGazettePages) : a.stage === "submitted" ? Boolean(onPay) && can("applicants.pay") : can("applicants.submit"));
+    isSelectable(a) && (a.stage === "published" ? Boolean(onGazettePages) : a.stage === "approved" ? Boolean(onApprovalPages) : a.stage === "submitted" ? Boolean(onPay) && can("applicants.pay") : can("applicants.submit"));
   const readyShown = applicants.filter(mayPick);
   const desktop = onDesktop && readyShown.length > 0;
   const canSelect = desktop;
@@ -96,6 +103,10 @@ export function ApplicantList(props: Props) {
   const forPages = kind === "published" || kind === "history";
   // Published and History are grouped by gazette issue, except while searching all stages (spec 0023).
   const issueTab = (stage === "published" || stage === "history") && !(allStages && searching) ? stage : undefined;
+  // Approved is grouped by the day the approval was seen (spec 0027).
+  const approvedTab = stage === "approved" && !(allStages && searching);
+  const forApproval = kind === "approved";
+  const chosen = applicants.filter((a) => selected.has(a.id));
   const nothing =
     stage === "history" ? "No gazette pages made yet." : stage === "published" && [...issueSizes.values()].some((s) => s.history > 0) ? "All gazette pages are made." : `Nothing in ${TAB_LABELS[stage]}.`;
 
@@ -161,6 +172,22 @@ export function ApplicantList(props: Props) {
           selected={selected}
           onSelect={onDesktop && onGazettePages ? onSelectMany : undefined}
           onMake={onDesktop ? onGazettePages : undefined}
+          onApprovalPage={onDesktop && onApprovalPages ? (a) => onApprovalPages([a]) : undefined}
+          busy={makingPages}
+          onAction={onAction}
+          onArchive={onArchive}
+        />
+      ) : approvedTab ? (
+        <ApprovalDays
+          id={id}
+          applicants={applicants}
+          sizes={daySizes}
+          searching={searching}
+          view={issues}
+          onView={onIssues}
+          selected={selected}
+          onSelect={onDesktop && onApprovalPages ? onSelectMany : undefined}
+          onMake={onDesktop ? onApprovalPages : undefined}
           busy={makingPages}
           onAction={onAction}
           onArchive={onArchive}
@@ -205,7 +232,7 @@ export function ApplicantList(props: Props) {
                             type="checkbox"
                             className={styles.check}
                             checked={selected.has(a.id)}
-                            aria-label={`Select ${fullName(a.oldName)} ${a.stage === "published" ? "for gazette pages" : a.stage === "submitted" ? "to pay" : "for submission"}`}
+                            aria-label={`Select ${fullName(a.oldName)} ${a.stage === "published" ? "for gazette pages" : a.stage === "approved" ? "for approval pages" : a.stage === "submitted" ? "to pay" : "for submission"}`}
                             onChange={() => onToggleSelected(a)}
                           />
                         )}
@@ -341,17 +368,31 @@ export function ApplicantList(props: Props) {
       )}
 
       {desktop && selectedCount > 0 && (
-        <div className={styles.submitBar} role="region" aria-label={forPages ? "Selected for gazette pages" : kind === "submitted" ? "Selected to pay" : "Selected for submission"}>
+        <div className={styles.submitBar} role="region" aria-label={forApproval ? "Selected for approval pages" : forPages ? "Selected for gazette pages" : kind === "submitted" ? "Selected to pay" : "Selected for submission"}>
           <span className={styles.selectedCount}>{selectedCount} selected</span>
           <Button variant="quiet" onClick={onClearSelection}>
             Clear
           </Button>
+          {forApproval && onMarkPrinted && chosen.some((a) => a.approvalPage) && (
+            <Button disabled={makingPages} onClick={() => onMarkPrinted(false)}>
+              Mark as not printed
+            </Button>
+          )}
+          {forApproval && onMarkPrinted && chosen.some((a) => !a.approvalPage) && (
+            <Button disabled={makingPages} onClick={() => onMarkPrinted(true)}>
+              Mark as printed
+            </Button>
+          )}
           {forPages && onMarkMade && (
             <Button disabled={makingPages} onClick={() => onMarkMade(kind === "published")}>
               {kind === "published" ? "Mark as made" : "Move to Published"}
             </Button>
           )}
-          {forPages ? (
+          {forApproval ? (
+            <Button variant="primary" disabled={makingPages} onClick={() => onApprovalPages?.(chosen)}>
+              Approval pages ({selectedCount})
+            </Button>
+          ) : forPages ? (
             <Button variant="primary" disabled={makingPages} onClick={() => onGazettePages?.(applicants.filter((a) => selected.has(a.id)))}>
               {kind === "published" ? "Gazette pages" : "Make again"} ({selectedCount})
             </Button>

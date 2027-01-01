@@ -31,13 +31,15 @@ interface Props {
   /** Desktop: tick applicants and make pages. Absent on the website. */
   onSelect?: ((ids: string[], on: boolean) => void) | undefined;
   onMake?: ((applicants: ApplicantSummary[]) => void) | undefined;
+  /** Spec 0027, desktop: DGPS's approval page for one applicant, if it was published before being printed. */
+  onApprovalPage?: ((applicant: ApplicantSummary) => void) | undefined;
   /** Pages are being made: one run at a time. */
   busy: boolean;
   onAction: (kind: NextActionKind, applicant: ApplicantSummary) => void;
   onArchive?: ((applicant: ApplicantSummary) => void) | undefined;
 }
 
-function IssueTick({ label, some, all, onChange }: { label: string; some: boolean; all: boolean; onChange: (on: boolean) => void }) {
+export function IssueTick({ label, some, all, onChange }: { label: string; some: boolean; all: boolean; onChange: (on: boolean) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = some && !all;
@@ -46,7 +48,7 @@ function IssueTick({ label, some, all, onChange }: { label: string; some: boolea
 }
 
 /** Published and History, one section per weekly gazette issue (spec 0023). */
-export function GazetteIssues({ id, tab, applicants, sizes, searching, view, onView, selected, onSelect, onMake, busy, onAction, onArchive }: Props) {
+export function GazetteIssues({ id, tab, applicants, sizes, searching, view, onView, selected, onSelect, onMake, onApprovalPage, busy, onAction, onArchive }: Props) {
   const can = useCan();
   const history = tab === "history";
   const issues = gazetteIssues(applicants);
@@ -147,6 +149,11 @@ export function GazetteIssues({ id, tab, applicants, sizes, searching, view, onV
                             {can(permissionFor(action.kind), a) && (
                               <Button variant="quiet" onClick={() => onAction(action.kind, a)}>
                                 {action.label}
+                              </Button>
+                            )}
+                            {onApprovalPage && a.applicationId && a.dgps?.registrationNumber && (
+                              <Button variant="quiet" disabled={busy} onClick={() => onApprovalPage(a)}>
+                                Approval page
                               </Button>
                             )}
                             {onArchive && can("applicants.archive", a) && (

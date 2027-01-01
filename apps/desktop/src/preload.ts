@@ -74,6 +74,8 @@ const bridge: DesktopBridge = {
     gazetteChooseFolder: () => ipcRenderer.invoke(CHANNELS.gazetteChooseFolder),
     gazetteSave: (folder, files) => ipcRenderer.invoke(CHANNELS.gazetteSave, folder, files),
     gazetteShow: (folder) => ipcRenderer.invoke(CHANNELS.gazetteShow, folder),
+    approvalPage: (applicationId, registrationNumber) => ipcRenderer.invoke(CHANNELS.approvalPage, applicationId, registrationNumber),
+    approvalSave: (folder, files, combined) => ipcRenderer.invoke(CHANNELS.approvalSave, folder, files, combined),
   },
 };
 

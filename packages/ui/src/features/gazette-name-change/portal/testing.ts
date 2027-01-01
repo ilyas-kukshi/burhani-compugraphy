@@ -1,5 +1,5 @@
 import type { DgpsCheckRun, InterruptedRun, JournalLine, PayWindowView, PortalState, RunView } from "@bc/contracts";
-import type { GazettePagesResult } from "./adapter";
+import type { ApprovalPagesResult, GazettePagesResult } from "./adapter";
 import type { DesktopPortal } from "./adapter";
 
 export interface SamplePortal extends DesktopPortal {
@@ -15,6 +15,8 @@ export interface SamplePortal extends DesktopPortal {
   dgpsResult: DgpsCheckRun | Error;
   /** What Gazette pages answers (spec 0013); undefined = the folder was cancelled. */
   gazetteResult: GazettePagesResult | undefined;
+  /** What Approval pages answers (spec 0027); undefined = the folder was cancelled. */
+  approvalResult: ApprovalPagesResult | undefined;
   journalLines: JournalLine[];
   interruptedRun: InterruptedRun | undefined;
 }
@@ -64,6 +66,12 @@ export function samplePortal(initial: PortalState = "ready"): SamplePortal {
       sample.calls.push(["gazettePages", requests]);
       onProgress("Downloading issue 1 of 1…");
       return sample.gazetteResult;
+    },
+    approvalResult: { folder: "/Users/sample/Approvals", made: 0, madeIds: [], files: 0, problems: [], noCopy: 0 },
+    async approvalPages(requests, onProgress) {
+      sample.calls.push(["approvalPages", requests]);
+      onProgress(`Getting approval page 1 of ${requests.length}…`);
+      return sample.approvalResult;
     },
     async gazetteShow(folder) {
       sample.calls.push(["gazetteShow", folder]);

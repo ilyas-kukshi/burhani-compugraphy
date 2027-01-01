@@ -236,6 +236,11 @@ Registration Number | Old Name | New Name | Address | View, e.g. `M-265xxxxx`, t
 "Your application approved by DGPS." This page, saved as PDF, is the owner's next-day receipt. The "View
 Gazzets" link had an empty href (not yet published); expected to lead to the weekly issue once published.
 
+**Printed by hand** (seen 1 Jan 2027 on one printed page): one A4 page, upright, with DGPS's banner, the filled-in search
+form, the result row, the approval line and the MahaIT logo. Background colours off, nothing at the edges. The app makes the
+same page (spec 0027) in a hidden window: it searches, then checks the application ID, the M- number, "approved by DGPS", the
+pictures and that it's one page. Built against a stand-in page; still to be compared with the real one.
+
 **Status answers** (read 16 Dec 2026 on the owner's applications; spec 0012):
 
 | Case | `grdShowDetails_Name_lblRegistrationNo_0` | `lblStatusMessage` |

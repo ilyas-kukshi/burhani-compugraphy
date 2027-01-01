@@ -9,6 +9,7 @@ import {
   STAGE_LABELS,
   TAB_LABELS,
   tabOf,
+  approvalDay,
   filterApplicants,
   inBatch,
   openingStage,
@@ -23,8 +24,8 @@ import { Button } from "../../../components/Button";
 import { Dialog } from "../../../components/Dialog";
 import { useCan, useSession } from "../../../access/SessionContext";
 import { ApplicantList } from "./ApplicantList";
-import { dgpsRunResult, lastCheckLine } from "./dgpsText";
-import type { GazettePagesResult } from "../portal/adapter";
+import { approvalSummary, dgpsRunResult, lastCheckLine } from "./dgpsText";
+import type { ApprovalPagesResult, GazettePagesResult } from "../portal/adapter";
 
 /** Spec 0013: "Made pages for 9 applicants: 9 files and 1 combined file." */
 export function gazetteSummary(r: GazettePagesResult): string {
@@ -110,8 +111,8 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
   // Spec 0025: a new application after a DGPS rejection.
   const [filingAgain, setFilingAgain] = useState<ApplicantSummary | undefined>();
   const folders = useLinkedFolders();
-  // Spec 0013: gazette pages in progress, or their result.
-  const [gazette, setGazette] = useState<{ progress?: string; result?: GazettePagesResult; after?: string; error?: string } | undefined>();
+  // Spec 0013: gazette pages (or approval pages, spec 0027) in progress, or their result.
+  const [gazette, setGazette] = useState<{ progress?: string; result?: GazettePagesResult; summary?: string; after?: string; error?: string } | undefined>();
   // Spec 0023: ticked applicants to mark as made, once confirmed.
   const [marking, setMarking] = useState<ApplicantSummary[] | undefined>();
   const [markProblem, setMarkProblem] = useState<string | undefined>();
@@ -239,6 +240,15 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
     }
     return sizes;
   }, [scoped]);
+  const daySizes = useMemo(() => {
+    const sizes = new Map<string, { total: number; left: number }>();
+    for (const a of scoped) {
+      if (a.stage !== "approved") continue;
+      const size = sizes.get(approvalDay(a)) ?? { total: 0, left: 0 };
+      sizes.set(approvalDay(a), { total: size.total + 1, left: size.left + (a.approvalPage ? 0 : 1) });
+    }
+    return sizes;
+  }, [scoped]);
   const batchSizes = useMemo(() => {
     const sizes: Record<string, number> = {};
     for (const a of all) if (a.batchId) sizes[a.batchId] = (sizes[a.batchId] ?? 0) + 1;
@@ -282,6 +292,50 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
       // The files are safe; leave those not in History ticked, ready for Mark as made.
       setSelected(new Set(moving.map((a) => a.id)));
       setGazette({ result, after: `The pages are saved, but the list couldn't be updated.${moving.length ? " Press Mark as made below." : ""}` });
+    }
+  };
+
+  /** Spec 0027: makes DGPS's approval pages, then marks those made as printed. */
+  const makeApprovals = async (applicants: ApplicantSummary[]) => {
+    if (!portal) return;
+    const requests = applicants
+      .filter((a) => a.dgps?.registrationNumber && a.applicationId)
+      .map((a) => ({ id: a.id, applicationId: a.applicationId!, registrationNumber: a.dgps!.registrationNumber!, name: fullName(a.newName), ...(a.serial !== undefined ? { serial: formatSerial(a.serial) } : {}) }));
+    setGazette({ progress: "Choose where to save…" });
+    let result: ApprovalPagesResult | undefined;
+    try {
+      result = await portal.approvalPages(requests, (progress) => setGazette({ progress }));
+    } catch (e) {
+      setGazette({ error: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : "Couldn't make the approval pages." });
+      return;
+    }
+    if (!result) return setGazette(undefined);
+    const summary = approvalSummary(result);
+    if (!result.madeIds.length) return setGazette({ result, summary });
+    const made = new Set(result.madeIds);
+    try {
+      await api.markApprovalPages(result.madeIds, true);
+      setSelected(new Set());
+      setGazette({ result, summary });
+      void reloadQuietly();
+    } catch {
+      // The files are safe; leave those not marked ticked, ready for Mark as printed.
+      const unmarked = applicants.filter((a) => made.has(a.id) && a.stage === "approved" && !a.approvalPage);
+      setSelected(new Set(unmarked.map((a) => a.id)));
+      setGazette({ result, summary, after: `The pages are saved, but the list couldn't be updated.${unmarked.length ? " Press Mark as printed below." : ""}` });
+    }
+  };
+
+  const markPrinted = async (applicants: ApplicantSummary[], printed: boolean) => {
+    // Those already printed keep their date.
+    const changing = applicants.filter((a) => Boolean(a.approvalPage) !== printed);
+    try {
+      await api.markApprovalPages(changing.map((a) => a.id), printed);
+      setSelected(new Set());
+      setChangeNote(`${changing.length} ${changing.length === 1 ? "applicant is" : "applicants are"} marked as ${printed ? "printed" : "not printed"}.`);
+      void reloadQuietly();
+    } catch (e) {
+      setChangeNote(e instanceof Error ? e.message : "Couldn't mark them. Try again.");
     }
   };
 
@@ -447,7 +501,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
           {gazette.error && <p className={styles.gazetteText}>{gazette.error}</p>}
           {gazette.result && (
             <>
-              <p className={styles.gazetteText}>{gazetteSummary(gazette.result)}</p>
+              <p className={styles.gazetteText}>{gazette.summary ?? gazetteSummary(gazette.result)}</p>
               {gazette.after && <p className={styles.gazetteAfter}>{gazette.after}</p>}
               {gazette.result.problems.length > 0 && (
                 <ul className={styles.gazetteProblems}>
@@ -518,6 +572,7 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
         issues={issues}
         onIssues={setIssues}
         issueSizes={issueSizes}
+        daySizes={daySizes}
         {...(capabilities.desktop && portal
           ? {
               onPay: () => {
@@ -537,6 +592,8 @@ export function Dashboard({ api, capabilities, portal, locations, onAction, onSe
                 );
               },
               onGazettePages: (applicants: ApplicantSummary[]) => void makePages(applicants),
+              onApprovalPages: (applicants: ApplicantSummary[]) => void makeApprovals(applicants),
+              onMarkPrinted: (printed: boolean) => void markPrinted(selectedApplicants, printed),
               onMarkMade: (made: boolean) => {
                 if (made) {
                   setMarkProblem(undefined);

@@ -13,7 +13,7 @@ import { runBatch } from "../run.js";
 import { readPaymentList } from "./history.js";
 import { backOnPortal, openPaymentSummary, goToQr, summaryToQr } from "./pay.js";
 import { downloadReceipt, ReceiptNotAvailable } from "./receipt.js";
-import { readPaySlip, savePaySlip } from "./payslip.js";
+import { paySlipUrl, printOnePage, readPaySlip, savePaySlip } from "./payslip.js";
 
 /** Spec 0006 AC 3-5, 8 against the fake portal and its payment site, with real Chrome. */
 const ilyas = { id: "u1", name: "Ilyas" };
@@ -54,6 +54,15 @@ afterEach(async () => {
   await context.close();
   await portal.stop();
 });
+
+const pdfPages = (pdf: Uint8Array) => (Buffer.from(pdf).toString("latin1").match(/\/Type\s*\/Page\b/g) ?? []).length;
+/** What would be printed: the page's visible text with its print styles on. */
+async function printedText() {
+  await raw.emulateMedia({ media: "print" });
+  const text = await raw.evaluate(() => document.body.innerText);
+  await raw.emulateMedia({ media: null });
+  return text;
+}
 
 /** One applicant submitted on the fake portal (spec 0005), to pay. */
 async function submitted() {
@@ -229,4 +238,48 @@ describe("paying (spec 0006)", () => {
     await logInLikeTheOperator(raw, portal.urls.aapleSarkar, OPERATOR);
     expect((await savePaySlip(reader, portal.urls, saved)).ext).toBe("pdf");
   }, 120_000);
+
+  // 1 Jan 2027: the pay slip printed on three pages (heading, receipt, empty).
+  it("saves and prints the receipt's page as it is, without the heading and the empty page", async () => {
+    const saved = await submitted();
+    portal.approvePayment(saved.applicationId, "01/01/2027");
+    expect(pdfPages((await savePaySlip(page, portal.urls, saved)).bytes)).toBe(1);
+
+    await page.goto(paySlipUrl(portal.urls, saved));
+    expect(pdfPages(await page.savePdf!())).toBeGreaterThan(1); // as the site prints it
+    const onScreen = await raw.evaluate(() => document.body.innerText);
+    expect(await printOnePage(page, saved.applicationId)).toBe(true);
+    const printed = await printedText();
+    for (const kept of ["पोचपावती", saved.applicationId, "01/01/2027", "500.00", "विक्रेता / रोखपाल", "Visit our website", "Disclaimer and Policies", "Copyright"]) expect(printed).toContain(kept);
+    expect(printed).not.toMatch(/Directorate|Log Out/);
+    expect(await raw.evaluate(() => document.body.innerText)).toBe(onScreen); // only printing changes
+  }, 120_000);
+
+  const ID = "2651990000000000000001";
+  const english = (rows: number, inner = "") => `<body style="background:#eee"><div id="top">Welcome ! <a href="/Home/LogOff">Log Out</a></div>
+    <div id="content" style="float:left;height:1500px;padding:80px"><center><a href="javascript:window.print()">Print</a></center>
+      <div class="box"><table><tr><td>G L I &amp; C.D.NO.PST</td></tr></table><div>Acknowledgement Details</div></div>
+      <div class="box"><table><tr><td>Application ID</td><td>: <span>${ID}</span></td></tr>${"<tr><td>Address</td><td>1 MARINE DRIVE</td></tr>".repeat(rows)}</table></div>
+      <div class="box"><p>विक्रेता / रोखपाल</p></div>${inner}
+      <p>Visit our website www.mahaonline.gov.in and verify your certificate by using the barcode.</p></div>
+    <div>Disclaimer and Policies</div><div>Copyright © 2021</div></body>`;
+
+  it("does the same with the English receipt made of several boxes, shrinking a long one to one page", async () => {
+    for (const rows of [5, 70]) {
+      await raw.setContent(english(rows));
+      expect(await printOnePage(page, ID)).toBe(true);
+      const printed = await printedText();
+      for (const kept of ["G L I & C.D.NO.PST", "Acknowledgement Details", ID, "विक्रेता / रोखपाल", "Print", "Visit our website", "Disclaimer and Policies", "Copyright"]) expect(printed).toContain(kept);
+      expect(printed).not.toMatch(/Log Out/);
+      expect(pdfPages(await page.savePdf!())).toBe(1);
+    }
+  }, 60_000);
+
+  it("leaves a page alone that isn't this application's receipt", async () => {
+    await raw.setContent(english(5));
+    expect(await printOnePage(page, "2651990000000000000002")).toBe(false);
+    await raw.setContent(`<body><p>Payment Summary</p><p>${ID}</p></body>`);
+    expect(await printOnePage(page, ID)).toBe(false);
+    expect(await printedText()).toContain("Payment Summary");
+  });
 });

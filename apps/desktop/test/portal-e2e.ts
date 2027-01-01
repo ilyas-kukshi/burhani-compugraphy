@@ -2,7 +2,7 @@
  * Spec 0005 AC 6 inside Electron: the same submission flow, driven through the app's own window adapter
  * (electronPage), against the fake portal. Run by `npm run portal-e2e` (CI on Mac and Windows).
  */
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { app, BrowserWindow, shell } from "electron";
@@ -329,6 +329,8 @@ async function paySeveral(portal: FakePortal, urls: Awaited<ReturnType<FakePorta
     await waitFor(`login noticed, ${time} time`, () => !portalWindow.visible, 30_000);
     const problem = await payments.openReceipt("a1");
     if (problem || !existsSync(receiptFile)) fail(`receipt after logging in, ${time} time: ${problem}`);
+    const pages = (readFileSync(receiptFile, "latin1").match(/\/Type\s*\/Page\b/g) ?? []).length;
+    if (pages !== 1) fail(`receipt: ${pages} pages instead of one`);
   }
   console.log("  receipt: after logging in again, without a restart");
   portalWindow.destroy();

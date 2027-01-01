@@ -73,11 +73,103 @@ export async function readPaySlip(page: PortalPage, urls: PortalUrls, a: PaySlip
   return slip;
 }
 
-/** The pay slip as the receipt: the page itself, printed to PDF where the browser can. */
+/**
+ * Makes the pay slip print as one page (asked 1 Jan 2027: it came out as three, the site's heading, the
+ * receipt and an empty one). The receipt's page stays as the site prints it, with its Print button, the line
+ * below it and the footer: only the heading before it and the empty space after it go. Only printing changes;
+ * the page looks the same on screen.
+ *
+ * The receipt is found by its words, in Marathi or English, as the page's markup isn't ours. Returns false,
+ * changing nothing, if it isn't there. Made to fit both A4 and Letter, whichever paper the dialog has.
+ */
+export function printOnePage(page: Pick<PortalPage, "evaluate">, applicationId: string): Promise<boolean> {
+  return page.evaluate<boolean>(
+    `(id) => {
+      const RECEIPT = /Acknowledgement Details|पोचपावती|रोखपाल/;
+      const HEADING = /Log ?Out|Directorate of Government Printing/i;
+      const isHeading = (el) => HEADING.test(el.innerText || "") || el.querySelector("a[href*='LogOff' i]") !== null;
+      const at = [...document.body.querySelectorAll("*")].find((el) => el.innerText && el.innerText.includes(id) && ![...el.children].some((c) => (c.innerText || "").includes(id)));
+      if (!at || !RECEIPT.test(document.body.innerText)) return false;
+
+      document.querySelectorAll("[data-bc-print]").forEach((el) => el.removeAttribute("data-bc-print"));
+      document.getElementById("bc-print")?.remove();
+      for (let el = at; el !== document.body; el = el.parentElement) {
+        // The heading and whatever comes before it; what stands between it and the receipt stays.
+        const before = [...el.parentElement.children].slice(0, [...el.parentElement.children].indexOf(el));
+        const last = before.findLastIndex(isHeading);
+        before.slice(0, last + 1).forEach((other) => other.setAttribute("data-bc-print", "no"));
+        if (el.parentElement !== document.body) el.parentElement.setAttribute("data-bc-print", "around");
+      }
+
+      const MM = 96 / 25.4;
+      const PAGE = 259; // mm left on Letter, the shorter paper, between 10 mm margins
+      const style = document.createElement("style");
+      style.id = "bc-print";
+      const css = (zoom) => \`
+        @page { size: A4; margin: 10mm; }
+        [data-bc-print="no"] { display: none !important; }
+        html { height: auto !important; min-height: 0 !important; }
+        body { box-sizing: border-box !important; margin: 0 auto !important; min-height: 0 !important; height: \${PAGE / zoom - 1}mm !important; overflow: hidden !important; zoom: \${zoom}; }
+        [data-bc-print="around"] { height: auto !important; min-height: 0 !important; }
+        body * { break-before: auto !important; break-after: auto !important; break-inside: auto !important; }\`;
+      document.head.append(style);
+
+      // Measured as it will print: 190 mm wide, with the site's own print styles on.
+      const undo = [];
+      const asPrinted = (media) => {
+        const was = media.mediaText;
+        const now = /\\bprint\\b/i.test(was) ? "all" : /\\bscreen\\b/i.test(was) ? "not all" : was;
+        if (now === was) return;
+        media.mediaText = now;
+        undo.push(() => (media.mediaText = was));
+      };
+      for (const sheet of document.styleSheets) {
+        try {
+          asPrinted(sheet.media);
+          for (const rule of sheet.cssRules) if (rule instanceof CSSMediaRule) asPrinted(rule.media);
+        } catch { /* another site's stylesheet can't be read */ }
+      }
+      const root = document.documentElement;
+      const rootStyle = root.getAttribute("style");
+      root.style.setProperty("width", "190mm", "important");
+      // The bottom of the last words or picture on the page.
+      const bottom = () => {
+        const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        let most = 0;
+        while (words.nextNode()) {
+          if (!words.currentNode.data.trim() || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(words.currentNode.parentElement.tagName)) continue;
+          range.selectNodeContents(words.currentNode);
+          most = Math.max(most, range.getBoundingClientRect().bottom);
+        }
+        for (const img of document.body.querySelectorAll("img, input")) most = Math.max(most, img.getBoundingClientRect().bottom);
+        return most - document.body.getBoundingClientRect().top;
+      };
+      let zoom = 1;
+      for (let i = 0; i < 40; i++) {
+        style.textContent = css(zoom);
+        const height = bottom();
+        const room = (PAGE - 5) * MM;
+        if (height <= room) break;
+        zoom = Math.floor(Math.min(zoom - 0.01, (zoom * room) / height) * 1000) / 1000;
+      }
+      if (rootStyle === null) root.removeAttribute("style");
+      else root.setAttribute("style", rootStyle);
+      undo.forEach((f) => f());
+      style.media = "print";
+      return true;
+    }`,
+    applicationId,
+  );
+}
+
+/** The pay slip as the receipt: the page itself (as one page), printed to PDF where the browser can. */
 export async function savePaySlip(page: PortalPage, urls: PortalUrls, a: PaySlipFor): Promise<{ bytes: Uint8Array; ext: "pdf" | "html" }> {
   const slip = await readPaySlip(page, urls, a);
   if (!slip.transactionNo) throw new Error("the pay slip shows no payment yet");
   await page.goto(paySlipUrl(urls, a), 60_000);
+  // Failing to trim it never loses the receipt: then it's saved as the site prints it.
+  await printOnePage(page, a.applicationId).catch(() => false);
   if (page.savePdf) return { bytes: await page.savePdf(), ext: "pdf" };
   const html = await page.evaluate<string>("() => document.documentElement.outerHTML");
   return { bytes: new TextEncoder().encode(html), ext: "html" };

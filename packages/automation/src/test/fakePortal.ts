@@ -421,10 +421,18 @@ export class FakePortal {
         res,
         page(
           "Pay Slip",
-          `<p>पोचपावती</p><p>रोख ज्ञाप</p>
-          <p>अर्ज क्रमांक : ${app?.id ?? ""}</p><p>अर्जाची तारीख : 12/12/2026</p>
+          // Laid out as the real one prints (seen 1 Jan 2027): the site's heading on page 1, the receipt on
+          // page 2 with a Print button over it, the site's footer, and an empty page 3.
+          `<style>body { background: #e8e4de } .sheet { break-inside: avoid; min-height: 900px } td { padding: 6px }</style>
+          <div id="wrapper"><div id="header"><h1>Directorate of Government Printing &amp; Stationary</h1>Welcome BURHANI COMPUGRAPHY ! <a href="/Home/LogOff">Log Out</a></div>
+          <div id="main"><div class="sheet"><input type="button" value="Print" onclick="window.print()">
+          <table border="1" width="100%"><tr><td><p>पोचपावती</p><p>रोख ज्ञाप</p></td></tr>
+          <tr><td><p>अर्ज क्रमांक : ${app?.id ?? ""}</p><p>अर्जाची तारीख : 12/12/2026</p>
           <p>व्यवहार क्रमांक : ${txn}</p><p>व्यवहार तारीख : ${app?.paidOn ?? ""}</p>
-          <p>अर्जाचे नाव : Gazette Advertizement (Change Of Name)</p><p>विभाग फी : 500.00</p>`,
+          <p>अर्जाचे नाव : Gazette Advertizement (Change Of Name)</p><p>विभाग फी : 500.00</p></td></tr>
+          <tr><td>विक्रेता / रोखपाल</td></tr></table>
+          <p>Visit our website www.mahaonline.gov.in and verify your certificate by using the barcode.</p></div></div>
+          <div id="footer" style="break-after: page"><a href="#">Disclaimer and Policies</a><p>Copyright © 2021, All Rights Reserved.</p></div><div style="height: 300px">&nbsp;</div></div>`,
         ),
       );
     }

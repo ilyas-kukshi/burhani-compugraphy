@@ -98,7 +98,7 @@ export function electronPage(wc: WebContents): PortalPage {
       await evaluate<void>("(s) => document.querySelector(s).dispatchEvent(new Event('change', { bubbles: true }))", selector);
     },
     async savePdf() {
-      return new Uint8Array(await wc.printToPDF({ printBackground: true }));
+      return new Uint8Array(await wc.printToPDF({ printBackground: true, preferCSSPageSize: true }));
     },
     takeDialogs() {
       return dialogs.splice(0);

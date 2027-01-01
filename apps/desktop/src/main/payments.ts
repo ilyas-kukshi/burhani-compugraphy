@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { shell } from "electron";
 import type { ApiClient } from "@bc/api-client";
-import { backOnPortal, goToQr, paySlipUrl, PortalLoggedOut, readPaySlip, savePaySlip, type PaySlip, type PortalPage, type SavedApplication } from "@bc/automation";
+import { backOnPortal, goToQr, paySlipUrl, PortalLoggedOut, printOnlyReceipt, readPaySlip, savePaySlip, type PaySlip, type PortalPage, type SavedApplication } from "@bc/automation";
 import type { Applicant, ApplicantSummary, PayStartResult, PayView, PayWindowView } from "@bc/contracts";
 import type { FolderKeeper } from "./documents.js";
 import { electronPage } from "./electronPage.js";
@@ -315,7 +315,9 @@ export class Payments {
   }
 
   print(applicantId: string): Promise<void> {
-    return this.deps.window.print(applicantId);
+    const tab = this.tabs.get(applicantId);
+    // Where the tab shows the pay slip, only the receipt is printed; any other page as it is.
+    return this.deps.window.print(applicantId, tab && ((page) => printOnlyReceipt(page, tab.saved.applicationId)));
   }
 
   /** Prints the application's pay slip (the official receipt) in its own window. */
@@ -326,7 +328,7 @@ export class Payments {
       // Reading it first logs the gazette site in for this application, so the slip shows in the new window.
       const slip = await this.withReader((page) => readPaySlip(page, this.deps.portal.urls, tab.saved));
       if (!slip.transactionNo) return "The portal shows no payment for this application yet.";
-      await this.deps.window.printAddress(paySlipUrl(this.deps.portal.urls, tab.saved), `Receipt: ${tab.view.name}`);
+      await this.deps.window.printAddress(paySlipUrl(this.deps.portal.urls, tab.saved), `Receipt: ${tab.view.name}`, (page) => printOnlyReceipt(page, tab.saved.applicationId));
       return undefined;
     } catch (e) {
       if (e instanceof PortalLoggedOut) {

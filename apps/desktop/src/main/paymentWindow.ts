@@ -1,4 +1,11 @@
 import { BaseWindow, BrowserWindow, WebContentsView, type WebContents } from "electron";
+import type { PortalPage } from "@bc/automation";
+
+/** Something run in a page before it's printed. */
+export type Prepare = (page: Pick<PortalPage, "evaluate">) => Promise<unknown>;
+const pageOf = (wc: WebContents): Pick<PortalPage, "evaluate"> => ({
+  evaluate: async <T>(fn: string, arg?: unknown) => (await wc.executeJavaScript(`(${fn})(${JSON.stringify(arg ?? null)})`)) as T,
+});
 
 /**
  * The payment window (spec 0016): a strip of tabs along the top (the app's own page) and, below it, one
@@ -89,15 +96,16 @@ export class PaymentWindow {
     this.layout();
   }
 
-  /** Prints the page shown in a tab, with the system's print dialog. */
-  print(applicantId: string): Promise<void> {
+  /** Prints the page shown in a tab, with the system's print dialog. `prepare` can change how it prints. */
+  async print(applicantId: string, prepare?: Prepare): Promise<void> {
     const view = this.views.get(applicantId);
-    if (!view || view.webContents.isDestroyed()) return Promise.resolve();
+    if (!view || view.webContents.isDestroyed()) return;
+    await prepare?.(pageOf(view.webContents)).catch(() => undefined);
     return new Promise((resolve) => view.webContents.print({}, () => resolve()));
   }
 
   /** Opens an address in its own window on the portal login and prints it (the pay slip). */
-  async printAddress(url: string, title: string): Promise<void> {
+  async printAddress(url: string, title: string, prepare?: Prepare): Promise<void> {
     const win = new BrowserWindow({
       width: 900,
       height: 1000,
@@ -106,6 +114,7 @@ export class PaymentWindow {
     });
     keepInTab(win.webContents, this.options.partition);
     await win.loadURL(url);
+    await prepare?.(pageOf(win.webContents)).catch(() => undefined);
     await new Promise<void>((resolve) => win.webContents.print({}, () => resolve()));
   }
 

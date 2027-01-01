@@ -40,7 +40,7 @@ export function playwrightPage(page: Page): PortalPage {
       return new Uint8Array(await page.screenshot());
     },
     async savePdf() {
-      return new Uint8Array(await page.pdf());
+      return new Uint8Array(await page.pdf({ preferCSSPageSize: true, printBackground: true }));
     },
   };
 }

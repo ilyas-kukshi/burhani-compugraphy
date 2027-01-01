@@ -8,6 +8,7 @@ import { applySubmissionEvent } from "@bc/core";
 import { FakePortal, OPERATOR } from "../../../test/fakePortal.js";
 import { launchChrome, logInLikeTheOperator, playwrightPage } from "../../../test/playwrightPage.js";
 import type { PortalPage } from "../../../page.js";
+import { PortalLoggedOut } from "../errors.js";
 import { runBatch } from "../run.js";
 import { readPaymentList } from "./history.js";
 import { backOnPortal, openPaymentSummary, goToQr, summaryToQr } from "./pay.js";
@@ -214,5 +215,18 @@ describe("paying (spec 0006)", () => {
     const receipt = await savePaySlip(page, portal.urls, saved);
     expect(receipt.ext).toBe("pdf");
     expect(Buffer.from(receipt.bytes).subarray(0, 5).toString()).toBe("%PDF-");
+  }, 120_000);
+
+  // Fix of 1 Jan 2027: the hidden window stayed on the login page it was sent to, so every later try said
+  // "log in" again until the app was restarted.
+  it("gets the receipt after the operator logs in, in the same window that found the login gone", async () => {
+    const saved = await submitted();
+    portal.approvePayment(saved.applicationId, "01/01/2027");
+    portal.endLogin();
+    const reader = playwrightPage(await context.newPage());
+    await expect(savePaySlip(reader, portal.urls, saved)).rejects.toBeInstanceOf(PortalLoggedOut);
+    await expect(savePaySlip(reader, portal.urls, saved)).rejects.toBeInstanceOf(PortalLoggedOut); // still logged out
+    await logInLikeTheOperator(raw, portal.urls.aapleSarkar, OPERATOR);
+    expect((await savePaySlip(reader, portal.urls, saved)).ext).toBe("pdf");
   }, 120_000);
 });

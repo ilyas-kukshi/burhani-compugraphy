@@ -25,7 +25,9 @@ export const paySlipUrl = (urls: PortalUrls, a: PaySlipFor) =>
 
 /** Logs the gazette site in for this application, the way "Go To Department Dashboard" does (plain page loads only). */
 async function handOff(page: PortalPage, urls: PortalUrls, applicationId: string): Promise<void> {
-  if (!(await page.url()).startsWith(urls.aapleSarkar)) await page.goto(urls.aapleSarkar + paths.aapleHome, 60_000);
+  // Always loaded fresh (fix of 1 Jan 2027): this hidden window may still show the login page from a try
+  // before the operator logged in, in the portal window.
+  await page.goto(urls.aapleSarkar + paths.aapleHome, 60_000);
   if (!(await exists(page, sel.aapleLoggedIn))) throw new PortalLoggedOut();
   const address = await page.evaluate<string>(
     `async (appid) => {

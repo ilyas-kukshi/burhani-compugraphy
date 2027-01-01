@@ -21,6 +21,7 @@ export class PortalWindow {
   private state: PortalState = "checking";
   private listeners = new Set<(state: PortalState) => void>();
   private loginWatch: ReturnType<typeof setInterval> | undefined;
+  private loginOpening = false;
   private recheck: ReturnType<typeof setInterval> | undefined;
   private checking: Promise<PortalState> | undefined;
   /** Bumped by login and logout, so a check that started before them can't overwrite what they found. */
@@ -39,6 +40,11 @@ export class PortalWindow {
 
   get visible() {
     return Boolean(this.win?.isVisible());
+  }
+
+  /** The window is open for the operator to log in, until they have or they close it. */
+  get loggingIn() {
+    return this.loginOpening || Boolean(this.loginWatch);
   }
 
   private closedListeners = new Set<() => void>();
@@ -146,6 +152,15 @@ export class PortalWindow {
 
   /** Shows Aaple Sarkar for the operator to log in; notices the login, opens the service, and hides itself. */
   async login(): Promise<void> {
+    this.loginOpening = true;
+    try {
+      await this.openLogin();
+    } finally {
+      this.loginOpening = false;
+    }
+  }
+
+  private async openLogin(): Promise<void> {
     this.generation++;
     // A check in progress uses the same window: let it finish before showing the login page.
     await this.checking?.catch(() => undefined);

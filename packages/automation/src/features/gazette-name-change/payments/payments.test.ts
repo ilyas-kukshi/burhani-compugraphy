@@ -13,7 +13,7 @@ import { runBatch } from "../run.js";
 import { readPaymentList } from "./history.js";
 import { backOnPortal, openPaymentSummary, goToQr, summaryToQr } from "./pay.js";
 import { downloadReceipt, ReceiptNotAvailable } from "./receipt.js";
-import { paySlipUrl, printOnlyReceipt, readPaySlip, savePaySlip } from "./payslip.js";
+import { paySlipUrl, printOnePage, readPaySlip, savePaySlip } from "./payslip.js";
 
 /** Spec 0006 AC 3-5, 8 against the fake portal and its payment site, with real Chrome. */
 const ilyas = { id: "u1", name: "Ilyas" };
@@ -240,7 +240,7 @@ describe("paying (spec 0006)", () => {
   }, 120_000);
 
   // 1 Jan 2027: the pay slip printed on three pages (heading, receipt, empty).
-  it("saves and prints only the receipt, on one page", async () => {
+  it("saves and prints the receipt's page as it is, without the heading and the empty page", async () => {
     const saved = await submitted();
     portal.approvePayment(saved.applicationId, "01/01/2027");
     expect(pdfPages((await savePaySlip(page, portal.urls, saved)).bytes)).toBe(1);
@@ -248,10 +248,10 @@ describe("paying (spec 0006)", () => {
     await page.goto(paySlipUrl(portal.urls, saved));
     expect(pdfPages(await page.savePdf!())).toBeGreaterThan(1); // as the site prints it
     const onScreen = await raw.evaluate(() => document.body.innerText);
-    expect(await printOnlyReceipt(page, saved.applicationId)).toBe(true);
+    expect(await printOnePage(page, saved.applicationId)).toBe(true);
     const printed = await printedText();
-    for (const kept of ["पोचपावती", saved.applicationId, "01/01/2027", "500.00", "विक्रेता / रोखपाल"]) expect(printed).toContain(kept);
-    expect(printed).not.toMatch(/Directorate|Log Out|Visit our website|Disclaimer|Copyright/);
+    for (const kept of ["पोचपावती", saved.applicationId, "01/01/2027", "500.00", "विक्रेता / रोखपाल", "Visit our website", "Disclaimer and Policies", "Copyright"]) expect(printed).toContain(kept);
+    expect(printed).not.toMatch(/Directorate|Log Out/);
     expect(await raw.evaluate(() => document.body.innerText)).toBe(onScreen); // only printing changes
   }, 120_000);
 
@@ -267,19 +267,19 @@ describe("paying (spec 0006)", () => {
   it("does the same with the English receipt made of several boxes, shrinking a long one to one page", async () => {
     for (const rows of [5, 70]) {
       await raw.setContent(english(rows));
-      expect(await printOnlyReceipt(page, ID)).toBe(true);
+      expect(await printOnePage(page, ID)).toBe(true);
       const printed = await printedText();
-      for (const kept of ["G L I & C.D.NO.PST", "Acknowledgement Details", ID, "विक्रेता / रोखपाल"]) expect(printed).toContain(kept);
-      expect(printed).not.toMatch(/Log Out|Print|Visit our website|Disclaimer|Copyright/);
+      for (const kept of ["G L I & C.D.NO.PST", "Acknowledgement Details", ID, "विक्रेता / रोखपाल", "Print", "Visit our website", "Disclaimer and Policies", "Copyright"]) expect(printed).toContain(kept);
+      expect(printed).not.toMatch(/Log Out/);
       expect(pdfPages(await page.savePdf!())).toBe(1);
     }
   }, 60_000);
 
   it("leaves a page alone that isn't this application's receipt", async () => {
     await raw.setContent(english(5));
-    expect(await printOnlyReceipt(page, "2651990000000000000002")).toBe(false);
+    expect(await printOnePage(page, "2651990000000000000002")).toBe(false);
     await raw.setContent(`<body><p>Payment Summary</p><p>${ID}</p></body>`);
-    expect(await printOnlyReceipt(page, ID)).toBe(false);
+    expect(await printOnePage(page, ID)).toBe(false);
     expect(await printedText()).toContain("Payment Summary");
   });
 });

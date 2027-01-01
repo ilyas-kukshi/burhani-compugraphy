@@ -186,7 +186,7 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
 - **Printed as it is, the pay slip takes three pages** (seen 1 Jan 2027): the site's heading, the receipt with a Print
   button over it and the site's footer below, and an empty page. It can also come in English ("Acknowledgement
   Details", Application ID, Tokan No, Transaction Date) instead of Marathi. The app prints and saves only the
-  receipt's box, on one page, finding it by its words (`printOnlyReceipt`).
+  second page, as the site shows it, finding it by its words (`printOnePage`).
 - The gazette Transaction History data (`/TransactionHist/GetData?SelectedValue=2239&IsOld=false&UserName=…`)
   still returns an error page for this account.
 

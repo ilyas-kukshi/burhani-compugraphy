@@ -75,7 +75,8 @@ describe("File again", () => {
 
     await user.click(tab(/^Ready to submit/));
     expect(within(row()).getByRole("link", { name: "Filed again" })).toHaveAttribute("href", "#/applicants/ap-r1");
-    expect(row()).toHaveTextContent("Rejected 10 Dec: affidavit name doesn't match the ID proof.");
+    // The year shows once it's no longer this year.
+    expect(row()).toHaveTextContent(/Rejected 10 Dec( 2026)?: affidavit name doesn't match the ID proof\./);
     expect(row()).toHaveTextContent("Not yet");
   });
 

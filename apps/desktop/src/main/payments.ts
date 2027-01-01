@@ -52,8 +52,6 @@ export class Payments {
    * steps and the site answers "session expired".
    */
   private queue: Promise<unknown> = Promise.resolve();
-  /** One login request at a time, until the portal is ready again. */
-  private loginAsked = false;
 
   constructor(
     private readonly deps: {
@@ -69,11 +67,7 @@ export class Payments {
       summaryLinks: SummaryLinks;
       changed: (applicantId: string) => void;
     },
-  ) {
-    deps.portal.onStatus((state) => {
-      if (state === "ready") this.loginAsked = false;
-    });
-  }
+  ) {}
 
   /** The payment window, while it has tabs: in Sr. No. order. */
   get current(): PayWindowView | undefined {
@@ -132,11 +126,10 @@ export class Payments {
     return this.portalWork(() => work(this.deps.portal.readerPage()));
   }
 
-  /** Shows Aaple Sarkar to log in, once, rather than once per tab. */
+  /** Shows Aaple Sarkar to log in. Already open for that: only brought to the front, keeping what's typed. */
   private askLogin() {
-    if (this.loginAsked) return;
-    this.loginAsked = true;
-    void this.deps.portal.login();
+    if (this.deps.portal.loggingIn) this.deps.portal.show();
+    else void this.deps.portal.login();
   }
 
   /**

@@ -2,10 +2,10 @@
  * Spec 0005 AC 6 inside Electron: the same submission flow, driven through the app's own window adapter
  * (electronPage), against the fake portal. Run by `npm run portal-e2e` (CI on Mac and Windows).
  */
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, shell } from "electron";
 import { choose, downloadReceipt, fill, goToQr, portalStatus, readPaymentList, runBatch, type PreparedFile } from "@bc/automation";
 import { FakePortal, OPERATOR } from "@bc/automation/testing";
 import type { Applicant, SubmissionEvent } from "@bc/contracts";
@@ -294,5 +294,40 @@ async function paySeveral(portal: FakePortal, urls: Awaited<ReturnType<FakePorta
   payments.cancel();
   if (payments.current || paymentWindow.isOpen || windowClosedByOperator) fail("pay several: closing the window");
   console.log("  pay several: tabs and window close; nothing paid by closing");
+
+  // Fix of 1 Jan 2027: Receipt while logged out asks to log in, and works after logging in without a restart.
+  // Twice: the second time the login ends, the login window must open again too.
+  shell.openPath = async () => ""; // don't open a PDF viewer
+  const receiptFile = join(dir, "Receipts", `receipt-${store.get("a1")!.portal!.applicationId}.pdf`);
+  const ASKS = "Log in to Aaple Sarkar, then open the receipt again.";
+  for (const time of ["first", "second"]) {
+    rmSync(receiptFile, { force: true });
+    portal.endLogin();
+    await waitFor(`login window hidden before the ${time} time`, () => !portalWindow.visible);
+    const asked = await payments.openReceipt("a1");
+    if (asked !== ASKS) fail(`receipt, ${time} time: ${asked}`);
+    await waitFor(`login window, ${time} time`, () => portalWindow.visible, 10_000);
+    // Closed without logging in: pressing Receipt shows it again.
+    await login.evaluate("() => new Promise((r) => document.readyState === 'complete' ? r() : addEventListener('load', r))");
+    await new Promise((r) => setTimeout(r, 1500));
+    portalWindow.window().close();
+    await waitFor("login window closed", () => !portalWindow.visible, 10_000);
+    await new Promise((r) => setTimeout(r, 1500)); // the check after closing
+    if ((await payments.openReceipt("a1")) !== ASKS) fail("receipt: still logged out");
+    await waitFor(`login window again, ${time} time`, () => portalWindow.visible, 10_000);
+    await new Promise((r) => setTimeout(r, 1500));
+    await fill(login, "#UserName", OPERATOR.username);
+    // Pressing Receipt meanwhile keeps what was typed.
+    if ((await payments.openReceipt("a1")) !== ASKS) fail("receipt: while logging in");
+    await new Promise((r) => setTimeout(r, 1500));
+    if ((await login.evaluate<string>("() => document.querySelector('#UserName')?.value ?? ''")) !== OPERATOR.username) fail("receipt: the login page was reloaded while typing");
+    await fill(login, "#Password", OPERATOR.password);
+    await fill(login, "#Captcha", OPERATOR.captcha);
+    await login.click("#btnLogin", { navigation: true });
+    await waitFor(`login noticed, ${time} time`, () => !portalWindow.visible, 30_000);
+    const problem = await payments.openReceipt("a1");
+    if (problem || !existsSync(receiptFile)) fail(`receipt after logging in, ${time} time: ${problem}`);
+  }
+  console.log("  receipt: after logging in again, without a restart");
   portalWindow.destroy();
 }

@@ -3,13 +3,13 @@ import { tabOf } from "./tabs.js";
 
 /**
  * Rows can be selected for a batch action: Ready to submit (Submit to portal), Submitted on the portal (Pay,
- * spec 0016), Published (Gazette pages, spec 0013) and History (make them again, spec 0023). A selection holds one kind at a time.
+ * spec 0016), Approved (Approval pages, spec 0027), Published (Gazette pages, spec 0013) and History (make them again, spec 0023). A selection holds one kind at a time.
  */
-export type SelectionKind = "ready_to_submit" | "submitted" | "published" | "history";
-const KINDS: SelectionKind[] = ["ready_to_submit", "submitted", "published", "history"];
+export type SelectionKind = "ready_to_submit" | "submitted" | "approved" | "published" | "history";
+const KINDS: SelectionKind[] = ["ready_to_submit", "submitted", "approved", "published", "history"];
 
 export function isSelectable(applicant: ApplicantSummary): boolean {
-  if (applicant.stage === "submitted") return Boolean(applicant.applicationId);
+  if (applicant.stage === "submitted" || applicant.stage === "approved") return Boolean(applicant.applicationId);
   return applicant.stage === "ready_to_submit" || applicant.stage === "published";
 }
 
@@ -25,7 +25,7 @@ export function toggleSelected(selected: ReadonlySet<string>, applicant: Applica
   return new Set(otherKind ? [applicant.id] : [...selected, applicant.id]);
 }
 
-/** "Select all": every shown row of the first selectable kind (Ready to submit, then Submitted, Published, History). */
+/** "Select all": every shown row of the first selectable kind (Ready to submit, then Submitted, Approved, Published, History). */
 export function selectAllShown(shown: ApplicantSummary[]): Set<string> {
   const kind = KINDS.find((k) => shown.some((a) => tabOf(a) === k && isSelectable(a)));
   return new Set(shown.filter((a) => tabOf(a) === kind && isSelectable(a)).map((a) => a.id));

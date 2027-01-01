@@ -352,6 +352,24 @@ export function dgpsContract(name: string, makeWorld: MakeWorld) {
       await expect(api.markGazettePages(["nobody"], true)).rejects.toBeInstanceOf(ApiNotFoundError);
     });
 
+    // Spec 0027.
+    it("remembers whose approval pages are printed, through publication, and can undo it", async () => {
+      const { api, paid } = await paidApplicant();
+      const listed = async () => (await api.listApplicants()).find((a) => a.id === paid.id)!;
+      await expect(api.markApprovalPages([paid.id], true)).rejects.toBeInstanceOf(ApiValidationError); // not approved
+      const answer = { outcome: "approved" as const, registrationNumber: "M-26516837", message: "Approved." };
+      await api.reportDgpsAnswer(paid.id, answer);
+      expect(await listed()).not.toHaveProperty("approvalPage");
+      await api.markApprovalPages([paid.id, paid.id], true);
+      expect(await listed()).toMatchObject({ stage: "approved", approvalPage: { at: expect.any(String), by: { name: "Ilyas" } } });
+      await api.reportDgpsAnswer(paid.id, { ...answer, gazetteBatch: "3389" });
+      expect(await listed()).toMatchObject({ stage: "published", approvalPage: { by: { name: "Ilyas" } } });
+      await api.markApprovalPages([paid.id], false);
+      expect(await listed()).not.toHaveProperty("approvalPage");
+      await expect(api.markApprovalPages([], true)).rejects.toBeInstanceOf(ApiValidationError);
+      await expect(api.markApprovalPages(["nobody"], true)).rejects.toBeInstanceOf(ApiNotFoundError);
+    });
+
     it("rejected: Needs fix with DGPS's message", async () => {
       const { api, paid } = await paidApplicant();
       const rejected = await api.reportDgpsAnswer(paid.id, { outcome: "rejected", message: "Your application rejected by DGPS. Reason: photo unclear" });

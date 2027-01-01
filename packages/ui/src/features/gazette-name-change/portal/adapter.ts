@@ -57,6 +57,11 @@ export interface DesktopPortal {
    * saves one PDF per applicant and one combined PDF. Undefined when the operator cancels the folder.
    */
   gazettePages(applicants: GazetteRequest[], onProgress: (message: string) => void): Promise<GazettePagesResult | undefined>;
+  /**
+   * Spec 0027: DGPS's approval page for each applicant: asks where to save, saves one PDF per applicant and
+   * one combined PDF, and a copy in each linked folder. Undefined when the operator cancels the folder.
+   */
+  approvalPages(applicants: ApprovalRequest[], onProgress: (message: string) => void): Promise<ApprovalPagesResult | undefined>;
   /** Spec 0013: opens the folder the pages were saved in. */
   gazetteShow(folder: string): Promise<void>;
 }
@@ -71,6 +76,16 @@ export interface GazetteRequest {
   /** Sr. No. as shown, "Gazz-128" (spec 0014): the file name starts with it. */
   serial?: string;
   batch: string;
+}
+
+/** One applicant's approval page (spec 0027). */
+export type ApprovalRequest = Omit<GazetteRequest, "batch">;
+
+export interface ApprovalPagesResult extends GazettePagesResult {
+  /** The combined PDF was wanted but couldn't be saved. */
+  combinedFailed?: boolean;
+  /** How many have no copy in their own folder: not linked on this computer, or not found. */
+  noCopy: number;
 }
 
 export interface GazettePagesResult {

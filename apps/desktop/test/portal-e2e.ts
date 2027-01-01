@@ -16,6 +16,7 @@ import { PaymentWindow } from "../src/main/paymentWindow.js";
 import { Payments } from "../src/main/payments.js";
 import { SummaryLinks } from "../src/main/summaryLinks.js";
 import { PARTITION } from "../src/main/portalWindow.js";
+import { approvalPagesE2e } from "./approval-e2e.js";
 import type { ApiClient } from "@bc/api-client";
 import type { FolderKeeper } from "../src/main/documents.js";
 
@@ -24,6 +25,7 @@ const fail = (message: string): never => {
 };
 
 async function main() {
+  await approvalPagesE2e();
   const portal = new FakePortal();
   const urls = await portal.start();
   const win = new BrowserWindow({ show: false, webPreferences: { partition: "e2e-portal", backgroundThrottling: false, sandbox: true, contextIsolation: true } });

@@ -6,6 +6,7 @@ import templateUrl from "@bc/core/assets/forms/gazette-name-change/NameChangeApp
 import "@bc/ui/tokens.css";
 import type { DesktopBridge } from "../bridge";
 import { withLiveLists } from "./locations";
+import { makeApprovalPages } from "./approvals";
 import { makeGazettePages } from "./gazette";
 
 /**
@@ -26,6 +27,7 @@ const documents: DesktopDocuments = bridge.documents;
 const portal = {
   ...bridge.portal,
   gazettePages: (requests: Parameters<typeof makeGazettePages>[1], onProgress: (m: string) => void) => makeGazettePages(bridge.portal, requests, onProgress),
+  approvalPages: (requests: Parameters<typeof makeApprovalPages>[1], onProgress: (m: string) => void) => makeApprovalPages(bridge.portal, requests, onProgress),
 };
 const updates = bridge.updates;
 const locations = withLiveLists(() => bridge.portal.liveLists());

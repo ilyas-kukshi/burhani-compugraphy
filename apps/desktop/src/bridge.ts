@@ -88,7 +88,30 @@ export interface DesktopBridge {
     gazetteSave(folder: string, files: { name: string; bytes: Uint8Array }[]): Promise<string[]>;
     /** Spec 0013: opens the folder. */
     gazetteShow(folder: string): Promise<void>;
+    /** Spec 0027: this application's approval page on DGPS, checked, as a PDF. */
+    approvalPage(applicationId: string, registrationNumber: string): Promise<ApprovalPageAnswer>;
+    /** Spec 0027: saves into the chosen folder, with a copy in each applicant's linked folder. */
+    approvalSave(folder: string, files: ApprovalFile[], combined: { name: string; bytes: Uint8Array } | undefined): Promise<ApprovalSaved>;
   };
+}
+
+/** Spec 0027. `stop`: DGPS isn't answering, so asking for the next applicant is pointless. */
+export type ApprovalPageAnswer = { ok: true; bytes: Uint8Array } | { ok: false; reason: string; stop: boolean };
+
+export interface ApprovalFile {
+  applicantId: string;
+  applicationId: string;
+  name: string;
+  bytes: Uint8Array;
+}
+
+export interface ApprovalSaved {
+  /** Applicants whose PDF is in the chosen folder. */
+  savedIds: string[];
+  /** Of those, the ones with no copy in their own folder: not linked on this computer, or not found. */
+  noCopyIds: string[];
+  /** Whether the combined PDF was saved (false also when there was none to save). */
+  combined: boolean;
 }
 
 export const CHANNELS = {
@@ -147,4 +170,6 @@ export const CHANNELS = {
   gazetteChooseFolder: "gazette:choose-folder",
   gazetteSave: "gazette:save",
   gazetteShow: "gazette:show",
+  approvalPage: "approval:page",
+  approvalSave: "approval:save",
 } as const;

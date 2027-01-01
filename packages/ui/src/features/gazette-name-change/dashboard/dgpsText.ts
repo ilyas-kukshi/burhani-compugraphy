@@ -1,4 +1,5 @@
 import type { ApplicantSummary, DgpsCheckRun, GazetteRef } from "@bc/contracts";
+import type { ApprovalPagesResult } from "../portal/adapter";
 
 /** Spec 0012: words for DGPS's decision and checks. Times are shown in India's time. */
 const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -52,6 +53,20 @@ export function shortDay(iso: string, now: Date = new Date()): string {
   const d = new Date(iso);
   const year = (x: Date) => new Intl.DateTimeFormat("en-IN", { year: "numeric", timeZone: "Asia/Kolkata" }).format(x);
   return year(d) === year(now) ? day.format(d) : `${day.format(d)} ${year(d)}`;
+}
+
+/** Spec 0027: "Made approval pages for 3 applicants: 3 files and 1 combined file." and where copies are missing. */
+export function approvalSummary(r: ApprovalPagesResult): string {
+  if (!r.made) return "No approval pages were made.";
+  const s = (n: number) => (n === 1 ? "" : "s");
+  const combined = r.files > r.made;
+  return [
+    `Made approval pages for ${r.made} applicant${s(r.made)}: ${r.made} file${s(r.made)}${combined ? " and 1 combined file" : ""}.`,
+    r.combinedFailed && "The combined file couldn't be saved.",
+    r.noCopy > 0 && `${r.noCopy} ${r.noCopy === 1 ? "has" : "have"} no folder on this computer, so no copy was saved there.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 const FOUR_WEEKS = 28 * 24 * 60 * 60 * 1000;

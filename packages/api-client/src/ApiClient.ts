@@ -94,6 +94,11 @@ export interface ApiClient {
    * all (back to Published). Needs applicants.view.
    */
   markGazettePages(ids: string[], made: boolean): Promise<void>;
+  /**
+   * Spec 0027: these Approved (or Published) applicants' approval pages were printed, or weren't after all.
+   * Needs applicants.view.
+   */
+  markApprovalPages(ids: string[], printed: boolean): Promise<void>;
   /** Saves the summary of a DGPS check. Needs applicants.pay. */
   saveDgpsCheck(run: DgpsCheckRun): Promise<DgpsCheckRun>;
   /** The last DGPS check; null before the first. */

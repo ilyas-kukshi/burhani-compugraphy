@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } from "electron";
 import { HttpApiClient } from "@bc/api-client";
 import type { SignatureBox, SlotId } from "@bc/contracts";
-import { CHANNELS } from "../bridge.js";
+import { CHANNELS, type ApprovalFile } from "../bridge.js";
 import { signInThroughBrowser, TokenStore } from "./auth.js";
 import { FolderKeeper } from "./documents.js";
 import { LinkStore } from "./links.js";
@@ -20,6 +20,7 @@ import { PaymentWindow } from "./paymentWindow.js";
 import { DgpsChecker } from "./dgps.js";
 import { dgpsClient } from "./dgpsClient.js";
 import { viewOnDgps } from "./dgpsWindow.js";
+import { approvalPagePdf, saveApprovalPages } from "./approvals.js";
 import { gazetteIssueFetcher, saveGazettePages } from "./gazette.js";
 
 /**
@@ -230,7 +231,7 @@ app.whenReady().then(async () => {
   ipcMain.handle(CHANNELS.gazetteChooseFolder, async () => {
     const last = await readFile(lastFolderFile, "utf8").catch(() => undefined);
     const owner = BrowserWindow.getFocusedWindow();
-    const options = { title: "Save gazette pages in", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[], ...(last ? { defaultPath: last } : {}) };
+    const options = { title: "Choose where to save the pages", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[], ...(last ? { defaultPath: last } : {}) };
     const pick = owner ? await dialog.showOpenDialog(owner, options) : await dialog.showOpenDialog(options);
     const folder = pick.canceled ? undefined : pick.filePaths[0];
     if (folder) {
@@ -245,6 +246,12 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle(CHANNELS.gazetteShow, async (_e, folder: string) => {
     if (chosenFolders.has(folder)) await shell.openPath(folder);
+  });
+  // Approval pages (spec 0027): DGPS's own page, one applicant at a time; files go only where the operator chose.
+  ipcMain.handle(CHANNELS.approvalPage, (_e, applicationId: string, registrationNumber: string) => approvalPagePdf(String(applicationId), String(registrationNumber)));
+  ipcMain.handle(CHANNELS.approvalSave, (_e, folder: string, files: ApprovalFile[], combined: { name: string; bytes: Uint8Array } | undefined) => {
+    if (!chosenFolders.has(folder)) throw new Error("Choose the folder first.");
+    return saveApprovalPages(folder, files, combined, (id) => keeper.folderOf(id));
   });
   if (!smokeTest) {
     setTimeout(() => void dgps.checkIfDue(), 30_000);

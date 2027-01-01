@@ -214,7 +214,7 @@ describe("wedding card (spec 0015)", () => {
 // Spec 0025: receipts are saved in the applicant's folder; they aren't documents to upload.
 describe("the app's own receipts", () => {
   it("are ignored, any other receipt isn't", () => {
-    expect(readFileNames(["photo.jpg", "receipt-2651990000000000900001.pdf", "receipt-2651990000000000900001.html"])).toEqual({ slots: { photo: ["photo.jpg"] }, problems: [] });
+    expect(readFileNames(["photo.jpg", "receipt-2651990000000000900001.pdf", "receipt-2651990000000000900001.html", "approval-2651990000000000900001.pdf"])).toEqual({ slots: { photo: ["photo.jpg"] }, problems: [] });
     expect(readFileNames(["receipt.pdf"]).problems).toHaveLength(1);
   });
 });

@@ -27,6 +27,8 @@ import {
   dgpsAnswerProblem,
   dgpsReportedRecord,
   dgpsRunProblem,
+  approvalPageRecord,
+  approvalPagesProblem,
   gazettePagesProblem,
   gazettePagesRecord,
   ARCHIVED_MESSAGE,
@@ -420,6 +422,18 @@ export class MockApiClient implements ApiClient {
     for (const id of new Set(ids)) {
       const current = this.applicantFor(id, "applicants.view");
       const result = gazettePagesRecord(current, made, { by: refOf(this.me()), now: this.backend.now() });
+      if (!result.ok) throw new ApiValidationError({}, result.message);
+      if (result.applicant !== current) this.replace(result.applicant);
+    }
+  }
+
+  async markApprovalPages(ids: string[], printed: boolean): Promise<void> {
+    await this.respond();
+    const problem = approvalPagesProblem({ ids, printed });
+    if (problem) throw new ApiValidationError({ approvalPages: problem }, problem);
+    for (const id of new Set(ids)) {
+      const current = this.applicantFor(id, "applicants.view");
+      const result = approvalPageRecord(current, printed, { by: refOf(this.me()), now: this.backend.now() });
       if (!result.ok) throw new ApiValidationError({}, result.message);
       if (result.applicant !== current) this.replace(result.applicant);
     }

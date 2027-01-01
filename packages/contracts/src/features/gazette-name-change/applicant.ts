@@ -111,6 +111,8 @@ export interface ApplicantSummary {
   gazette?: GazetteRef;
   /** Their gazette pages were made (spec 0023): they are in the History tab. */
   gazettePages?: GazettePagesMade;
+  /** DGPS's approval page was made as a PDF for the customer (spec 0027); absent = not printed. */
+  approvalPage?: ApprovalPageMade;
   /** Filed again after DGPS rejected an earlier application (spec 0025). */
   filedAgain?: FiledAgain;
   /** ISO 8601 timestamp. */
@@ -228,6 +230,19 @@ export interface GazettePagesMade {
   /** ISO 8601. */
   at: string;
   by: PersonRef;
+}
+
+/** When an applicant's approval page was last made, and by whom (spec 0027). */
+export interface ApprovalPageMade {
+  /** ISO 8601. */
+  at: string;
+  by: PersonRef;
+}
+
+/** Marks approval pages as printed, or not printed after all, for many applicants at once (spec 0027). */
+export interface MarkApprovalPagesRequest {
+  ids: string[];
+  printed: boolean;
 }
 
 /** Marks gazette pages as made, or not made after all, for many applicants at once (spec 0023). */

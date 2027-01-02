@@ -22,7 +22,7 @@ describe("payment window tabs", () => {
     const all = await within(await screen.findByRole("tablist", { name: "Payments" })).findAllByRole("tab");
     expect(all.map((t) => t.textContent)).toEqual(["Gazz-128 SANA KHANQR showing", "Gazz-129 RAVI SHAHReady", "Gazz-130 NEHA RAOPaid ✓"]);
     expect(all[0]).toHaveAttribute("aria-selected", "true");
-    expect(panel().getByText("Scan the QR to pay ₹500 for SANA KHAN (application 2651990000000000978808). It expires at 19:42.")).toBeInTheDocument();
+    expect(panel().getByText("Scan the QR to pay for SANA KHAN (application 2651990000000000978808). It expires at 19:42.")).toBeInTheDocument();
   });
 
   it("switching tabs asks the app to show that one (which brings up its QR)", async () => {

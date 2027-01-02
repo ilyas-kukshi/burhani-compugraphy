@@ -68,7 +68,7 @@ describe("File again", () => {
     await screen.findByRole("tablist", { name: "Stage" });
     await user.click(button("File again"));
     expect(screen.getByRole("dialog")).toHaveTextContent(`DGPS rejected application ${OLD}: affidavit name doesn't match the ID proof.`);
-    expect(screen.getByRole("dialog")).toHaveTextContent("new application, with a new ID and a new ₹500 fee");
+    expect(screen.getByRole("dialog")).toHaveTextContent("new application, with a new ID and a new fee");
     expect(await dialog().findByText("The documents haven't changed since the rejected application. DGPS would probably reject them again.")).toBeInTheDocument();
     await user.click(dialog().getByRole("button", { name: "File again anyway" }));
     expect(await screen.findByText("FARHAN ABDUL KURESHI is in Ready to submit as a new application.")).toBeInTheDocument();
@@ -120,7 +120,7 @@ describe("File again", () => {
     await user.click(tab(/^Ready to submit/));
     await user.click(await screen.findByRole("checkbox", { name: /Select FARHAN/ }));
     await user.click(screen.getByRole("button", { name: "Submit to portal (1)" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("This one is filed again after a DGPS rejection: a new application, with a new ID and a new ₹500 fee.");
+    expect(screen.getByRole("dialog")).toHaveTextContent("This one is filed again after a DGPS rejection: a new application, with a new ID and a new fee.");
     expect(dialog().getByText("Filed again")).toBeInTheDocument();
   });
 
@@ -137,7 +137,7 @@ describe("the line under the tag", () => {
   const filedAgain = { count: 1, rejectedAt: "2026-12-17T08:00:00.000Z", reason: "Your application is in rejected due to Document not seen properly and readable.", applicationIds: ["1"] };
   it("fits the stage", () => {
     expect(filedAgainLine({ id: "a", stage: "ready_to_submit", filedAgain })).toMatch(/^Rejected 17 Dec.*: Document not seen properly and readable\.$/);
-    expect(filedAgainLine({ id: "a", stage: "submitted", filedAgain })).toBe("New application: ₹500 to pay.");
+    expect(filedAgainLine({ id: "a", stage: "submitted", filedAgain })).toBe("New application: to be paid.");
     expect(filedAgainLine({ id: "a", stage: "paid", filedAgain })).toBeUndefined();
     expect(filedAgainLine({ id: "a", stage: "submitted" })).toBeUndefined();
   });

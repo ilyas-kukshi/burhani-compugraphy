@@ -30,6 +30,8 @@ export type Failure =
   | "upload_submit"
   /** The payment summary answers with a server error. */
   | "summary"
+  /** The payment summary shows a different application's ID. */
+  | "summary_other_application"
   /** Aaple Sarkar's receipt page is empty for every application (as on the real portal, 12 Dec 2026). */
   | "receipt_empty"
   /** The attached-documents page refuses an added document. */
@@ -314,7 +316,7 @@ export class FakePortal {
       const app = this.applications.get((url.searchParams.get("str") ?? "").slice(1));
       if (!app?.paidOn) return this.html(res, page("Receipt", `<input class="form-control"><p>Use the Application Id to track the current status of your application.</p>`));
       res.writeHead(200, { "Content-Type": "application/pdf" });
-      return res.end(`%PDF-1.4\n% Receipt for application ${app.id}, paid ${app.paidOn}, Rs 500\n%%EOF\n`);
+      return res.end(`%PDF-1.4\n% Receipt for application ${app.id}, paid ${app.paidOn}, Rs 700\n%%EOF\n`);
     }
     if (url.pathname.startsWith("/PGREQ/") || url.pathname.startsWith("/billdesk/")) return this.gateway(req, res, url);
     // "Go To Department Dashboard" on the list: a gazette address for one application (GET, JSON).
@@ -354,11 +356,11 @@ export class FakePortal {
         return this.html(res, page("Payment mode", `<h1>Select payment mode</h1><nav>${tabs.join(" ")}</nav><div id="banks" style="display:none">${banks.join("<br>")}</div>`));
       }
       case "/PGREQ/Request.aspx":
-        return this.html(res, page("Confirm", `<p>Application ${id}, amount ₹ 500.00</p><form method="get" action="/billdesk/pay"><input type="hidden" name="app" value="${id}"><input type="submit" id="CPH_btnSubmit" value="Submit"></form>`));
+        return this.html(res, page("Confirm", `<p>Application ${id}, amount ₹ 700.00</p><form method="get" action="/billdesk/pay"><input type="hidden" name="app" value="${id}"><input type="submit" id="CPH_btnSubmit" value="Submit"></form>`));
       case "/billdesk/pay": {
         const upi = this.failures.has("gateway_changed") ? "BHIM / Other apps" : "UPI";
         const options = this.shuffle([`<button onclick="return false">Cards</button>`, `<button onclick="return false">Net Banking</button>`, `<button onclick="location.href='/billdesk/upi?app=${id}'">${upi}</button>`]);
-        return this.html(res, page("BillDesk", `<h1>Pay ₹ 500.00</h1>${options.join(" ")}`));
+        return this.html(res, page("BillDesk", `<h1>Pay ₹ 700.00</h1>${options.join(" ")}`));
       }
       case "/billdesk/upi":
         return this.html(res, page("BillDesk UPI", `<p>Pay using any UPI app</p><button id="qrbtn" onclick="location.href='/billdesk/qr?app=${id}'">Show QR</button>`));
@@ -429,7 +431,7 @@ export class FakePortal {
           <table border="1" width="100%"><tr><td><p>पोचपावती</p><p>रोख ज्ञाप</p></td></tr>
           <tr><td><p>अर्ज क्रमांक : ${app?.id ?? ""}</p><p>अर्जाची तारीख : 12/12/2026</p>
           <p>व्यवहार क्रमांक : ${txn}</p><p>व्यवहार तारीख : ${app?.paidOn ?? ""}</p>
-          <p>अर्जाचे नाव : Gazette Advertizement (Change Of Name)</p><p>विभाग फी : 500.00</p></td></tr>
+          <p>अर्जाचे नाव : Gazette Advertizement (Change Of Name)</p><p>विभाग फी : 700.00</p></td></tr>
           <tr><td>विक्रेता / रोखपाल</td></tr></table>
           <p>Visit our website www.mahaonline.gov.in and verify your certificate by using the barcode.</p></div></div>
           <div id="footer" style="break-after: page"><a href="#">Disclaimer and Policies</a><p>Copyright © 2021, All Rights Reserved.</p></div><div style="height: 300px">&nbsp;</div></div>`,
@@ -508,8 +510,8 @@ export class FakePortal {
       if (!app) return this.html(res, page("Error", "<h1>Invalid request</h1>"));
       return this.html(
         res,
-        page("Payment summary", `<table><tr><td>Application ID</td><td>${app.id}</td></tr><tr><td>Applicant</td><td>BURHANI COMPUGRAPHY</td></tr><tr><td>Department fee</td><td>₹ 500.00</td></tr></table>
-        <form method="post" action="${this.urls.aapleSarkar}/PGREQ/PaymentMode.aspx"><input type="hidden" name="ApplicationID" value="${app.id}"><input type="hidden" name="Amount" value="500"><input type="submit" id="btnPay" value="Proceed To Payment"></form>`),
+        page("Payment summary", `<table><tr><td>Application ID</td><td>${this.failures.has("summary_other_application") ? "2651990000000000999999" : app.id}</td></tr><tr><td>Applicant</td><td>BURHANI COMPUGRAPHY</td></tr><tr><td>Department fee</td><td>₹ 700.00</td></tr></table>
+        <form method="post" action="${this.urls.aapleSarkar}/PGREQ/PaymentMode.aspx"><input type="hidden" name="ApplicationID" value="${app.id}"><input type="hidden" name="Amount" value="700"><input type="submit" id="btnPay" value="Proceed To Payment"></form>`),
       );
     }
     if (path === "/TransactionHist") {

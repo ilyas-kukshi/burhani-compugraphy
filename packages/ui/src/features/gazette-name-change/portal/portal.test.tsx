@@ -120,7 +120,7 @@ describe("paying", () => {
     portal.setPayment({ tabs: [{ ...base, step: "qr", qrExpiresAt: new Date(2026, 11, 12, 15, 42).toISOString() }], active: "ap-10" });
     const user = userEvent.setup();
     render(<Strip portal={portal} />);
-    expect(await screen.findByText(/Scan the QR in the payment window to pay ₹500 for JOHN DOE\. Expires at 15:42\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Scan the QR in the payment window to pay for JOHN DOE\. Expires at 15:42\./)).toBeInTheDocument();
     await user.click(strip().getByRole("button", { name: "Show payment window" }));
     await user.click(strip().getByRole("button", { name: "Close payment window" }));
     expect(portal.calls).toEqual([["showPayments"], ["cancelPayment"]]);

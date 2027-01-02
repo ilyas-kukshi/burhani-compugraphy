@@ -5,6 +5,7 @@ import { onAttachedPage, replaceDocuments } from "./attach.js";
 import { PortalLoggedOut, SubmissionStopped } from "./errors.js";
 import { paths, sel, uploadSlot, type PortalUrls } from "./portal.js";
 import { openService } from "./session.js";
+import { showsSummary } from "./summary.js";
 
 /** The steps of one applicant (spec 0005, "Submitting"), reported before each runs. */
 export type SubmissionStep = "open_form" | "fill" | "preview" | "create" | "read_id" | "upload" | "summary" | "reopen" | "save" | "replace";
@@ -205,11 +206,7 @@ async function upload(page: PortalPage, applicationId: string, files: PreparedFi
 }
 
 async function checkSummary(page: PortalPage, applicationId: string): Promise<void> {
-  const ok = (await page.url()).includes("/MakePayment/Summary");
-  const text = ok ? await pageText(page) : "";
-  if (!ok || !text.replace(/\s/g, "").includes(applicationId) || !/500/.test(text)) {
-    throw new SubmissionStopped({ kind: "after_create", applicationId, detail: "the payment summary didn't show it" });
-  }
+  if (!(await showsSummary(page, applicationId))) throw new SubmissionStopped({ kind: "after_create", applicationId, detail: "the payment summary didn't show it" });
 }
 
 /**

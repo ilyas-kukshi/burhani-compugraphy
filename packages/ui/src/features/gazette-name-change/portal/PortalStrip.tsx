@@ -61,7 +61,7 @@ export function PortalStrip({ portal, view }: Props) {
     const label = !one
       ? `Paying ${tabs.length} applicants: ${paid} paid.`
       : one.step === "qr"
-        ? `Scan the QR in the payment window to pay ₹500 for ${one.name}. Expires at ${until}.`
+        ? `Scan the QR in the payment window to pay for ${one.name}. Expires at ${until}.`
         : one.step === "opening" || one.step === "checking" || one.step === "ready"
           ? `Paying ${one.name}: ${one.message ?? "one moment…"}`
           : `${one.name}: ${one.message ?? ""}`;

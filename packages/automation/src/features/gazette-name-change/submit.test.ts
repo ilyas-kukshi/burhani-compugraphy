@@ -288,6 +288,16 @@ describe("when something goes wrong (AC 8)", () => {
     expect(portal.applications.size).toBe(1);
   }, 60_000);
 
+  it("a summary showing another application's ID is never taken as submitted", async () => {
+    portal.failures.add("summary_other_application");
+    const srv = server([applicant("a1", "ANITA")]);
+    const { hooks } = hooksFor(srv);
+    await run(srv, ["a1"], hooks);
+    const failed = srv.get("a1");
+    expect(failed).toMatchObject({ stage: "needs_fix", needsFix: { action: "retry_automation" } });
+    expect(failed.needsFix!.reason).toBe(`Created as ${failed.applicationId}, but the payment summary didn't show it`);
+  }, 60_000);
+
   it("no ID after the creating click: asks the operator, and never retries by itself", async () => {
     portal.failures.add("no_id");
     const srv = server([applicant("a1", "ANITA")]);

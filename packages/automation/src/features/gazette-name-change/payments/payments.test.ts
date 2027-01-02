@@ -250,7 +250,7 @@ describe("paying (spec 0006)", () => {
     const onScreen = await raw.evaluate(() => document.body.innerText);
     expect(await printOnePage(page, saved.applicationId)).toBe(true);
     const printed = await printedText();
-    for (const kept of ["पोचपावती", saved.applicationId, "01/01/2027", "500.00", "विक्रेता / रोखपाल", "Visit our website", "Disclaimer and Policies", "Copyright"]) expect(printed).toContain(kept);
+    for (const kept of ["पोचपावती", saved.applicationId, "01/01/2027", "700.00", "विक्रेता / रोखपाल", "Visit our website", "Disclaimer and Policies", "Copyright"]) expect(printed).toContain(kept);
     expect(printed).not.toMatch(/Directorate|Log Out/);
     expect(await raw.evaluate(() => document.body.innerText)).toBe(onScreen); // only printing changes
   }, 120_000);

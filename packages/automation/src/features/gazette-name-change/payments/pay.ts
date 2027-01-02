@@ -2,6 +2,7 @@ import { pageText, tick, type PortalPage } from "../../../page.js";
 import { SubmissionStopped } from "../errors.js";
 import { sel, type PortalUrls } from "../portal.js";
 import { openSavedForm } from "../submit.js";
+import { showsSummary } from "../summary.js";
 import { clickText, waitForButtonGone, waitForText } from "./text.js";
 
 export interface SavedApplication {
@@ -26,7 +27,6 @@ const GATEWAY: Array<{ name: string; click: RegExp; then?: RegExp; gone?: boolea
   { name: "Show QR", click: /^show\s*qr$/i, gone: true },
 ];
 
-/** Reopens the saved application and goes to its payment summary; checks the ID and the fee there. */
 /** Where the payment summary was last seen (saved on this computer), and a place to keep a new one. */
 export interface SummaryLinks {
   summaryUrl?: string;
@@ -34,12 +34,6 @@ export interface SummaryLinks {
   /** The saved address didn't show the summary: where it landed (path only) and why. */
   onDirectFailed?(landedPath: string, why: string): void;
 }
-
-const showsSummary = async (page: PortalPage, applicationId: string) => {
-  if (!(await page.url()).includes("/MakePayment/Summary")) return false;
-  const text = await pageText(page);
-  return text.replace(/\s/g, "").includes(applicationId) && /500/.test(text);
-};
 
 /**
  * The payment summary for a saved application. Straight to its saved address when there is one and it

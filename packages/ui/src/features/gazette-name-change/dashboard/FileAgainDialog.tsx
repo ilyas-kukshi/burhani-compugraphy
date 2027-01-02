@@ -42,7 +42,7 @@ export function FileAgainDialog({ api, applicant, onCancel, onFiled, onViewDocum
         DGPS rejected application {formatApplicationId(applicant.applicationId ?? "")}: {rejectionReason(applicant.dgps?.message)}
       </p>
       <p className={styles.text}>
-        This files a <strong>new application, with a new ID and a new ₹500 fee</strong>. The rejected one is kept on the applicant's page.
+        This files a <strong>new application, with a new ID and a new fee</strong>. The rejected one is kept on the applicant's page.
       </p>
       {blocked && (
         <div className={styles.warning} role="status">

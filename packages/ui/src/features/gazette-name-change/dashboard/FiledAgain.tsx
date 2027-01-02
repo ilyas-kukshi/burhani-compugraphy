@@ -22,7 +22,7 @@ export function FiledAgainTag({ applicant: a, link = true }: { applicant: Row; l
 export function filedAgainLine(a: Row): string | undefined {
   if (!a.filedAgain) return undefined;
   if (a.stage === "preparing" || a.stage === "ready_to_submit") return `Rejected ${shortDay(a.filedAgain.rejectedAt)}: ${rejectionReason(a.filedAgain.reason)}`;
-  if (a.stage === "submitted") return "New application: ₹500 to pay.";
+  if (a.stage === "submitted") return "New application: to be paid.";
   return undefined;
 }
 

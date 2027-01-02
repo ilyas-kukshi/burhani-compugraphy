@@ -83,8 +83,8 @@ export function SubmitDialog({ api, applicants, status, locations, onLogin, onCa
       {again > 0 && (
         <p className={styles.text}>
           {again === 1
-            ? `${n === 1 ? "This one is" : `1 of these ${n} is`} filed again after a DGPS rejection: a new application, with a new ID and a new ₹500 fee.`
-            : `${again} of these ${n} are filed again after a DGPS rejection: new applications, each with a new ID and a new ₹500 fee.`}
+            ? `${n === 1 ? "This one is" : `1 of these ${n} is`} filed again after a DGPS rejection: a new application, with a new ID and a new fee.`
+            : `${again} of these ${n} are filed again after a DGPS rejection: new applications, each with a new ID and a new fee.`}
         </p>
       )}
       {dropped.length > 0 && !working && (

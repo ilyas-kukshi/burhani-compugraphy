@@ -21,7 +21,7 @@ without notice; treat every selector and URL here as something to re-verify.
 6. **Upload page** `/Document?str=…`. Each page carries its own hidden `ApplicationID`, so several
    tabs in one session do not interfere (verified with two concurrent applications).
 7. **Payment summary** `/MakePayment/Summary?str=…`. Shows ApplicationID, applicant, address,
-   district, ₹500 department fee. "Proceed To Payment" posts a self-contained form (ApplicationID,
+   district, department fee (₹700 from 1 Jan 2027, ₹500 before; see "Fee and rules from 1 Jan 2027"). "Proceed To Payment" posts a self-contained form (ApplicationID,
    DistrictID, ServiceID, amount…).
 8. **Gateway** `molpg.mahaonline.gov.in/PGREQ/PaymentMode.aspx`: Wallet/UPI tab is empty; use
    **Net Banking → "Pay Gov India (All banks)"** → confirmation (`Request.aspx`, `#CPH_btnSubmit`) →
@@ -118,7 +118,7 @@ Files can be attached programmatically (Playwright `setInputFiles`); no OS file 
   button by its words; where a step's words aren't found it stops and leaves the window to the operator.
 - **Shortcut**: the app keeps each application's payment-summary address (`/MakePayment/Summary?str=…`)
   on that computer when it reaches it, and Pay opens it directly. Before using it, the app checks that
-  the page shows that application ID and ₹500. Otherwise it goes the long way and keeps the new address.
+  the page shows that application ID. Otherwise it goes the long way and keeps the new address.
   Still to see on the real portal: whether an address saved under one login works after the next login.
 - The app never approves or completes a payment: the operator scans with their phone.
 - The receipt link is fetched in the logged-in window: a PDF is saved as-is, a page is printed to PDF.
@@ -279,9 +279,19 @@ application (ending 379050; paid 12 Dec, rejected for "Document not seen properl
 2. The next page is the first upload page (`/Document`), empty: the whole set has to be uploaded again. The first
    Upload was refused with "The width of the photograph should be 160 pixels" for a 160 x 210 photo; pressing Upload
    again with the same files worked.
-3. The payment summary shows 500.00 and Proceed To Payment, as for a new application.
+3. The payment summary shows the fee (500.00 when seen) and Proceed To Payment, as for a new application.
 4. The gateway answers "Payment has already made" with the first transaction (`PGREQ/ResendPayment.aspx`); Continue
    returns to the same pay slip. No second fee.
 5. A week later DGPS had still not processed it. A new application for the same customer, filed after it, was.
 
 So nothing on the portal says the update was pointless. After a rejection: a new application, a new ID, a new fee.
+
+## Fee and rules from 1 Jan 2027
+
+Government Resolution GPR-2026/Pra.Kra.56/Udyog-4, 24 Dec 2026:
+https://gr.maharashtra.gov.in/gr/202612241839202452/mr
+
+- Fee per advertisement: ₹700 general, ₹350 reserved, plus a service charge. ₹700 seen on the payment screen on
+  2 Jan 2027. The app doesn't check the amount (spec 0028).
+- For name changes it replaces the affidavit with a self-declaration and drops the signature specimen. Not yet
+  known: whether the portal's form and upload page have changed, and whether DGPS still accepts affidavits.
